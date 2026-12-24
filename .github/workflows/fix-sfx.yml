@@ -1,0 +1,38 @@
+name: Fix Video SFX
+on:
+  push:
+    paths:
+      - '.github/workflows/fix-sfx.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - << 'PY'
+          p = "src/app/page.tsx"
+          s = open(p, encoding="utf-8").read()
+          s = s.replace(
+              "master.gain.value = 0.55;",
+              "master.gain.value = 1.0;\nconst keep = ctx.createOscillator(); const kg0 = ctx.createGain(); kg0.gain.value = 0.0002; keep.connect(kg0); kg0.connect(master); keep.start(); keep.stop(ctx.currentTime + 10);"
+          )
+          s = s.replace("g.gain.exponentialRampToValueAtTime(0.45, t0 + dur * 0.4);", "g.gain.exponentialRampToValueAtTime(0.9, t0 + dur * 0.4);")
+          s = s.replace("g.gain.setValueAtTime(0.5, t0);", "g.gain.setValueAtTime(0.95, t0);")
+          s = s.replace(
+              'const mimeCandidates = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];',
+              'const mimeCandidates = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];'
+          )
+          s = s.replace(
+              'if (typeof MediaRecorder === "undefined") {',
+              'const preSfx = withSfx ? startCinematicSfx() : null;\nif (preSfx) { try { preSfx.ctx.resume(); } catch {} }\nif (typeof MediaRecorder === "undefined") {'
+          )
+          s = s.replace("const sfx = withSfx ? startCinematicSfx() : null;", "const sfx = preSfx;")
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add src/app/page.tsx
+          git commit -m "Fix mobile SFX audio recording"
+          git push

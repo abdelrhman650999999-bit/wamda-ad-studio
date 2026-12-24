@@ -1,0 +1,19 @@
+name: Fix Model
+on:
+  push:
+    paths:
+      - '.github/workflows/fix.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sed -i 's/gemini-2.5-flash/gemini-3.5-flash-lite/g' src/app/api/generate-ad/route.ts
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add src/app/api/generate-ad/route.ts
+          git commit -m "Update model to gemini-3.5-flash-lite"
+          git push

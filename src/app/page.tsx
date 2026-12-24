@@ -1,280 +1,229 @@
 "use client";
-
 import React, { useState, useEffect } from "react";
-import {
-  Sparkles, Upload, Copy, Check, CreditCard, Loader2, Clapperboard,
-  Download, Lock, Link2, Film, Volume2, Image as ImageIcon, X, ChevronLeft, ChevronRight
-} from "lucide-react";
 
-interface AdVariant {
+type Variant = {
   title: string;
   body: string;
   cta: string;
   score: number;
   ctr: string;
   roas: string;
-}
-
-interface ScriptScene {
-  time: string;
-  label: string;
-  text: string;
-}
-
-interface MediaItem {
-  id: string;
-  kind: "image" | "video";
-  url: string;
-  base64?: string;
-  mime: string;
-}
-
+};
+type ScriptLine = { time: string; label: string; text: string };
+type AdResult = { variants: Variant[]; videoScript: ScriptLine[] };
+type MediaClip = { id: string; url: string; type: "image" | "video"; name: string };
 type ThemeKey = "neon" | "gold" | "fire" | "clean";
+type SceneKey = "marble" | "neon" | "nature" | "apple" | "volcano";
+type TabKey = "studio" | "photoshoot" | "cracker" | "pricing";
 
-const THEMES: Record<ThemeKey, {
-  label: string;
-  bg1: string; bg2: string; bg3: string;
-  glow: string;
-  badgeBg: string; badgeText: string;
-  titleColor: string; bodyColor: string;
-  ctaBg: string; ctaText: string;
-  linkColor: string; borderColor: string;
-  barColor: string;
-}> = {
+type CompetitorReport = {
+  competitorHook: string;
+  whyItWorks: string[];
+  weaknesses: string[];
+  counterAd: {
+    title: string;
+    body: string;
+    cta: string;
+    videoHook: string;
+    score: number;
+  };
+};
+
+const THEMES: Record<
+  ThemeKey,
+  { label: string; bg1: string; bg2: string; accent: string; text: string; badge: string }
+> = {
   neon: {
     label: "نيون تيك توك",
-    bg1: "#090916", bg2: "#1d1446", bg3: "#090910",
-    glow: "rgba(139, 92, 246, 0.45)",
-    badgeBg: "#fbbf24", badgeText: "#09090f",
-    titleColor: "#ffffff", bodyColor: "#e4e4e7",
-    ctaBg: "#ffffff", ctaText: "#09090f",
-    linkColor: "#a5b4fc", borderColor: "rgba(129, 140, 248, 0.85)",
-    barColor: "#a855f7",
+    bg1: "#090418",
+    bg2: "#1d1042",
+    accent: "#a855f7",
+    text: "#ffffff",
+    badge: "#22d3ee",
   },
   gold: {
     label: "فاخر ذهبي",
-    bg1: "#090806", bg2: "#261b0c", bg3: "#0a0907",
-    glow: "rgba(245, 158, 11, 0.38)",
-    badgeBg: "#f59e0b", badgeText: "#09090b",
-    titleColor: "#fef3c7", bodyColor: "#e7e5e4",
-    ctaBg: "#f59e0b", ctaText: "#09090b",
-    linkColor: "#fcd34d", borderColor: "rgba(251, 191, 36, 0.85)",
-    barColor: "#f59e0b",
+    bg1: "#0c0a07",
+    bg2: "#261d0e",
+    accent: "#eab308",
+    text: "#fefce8",
+    badge: "#f59e0b",
   },
   fire: {
     label: "ناري للعروض",
-    bg1: "#140609", bg2: "#3b0a18", bg3: "#0d0608",
-    glow: "rgba(249, 115, 22, 0.42)",
-    badgeBg: "#fde047", badgeText: "#18181b",
-    titleColor: "#ffffff", bodyColor: "#fecdd3",
-    ctaBg: "#f97316", ctaText: "#ffffff",
-    linkColor: "#fdba74", borderColor: "rgba(251, 146, 60, 0.85)",
-    barColor: "#f97316",
+    bg1: "#170507",
+    bg2: "#3b0a14",
+    accent: "#f43f5e",
+    text: "#ffffff",
+    badge: "#fb923c",
   },
   clean: {
     label: "أبيض عصري",
-    bg1: "#f8fafc", bg2: "#eef2ff", bg3: "#f1f5f9",
-    glow: "rgba(99, 102, 241, 0.2)",
-    badgeBg: "#4f46e5", badgeText: "#ffffff",
-    titleColor: "#0f172a", bodyColor: "#334155",
-    ctaBg: "#0f172a", ctaText: "#ffffff",
-    linkColor: "#4f46e5", borderColor: "rgba(79, 70, 229, 0.45)",
-    barColor: "#4f46e5",
+    bg1: "#0f172a",
+    bg2: "#1e293b",
+    accent: "#38bdf8",
+    text: "#f8fafc",
+    badge: "#34d399",
   },
 };
 
-function cleanUrl(raw: string): string {
-  const t = raw.trim();
-  if (!t) return "";
-  return `https://${t.replace(/^(https?:\/\/)+/i, "")}`;
+const SCENES: Record<
+  SceneKey,
+  {
+    label: string;
+    top: string;
+    bottom: string;
+    rim: string;
+    podiumTop: string;
+    podiumSide: string;
+    textCol: string;
+  }
+> = {
+  marble: {
+    label: "🏛️ رخام ذهبي",
+    top: "#0e0c0a",
+    bottom: "#2a2117",
+    rim: "rgba(250, 204, 21, 0.35)",
+    podiumTop: "#3a2e1f",
+    podiumSide: "#1a140d",
+    textCol: "#fde68a",
+  },
+  neon: {
+    label: "⚡ نيون سايبر",
+    top: "#070316",
+    bottom: "#1e0b3a",
+    rim: "rgba(34, 211, 238, 0.38)",
+    podiumTop: "#2b1252",
+    podiumSide: "#120624",
+    textCol: "#67e8f9",
+  },
+  nature: {
+    label: "🌿 شمس وطبيعة",
+    top: "#1c2b20",
+    bottom: "#3c4f37",
+    rim: "rgba(253, 224, 71, 0.30)",
+    podiumTop: "#d6c3a5",
+    podiumSide: "#9c8566",
+    textCol: "#fef9c3",
+  },
+  apple: {
+    label: "🍎 استوديو أبل",
+    top: "#e2e8f0",
+    bottom: "#cbd5e1",
+    rim: "rgba(255, 255, 255, 0.85)",
+    podiumTop: "#f8fafc",
+    podiumSide: "#94a3b8",
+    textCol: "#0f172a",
+  },
+  volcano: {
+    label: "🔥 درامي ناري",
+    top: "#160405",
+    bottom: "#3b0a0f",
+    rim: "rgba(251, 146, 60, 0.38)",
+    podiumTop: "#2c1114",
+    podiumSide: "#140608",
+    textCol: "#fed7aa",
+  },
+};
+
+function sanitizeUrl(raw: string): string {
+  let s = raw.trim();
+  if (!s) return "";
+  s = s.replace(/^(https?:\/\/)+/i, "https://");
+  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+  return s;
 }
 
-function drawWrapped(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  cx: number,
-  startY: number,
-  maxW: number,
-  lineH: number
-): number {
-  const words = text.split(" ");
-  let line = "";
-  let y = startY;
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > maxW) {
-      ctx.fillText(line, cx, y);
-      line = w;
-      y += lineH;
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let cur = "";
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const test = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(test).width > maxW && cur) {
+      lines.push(cur);
+      cur = w;
     } else {
-      line = test;
+      cur = test;
     }
   }
-  if (line) ctx.fillText(line, cx, y);
-  return y;
+  if (cur) lines.push(cur);
+  return lines;
 }
 
-function drawCoverMedia(
-  ctx: CanvasRenderingContext2D,
-  el: HTMLImageElement | HTMLVideoElement,
-  W: number,
-  H: number,
-  zoom: number
-) {
-  const sw = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
-  const sh = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
-  if (!sw || !sh) return;
-  const scale = Math.max(W / sw, H / sh) * zoom;
-  const dw = sw * scale;
-  const dh = sh * scale;
-  const dx = (W - dw) / 2;
-  const dy = (H - dh) / 2;
-  ctx.drawImage(el, dx, dy, dw, dh);
-}
+export default function Home() {
+  const [tab, setTab] = useState<TabKey>("studio");
 
-function startMontageSfx(cutTimesSec: number[], totalSec: number): { ctx: AudioContext; stream: MediaStream } | null {
-  try {
-    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AC) return null;
-    const ctx = new AC();
-    try { ctx.resume(); } catch {}
-    const dest = ctx.createMediaStreamDestination();
-    const master = ctx.createGain();
-    master.gain.value = 1.0;
-    master.connect(dest);
-
-    // Silent keep-alive so Android MediaRecorder never drops the audio track
-    const keep = ctx.createOscillator();
-    const kg0 = ctx.createGain();
-    kg0.gain.value = 0.0002;
-    keep.connect(kg0);
-    kg0.connect(master);
-    keep.start();
-    keep.stop(ctx.currentTime + totalSec + 1);
-
-    const scheduleWhoosh = (offsetSec: number, dur: number) => {
-      const len = Math.floor(ctx.sampleRate * dur);
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      const t0 = ctx.currentTime + offsetSec;
-      filter.frequency.setValueAtTime(280, t0);
-      filter.frequency.exponentialRampToValueAtTime(1750, t0 + dur * 0.45);
-      filter.frequency.exponentialRampToValueAtTime(300, t0 + dur);
-      filter.Q.value = 1.3;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.001, t0);
-      g.gain.exponentialRampToValueAtTime(0.92, t0 + dur * 0.4);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-      src.connect(filter);
-      filter.connect(g);
-      g.connect(master);
-      src.start(t0);
-      src.stop(t0 + dur);
-    };
-
-    const schedulePop = (offsetSec: number) => {
-      const t0 = ctx.currentTime + offsetSec;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(210, t0);
-      osc.frequency.exponentialRampToValueAtTime(52, t0 + 0.09);
-      g.gain.setValueAtTime(0.95, t0);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.11);
-      osc.connect(g);
-      g.connect(master);
-      osc.start(t0);
-      osc.stop(t0 + 0.12);
-    };
-
-    cutTimesSec.forEach((sec) => {
-      scheduleWhoosh(Math.max(0.05, sec), 0.34);
-      schedulePop(Math.max(0.15, sec + 0.22));
-    });
-
-    return { ctx, stream: dest.stream };
-  } catch {
-    return null;
-  }
-}
-
-export default function HomePage() {
+  // Main Studio state
   const [productName, setProductName] = useState("تطبيق أكاديمية الاستماع الأمريكي");
   const [offer, setOffer] = useState("خصم 50% — اشتراك Pro بـ 100 بدلاً من 200");
-  const [productLink, setProductLink] = useState("https://com-americanlistening-pro.en.uptodown.com/android");
-  const [platform, setPlatform] = useState("تيك توك 9:16");
+  const [productLink, setProductLink] = useState(
+    "https://com-americanlistening-pro.en.uptodown.com/android"
+  );
+  const [platform, setPlatform] = useState("TikTok");
   const [angle, setAngle] = useState("عرض لا يُفوّت");
-  const [themeKey, setThemeKey] = useState<ThemeKey>("neon");
-  const [withSfx, setWithSfx] = useState<boolean>(true);
-  const [mediaList, setMediaList] = useState<MediaItem[]>([]);
-
+  const [clips, setClips] = useState<MediaClip[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [variants, setVariants] = useState<AdVariant[]>([]);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<AdResult | null>(null);
   const [selectedIdx, setSelectedIdx] = useState(0);
-  const [videoScript, setVideoScript] = useState<ScriptScene[]>([]);
+  const [theme, setTheme] = useState<ThemeKey>("neon");
   const [copied, setCopied] = useState(false);
-  const [showPricing, setShowPricing] = useState(false);
-  const [freeLeft, setFreeLeft] = useState<number>(3);
-  const [isPro, setIsPro] = useState<boolean>(false);
-  const [promoCode, setPromoCode] = useState<string>("");
-  const [promoMsg, setPromoMsg] = useState<string | null>(null);
 
-  const [videoLoading, setVideoLoading] = useState(false);
-  const [videoProgress, setVideoProgress] = useState(0);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [videoExt, setVideoExt] = useState<string>("webm");
+  // Cinema Video state (pure SFX only — NO MUSIC)
+  const [rendering, setRendering] = useState(false);
+  const [renderProgress, setRenderProgress] = useState(0);
+  const [videoUrl, setVideoUrl] = useState("");
+
+  // Photoshoot Studio state (#2)
+  const [photoSrc, setPhotoSrc] = useState("");
+  const [scene, setScene] = useState<SceneKey>("marble");
+  const [removeBg, setRemoveBg] = useState(true);
+  const [badgeText, setBadgeText] = useState("خصم 50%");
+  const [studioOutputUrl, setStudioOutputUrl] = useState("");
+  const [photoRendering, setPhotoRendering] = useState(false);
+  const [addedToMontage, setAddedToMontage] = useState(false);
+
+  // Competitor Cracker state (#3)
+  const [compPreview, setCompPreview] = useState("");
+  const [compBase64, setCompBase64] = useState("");
+  const [compMime, setCompMime] = useState("");
+  const [compProduct, setCompProduct] = useState("");
+  const [compOffer, setCompOffer] = useState("");
+  const [cracking, setCracking] = useState(false);
+  const [crackErr, setCrackErr] = useState("");
+  const [compReport, setCompReport] = useState<CompetitorReport | null>(null);
+
+  // Trial & Pro state
+  const [freeLeft, setFreeLeft] = useState(3);
+  const [isPro, setIsPro] = useState(false);
+  const [promoCode, setPromoCode] = useState("");
+  const [promoMsg, setPromoMsg] = useState("");
 
   useEffect(() => {
-    try {
-      if (localStorage.getItem("wamda_pro") === "1") setIsPro(true);
-      const saved = localStorage.getItem("wamda_free_left");
-      if (saved !== null) setFreeLeft(Number(saved));
-    } catch {}
+    const p = localStorage.getItem("wamda_pro") === "1";
+    setIsPro(p);
+    const saved = localStorage.getItem("wamda_free_left");
+    if (saved !== null) setFreeLeft(Math.max(0, parseInt(saved, 10) || 0));
   }, []);
 
-  const safeLink = cleanUrl(productLink);
-  const activeVariant = variants[selectedIdx];
-  const theme = THEMES[themeKey];
-  const firstImage = mediaList.find((m) => m.kind === "image");
-
-  const handleMediaUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadClips = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
-    const remaining = Math.max(0, 6 - mediaList.length);
-    const batch = files.slice(0, remaining);
-
-    batch.forEach((file) => {
-      const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      if (file.type.startsWith("video/")) {
-        const url = URL.createObjectURL(file);
-        setMediaList((prev) => [...prev, { id, kind: "video", url, mime: file.type }]);
-      } else if (file.type.startsWith("image/")) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = String(reader.result || "");
-          setMediaList((prev) => [
-            ...prev,
-            { id, kind: "image", url: dataUrl, base64: dataUrl.split(",")[1] || "", mime: file.type },
-          ]);
-        };
-        reader.readAsDataURL(file);
-      }
-    });
+    const remaining = Math.max(0, 6 - clips.length);
+    const picked = files.slice(0, remaining).map((f) => ({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      url: URL.createObjectURL(f),
+      type: (f.type.startsWith("video/") ? "video" : "image") as "image" | "video",
+      name: f.name,
+    }));
+    setClips((prev) => [...prev, ...picked]);
     e.target.value = "";
   };
 
-  const removeMedia = (id: string) => {
-    setMediaList((prev) => prev.filter((m) => m.id !== id));
-  };
-
-  const moveMedia = (idx: number, dir: -1 | 1) => {
-    setMediaList((prev) => {
+  const moveClip = (idx: number, dir: -1 | 1) => {
+    setClips((prev) => {
       const next = [...prev];
       const target = idx + dir;
       if (target < 0 || target >= next.length) return prev;
@@ -285,37 +234,36 @@ export default function HomePage() {
     });
   };
 
-  const handleGenerate = async () => {
-    if (!isPro && freeLeft <= 0) {
-      setShowPricing(true);
-      setError("انتهى رصيدك المجاني (3 إعلانات). اشترك في باقة Pro أو أدخل كود التفعيل للمتابعة.");
+  const removeClip = (id: string) => {
+    setClips((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  const generateAd = async () => {
+    if (!productName.trim()) {
+      setError("اكتب اسم المنتج أو التطبيق الأول");
       return;
     }
+    if (!isPro && freeLeft <= 0) {
+      setTab("pricing");
+      return;
+    }
+    setError("");
     setLoading(true);
-    setError(null);
-    setVideoUrl(null);
+    setVideoUrl("");
     try {
       const res = await fetch("/api/generate-ad", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          productName,
-          offer,
-          platform,
-          angle,
-          imageBase64: firstImage?.base64 || null,
-          imageMimeType: firstImage?.mime || null,
-        }),
+        body: JSON.stringify({ productName, offer, platform, angle }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "فشل توليد الإعلان");
-      setVariants(data.variants || []);
-      setVideoScript(data.videoScript || []);
+      setResult(data);
       setSelectedIdx(0);
       if (!isPro) {
         const nextLeft = Math.max(0, freeLeft - 1);
         setFreeLeft(nextLeft);
-        try { localStorage.setItem("wamda_free_left", String(nextLeft)); } catch {}
+        localStorage.setItem("wamda_free_left", String(nextLeft));
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
@@ -324,636 +272,1258 @@ export default function HomePage() {
     }
   };
 
-  const handleActivateCode = () => {
-    if (promoCode.trim().toUpperCase() === "WAMDA-PRO") {
-      setIsPro(true);
-      try { localStorage.setItem("wamda_pro", "1"); } catch {}
-      setPromoMsg("تم تفعيل باقة Pro بنجاح! يمكنك التوليد بلا حدود.");
-      setError(null);
-      setTimeout(() => setShowPricing(false), 1200);
-    } else {
-      setPromoMsg("كود التفعيل غير صحيح.");
+  // #2: Studio Product Photoshoot Generator (1080x1080 HD, instant, zero API limits)
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setPhotoSrc(URL.createObjectURL(f));
+    setStudioOutputUrl("");
+    setAddedToMontage(false);
+    e.target.value = "";
+  };
+
+  const renderStudioPhoto = async () => {
+    if (!photoSrc) return;
+    setPhotoRendering(true);
+    setAddedToMontage(false);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error("تعذر قراءة الصورة"));
+        im.src = photoSrc;
+      });
+
+      const S = 1080;
+      const canvas = document.createElement("canvas");
+      canvas.width = S;
+      canvas.height = S;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const sc = SCENES[scene];
+
+      const bg = ctx.createLinearGradient(0, 0, 0, S);
+      bg.addColorStop(0, sc.top);
+      bg.addColorStop(1, sc.bottom);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, S, S);
+
+      const halo = ctx.createRadialGradient(S / 2, S * 0.44, 40, S / 2, S * 0.44, 520);
+      halo.addColorStop(0, sc.rim);
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, S, S);
+
+      for (let i = 0; i < 14; i++) {
+        const bx = (i * 193) % S;
+        const by = (i * 127) % (S * 0.72);
+        const br = 12 + (i % 5) * 14;
+        ctx.fillStyle =
+          scene === "apple" ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.06)";
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3D Luxury Podium
+      ctx.save();
+      ctx.fillStyle = sc.podiumSide;
+      ctx.fillRect(140, 770, 800, 310);
+      ctx.beginPath();
+      ctx.ellipse(S / 2, 770, 400, 72, 0, 0, Math.PI * 2);
+      ctx.fillStyle = sc.podiumTop;
+      ctx.fill();
+      ctx.strokeStyle = sc.rim;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+
+      // Contact Shadow
+      const sh = ctx.createRadialGradient(S / 2, 765, 20, S / 2, 765, 290);
+      sh.addColorStop(0, "rgba(0,0,0,0.62)");
+      sh.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = sh;
+      ctx.beginPath();
+      ctx.ellipse(S / 2, 765, 290, 52, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Product Cutout / Enhance
+      const maxW = 640;
+      const maxH = 600;
+      const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
+      const pw = Math.round(img.naturalWidth * scale);
+      const ph = Math.round(img.naturalHeight * scale);
+
+      const prodCanvas = document.createElement("canvas");
+      prodCanvas.width = pw;
+      prodCanvas.height = ph;
+      const pctx = prodCanvas.getContext("2d");
+      if (pctx) {
+        pctx.filter = "contrast(1.08) saturate(1.12) brightness(1.03)";
+        pctx.drawImage(img, 0, 0, pw, ph);
+
+        if (removeBg) {
+          const imgData = pctx.getImageData(0, 0, pw, ph);
+          const d = imgData.data;
+          const corners = [
+            0,
+            (pw - 1) * 4,
+            (ph - 1) * pw * 4,
+            ((ph - 1) * pw + (pw - 1)) * 4,
+          ];
+          let cr = 0,
+            cg = 0,
+            cb = 0;
+          for (let c = 0; c < corners.length; c++) {
+            cr += d[corners[c]];
+            cg += d[corners[c] + 1];
+            cb += d[corners[c] + 2];
+          }
+          cr /= 4;
+          cg /= 4;
+          cb /= 4;
+
+          for (let i = 0; i < d.length; i += 4) {
+            const dist = Math.sqrt(
+              (d[i] - cr) * (d[i] - cr) +
+                (d[i + 1] - cg) * (d[i + 1] - cg) +
+                (d[i + 2] - cb) * (d[i + 2] - cb)
+            );
+            if (dist < 44) {
+              d[i + 3] = 0;
+            } else if (dist < 72) {
+              d[i + 3] = Math.round(((dist - 44) / 28) * 255);
+            }
+          }
+          pctx.putImageData(imgData, 0, 0);
+        }
+      }
+
+      const dx = Math.round((S - pw) / 2);
+      const dy = Math.round(755 - ph);
+
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.48)";
+      ctx.shadowBlur = 45;
+      ctx.shadowOffsetY = 24;
+      if (!removeBg) {
+        ctx.beginPath();
+        ctx.roundRect(dx, dy, pw, ph, 36);
+        ctx.clip();
+      }
+      ctx.drawImage(prodCanvas, dx, dy);
+      ctx.restore();
+
+      if (badgeText.trim()) {
+        ctx.direction = "rtl";
+        ctx.textAlign = "center";
+        ctx.fillStyle = scene === "apple" ? "#0f172a" : "#a855f7";
+        ctx.beginPath();
+        ctx.roundRect(S - 390, 56, 330, 82, 41);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 34px sans-serif";
+        ctx.fillText(badgeText.trim().slice(0, 20), S - 225, 108);
+      }
+
+      if (productName.trim()) {
+        ctx.direction = "rtl";
+        ctx.textAlign = "center";
+        ctx.fillStyle = sc.textCol;
+        ctx.font = "bold 42px sans-serif";
+        ctx.fillText(productName.trim().slice(0, 32), S / 2, 950);
+      }
+
+      setStudioOutputUrl(canvas.toDataURL("image/png"));
+    } finally {
+      setPhotoRendering(false);
     }
   };
 
-  const handleSubscribe = async (planKey: "starter" | "pro" | "agency") => {
-    setError(null);
+  const sendStudioPhotoToMontage = () => {
+    if (!studioOutputUrl) return;
+    if (clips.length < 6) {
+      setClips((prev) => [
+        ...prev,
+        {
+          id: `studio-${Date.now()}`,
+          url: studioOutputUrl,
+          type: "image",
+          name: "studio-shot.png",
+        },
+      ]);
+    }
+    setAddedToMontage(true);
+    setTab("studio");
+  };
+
+  // #3: Competitor Ad Cracker
+  const handleCompUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setCompPreview(URL.createObjectURL(f));
+    setCompMime(f.type || "image/jpeg");
+    setCompReport(null);
+    setCrackErr("");
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || "");
+      const b64 = res.includes(",") ? res.split(",")[1] : res;
+      setCompBase64(b64);
+    };
+    reader.readAsDataURL(f);
+    e.target.value = "";
+  };
+
+  const crackCompetitor = async () => {
+    if (!compBase64) {
+      setCrackErr("ارفع سكرين شوت لإعلان المنافس الأول");
+      return;
+    }
+    setCracking(true);
+    setCrackErr("");
     try {
-      const res = await fetch("/api/checkout", {
+      const res = await fetch("/api/crack-competitor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planKey }),
+        body: JSON.stringify({
+          imageBase64: compBase64,
+          imageMimeType: compMime,
+          myProduct: compProduct || productName,
+          myOffer: compOffer || offer,
+        }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "يمكنك التفعيل الفوري بكود Pro بالأسفل");
-      if (data.url) window.location.href = data.url;
+      if (!res.ok) throw new Error(data.error || "فشل تحليل الإعلان");
+      setCompReport(data);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "تعذر الاتصال ببوابة الدفع");
+      setCrackErr(err instanceof Error ? err.message : "حدث خطأ في التحليل");
+    } finally {
+      setCracking(false);
     }
   };
 
-  const copyActiveAd = () => {
+  const applyCounterAdToStudio = () => {
+    if (!compReport) return;
+    if (compProduct.trim()) setProductName(compProduct.trim());
+    if (compOffer.trim()) setOffer(compOffer.trim());
+    const c = compReport.counterAd;
+    setResult({
+      variants: [
+        {
+          title: c.title,
+          body: c.body,
+          cta: c.cta,
+          score: c.score || 96,
+          ctr: "5.4%",
+          roas: "4.9x",
+        },
+      ],
+      videoScript: [
+        { time: "0 - 3 ث", label: "الهوك الخاطف", text: c.videoHook || c.title },
+        { time: "3 - 9 ث", label: "الإثبات والقيمة", text: c.body },
+        { time: "9 - 13 ث", label: "الدعوة للشراء", text: c.cta },
+      ],
+    });
+    setSelectedIdx(0);
+    setTab("studio");
+  };
+
+  const activeVariant = result?.variants?.[selectedIdx];
+  const cleanLink = sanitizeUrl(productLink);
+
+  const copyAdText = () => {
     if (!activeVariant) return;
-    const linkLine = safeLink ? `\n\n🔗 رابط التحميل / الطلب:\n${safeLink}` : "";
-    navigator.clipboard.writeText(`${activeVariant.title}\n\n${activeVariant.body}\n\n${activeVariant.cta}${linkLine}`);
+    const full = [
+      activeVariant.title,
+      "",
+      activeVariant.body,
+      "",
+      `${activeVariant.cta}${cleanLink ? `\n👇 الرابط:\n${cleanLink}` : ""}`,
+    ].join("\n");
+    navigator.clipboard.writeText(full);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const downloadPoster = () => {
+  const downloadPoster = async () => {
     if (!activeVariant) return;
+    const t = THEMES[theme];
     const canvas = document.createElement("canvas");
-    const isSquare = platform.includes("1:1");
-    const W = 1080;
-    const H = isSquare ? 1080 : 1620;
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = 1080;
+    canvas.height = 1350;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, theme.bg1);
-    bg.addColorStop(0.5, theme.bg2);
-    bg.addColorStop(1, theme.bg3);
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, 0, 1080, 1350);
+    g.addColorStop(0, t.bg1);
+    g.addColorStop(1, t.bg2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 1080, 1350);
 
-    const finishDraw = () => {
-      ctx.direction = "rtl";
-      ctx.textAlign = "center";
-      if (offer.trim()) {
-        ctx.fillStyle = theme.badgeBg;
-        ctx.beginPath();
-        ctx.roundRect(W / 2 - 390, 65, 780, 76, 38);
-        ctx.fill();
-        ctx.fillStyle = theme.badgeText;
-        ctx.font = "bold 32px Cairo, sans-serif";
-        ctx.fillText(offer.slice(0, 42), W / 2, 114);
+    const firstImg = clips.find((c) => c.type === "image");
+    if (firstImg) {
+      await new Promise<void>((resolve) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = () => {
+          const scale = Math.max(920 / im.width, 620 / im.height);
+          const dw = im.width * scale;
+          const dh = im.height * scale;
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(80, 90, 920, 620, 36);
+          ctx.clip();
+          ctx.drawImage(im, 80 + (920 - dw) / 2, 90 + (620 - dh) / 2, dw, dh);
+          ctx.restore();
+          resolve();
+        };
+        im.onerror = () => resolve();
+        im.src = firstImg.url;
+      });
+    }
+
+    ctx.direction = "rtl";
+    ctx.textAlign = "center";
+    ctx.fillStyle = t.text;
+    ctx.font = "bold 56px sans-serif";
+    let y = firstImg ? 800 : 420;
+    wrapLines(ctx, activeVariant.title, 920)
+      .slice(0, 3)
+      .forEach((line) => {
+        ctx.fillText(line, 540, y);
+        y += 72;
+      });
+
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ctx.font = "34px sans-serif";
+    wrapLines(ctx, activeVariant.body, 900)
+      .slice(0, 4)
+      .forEach((line) => {
+        ctx.fillText(line, 540, y + 10);
+        y += 50;
+      });
+
+    ctx.fillStyle = t.accent;
+    ctx.beginPath();
+    ctx.roundRect(210, 1130, 660, 96, 48);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 40px sans-serif";
+    ctx.fillText(activeVariant.cta, 540, 1192);
+
+    if (cleanLink) {
+      ctx.fillStyle = t.badge;
+      ctx.font = "bold 26px sans-serif";
+      ctx.fillText(cleanLink.replace(/^https?:\/\//, "").slice(0, 52), 540, 1285);
+    }
+
+    const a = document.createElement("a");
+    a.download = `wamda-poster-${Date.now()}.png`;
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+  };
+
+  const generateCinemaVideo = async () => {
+    if (!activeVariant) return;
+    setRendering(true);
+    setRenderProgress(5);
+    setVideoUrl("");
+
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const audioCtx = new AudioCtx();
+    audioCtx.resume().catch(() => {});
+    const dest = audioCtx.createMediaStreamDestination();
+
+    const keepOsc = audioCtx.createOscillator();
+    const keepGain = audioCtx.createGain();
+    keepOsc.frequency.value = 60;
+    keepGain.gain.value = 0.00015;
+    keepOsc.connect(keepGain);
+    keepGain.connect(dest);
+    keepOsc.start();
+
+    // Pure Cinema SFX ONLY (NO MUSIC!)
+    const triggerCutSfx = (atTime: number) => {
+      const dur = 0.34;
+      const buf = audioCtx.createBuffer(
+        1,
+        Math.floor(audioCtx.sampleRate * dur),
+        audioCtx.sampleRate
+      );
+      const ch = buf.getChannelData(0);
+      let b0 = 0,
+        b1 = 0,
+        b2 = 0;
+      for (let i = 0; i < ch.length; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.95 * b2 + w * 0.048;
+        ch[i] = (b0 + b1 + b2 + w * 0.02) * 1.6;
       }
-      ctx.fillStyle = theme.titleColor;
-      ctx.font = "900 50px Cairo, sans-serif";
-      const endY = drawWrapped(ctx, activeVariant.title, W / 2, isSquare ? 670 : 1010, W - 140, 66);
-      ctx.fillStyle = theme.bodyColor;
-      ctx.font = "600 30px Cairo, sans-serif";
-      drawWrapped(ctx, activeVariant.body, W / 2, endY + 60, W - 160, 44);
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(320, atTime);
+      filter.frequency.exponentialRampToValueAtTime(1600, atTime + 0.14);
+      filter.frequency.exponentialRampToValueAtTime(240, atTime + dur);
+      filter.Q.value = 1.4;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, atTime);
+      g.gain.linearRampToValueAtTime(0.32, atTime + 0.11);
+      g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
+      noise.connect(filter);
+      filter.connect(g);
+      g.connect(dest);
+      noise.start(atTime);
 
-      const ctaY = H - 185;
-      ctx.fillStyle = theme.ctaBg;
-      ctx.beginPath();
-      ctx.roundRect(W / 2 - 280, ctaY, 560, 82, 41);
-      ctx.fill();
-      ctx.fillStyle = theme.ctaText;
-      ctx.font = "900 34px Cairo, sans-serif";
-      ctx.fillText(activeVariant.cta, W / 2, ctaY + 53);
-
-      if (safeLink) {
-        ctx.direction = "ltr";
-        ctx.fillStyle = theme.linkColor;
-        ctx.font = "600 22px sans-serif";
-        ctx.fillText(safeLink.replace(/^https?:\/\//, "").slice(0, 56), W / 2, H - 52);
-      }
-      const link = document.createElement("a");
-      link.download = `wamda-poster-${themeKey}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
+      const sub = audioCtx.createOscillator();
+      const sg = audioCtx.createGain();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(88, atTime);
+      sub.frequency.exponentialRampToValueAtTime(34, atTime + 0.38);
+      sg.gain.setValueAtTime(0.001, atTime);
+      sg.gain.linearRampToValueAtTime(0.36, atTime + 0.03);
+      sg.gain.exponentialRampToValueAtTime(0.001, atTime + 0.42);
+      sub.connect(sg);
+      sg.connect(dest);
+      sub.start(atTime);
+      sub.stop(atTime + 0.44);
     };
 
-    if (firstImage) {
-      const img = new window.Image();
-      img.onload = () => {
-        const boxSize = isSquare ? 410 : 700;
-        const imgX = (W - boxSize) / 2;
-        const imgY = 185;
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(imgX, imgY, boxSize, boxSize, 42);
-        ctx.clip();
-        ctx.drawImage(img, imgX, imgY, boxSize, boxSize);
-        ctx.restore();
-        ctx.strokeStyle = theme.borderColor;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.roundRect(imgX, imgY, boxSize, boxSize, 42);
-        ctx.stroke();
-        finishDraw();
+    try {
+      type LoadedAsset =
+        | { kind: "image"; el: HTMLImageElement }
+        | { kind: "video"; el: HTMLVideoElement };
+      const assets: LoadedAsset[] = [];
+
+      for (let i = 0; i < clips.length; i++) {
+        const clip = clips[i];
+        if (clip.type === "image") {
+          const img = await new Promise<HTMLImageElement | null>((resolve) => {
+            const im = new Image();
+            im.crossOrigin = "anonymous";
+            im.onload = () => resolve(im);
+            im.onerror = () => resolve(null);
+            im.src = clip.url;
+          });
+          if (img) assets.push({ kind: "image", el: img });
+        } else {
+          const vid = await new Promise<HTMLVideoElement | null>((resolve) => {
+            const v = document.createElement("video");
+            v.crossOrigin = "anonymous";
+            v.muted = true;
+            v.playsInline = true;
+            v.loop = true;
+            v.onloadeddata = () => resolve(v);
+            v.onerror = () => resolve(null);
+            v.src = clip.url;
+            v.load();
+          });
+          if (vid) {
+            vid.play().catch(() => {});
+            assets.push({ kind: "video", el: vid });
+          }
+        }
+      }
+
+      const outroSec = 1.8;
+      const sceneCount = Math.max(3, assets.length);
+      const mainSec = Math.max(8.4, sceneCount * 2.8);
+      const totalSec = mainSec + outroSec;
+      const sceneSec = mainSec / sceneCount;
+
+      const W = 720;
+      const H = 1280;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      const startAudioAt = audioCtx.currentTime + 0.08;
+      for (let s = 0; s < sceneCount; s++) {
+        triggerCutSfx(startAudioAt + s * sceneSec);
+      }
+      triggerCutSfx(startAudioAt + mainSec);
+
+      const canvasStream = canvas.captureStream(30);
+      const combined = new MediaStream([
+        ...canvasStream.getVideoTracks(),
+        ...dest.stream.getAudioTracks(),
+      ]);
+      const mimeCandidates = [
+        "video/webm;codecs=vp8,opus",
+        "video/webm;codecs=vp9,opus",
+        "video/webm",
+        "video/mp4",
+      ];
+      const mimeType =
+        mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+
+      const recorder = new MediaRecorder(
+        combined,
+        mimeType ? { mimeType, videoBitsPerSecond: 3200000 } : undefined
+      );
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
       };
-      img.src = firstImage.url;
-    } else {
-      finishDraw();
+      const recordedDone = new Promise<Blob>((resolve) => {
+        recorder.onstop = () =>
+          resolve(new Blob(chunks, { type: mimeType || "video/webm" }));
+      });
+
+      const t = THEMES[theme];
+      const captions = [
+        activeVariant.title,
+        ...(result?.videoScript?.map((s) => s.text) || [activeVariant.body]),
+        activeVariant.cta,
+      ].filter(Boolean);
+
+      const bokeh = Array.from({ length: 18 }, (_, i) => ({
+        x: (i * 137) % W,
+        y: (i * 211) % H,
+        r: 14 + (i % 5) * 10,
+        vy: 18 + (i % 4) * 12,
+      }));
+
+      const drawMediaCover = (asset: LoadedAsset, zoom: number, ox = 0, oy = 0) => {
+        const iw = asset.kind === "image" ? asset.el.naturalWidth : asset.el.videoWidth;
+        const ih = asset.kind === "image" ? asset.el.naturalHeight : asset.el.videoHeight;
+        if (!iw || !ih) return;
+        const scale = Math.max(W / iw, H / ih) * zoom;
+        const dw = iw * scale;
+        const dh = ih * scale;
+        ctx.drawImage(asset.el, (W - dw) / 2 + ox, (H - dh) / 2 + oy, dw, dh);
+      };
+
+      recorder.start(200);
+      const t0 = performance.now();
+
+      await new Promise<void>((resolve) => {
+        const tick = () => {
+          const elapsed = (performance.now() - t0) / 1000;
+          setRenderProgress(Math.min(99, 10 + Math.round((elapsed / totalSec) * 89)));
+
+          const bg = ctx.createLinearGradient(0, 0, W, H);
+          bg.addColorStop(0, t.bg1);
+          bg.addColorStop(1, t.bg2);
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, W, H);
+
+          if (elapsed < mainSec) {
+            const sIdx = Math.min(sceneCount - 1, Math.floor(elapsed / sceneSec));
+            const localT = (elapsed - sIdx * sceneSec) / sceneSec;
+            const easeOut = 1 - Math.pow(1 - Math.min(1, localT * 3), 3);
+
+            if (assets.length > 0) {
+              const curAsset = assets[sIdx % assets.length];
+              const prevAsset = assets[(sIdx - 1 + assets.length) % assets.length];
+              const transType = sIdx % 4;
+
+              if (sIdx > 0 && localT < 0.22) {
+                const p = localT / 0.22;
+                drawMediaCover(prevAsset, 1.08 + p * 0.12);
+                ctx.save();
+                if (transType === 0) {
+                  ctx.translate((1 - easeOut) * W, 0);
+                } else if (transType === 1) {
+                  ctx.beginPath();
+                  ctx.arc(W / 2, H / 2, easeOut * H * 0.85, 0, Math.PI * 2);
+                  ctx.clip();
+                } else if (transType === 2) {
+                  ctx.beginPath();
+                  ctx.moveTo(0, 0);
+                  ctx.lineTo(W * easeOut * 1.4, 0);
+                  ctx.lineTo(W * easeOut * 1.4 - 220, H);
+                  ctx.lineTo(0, H);
+                  ctx.closePath();
+                  ctx.clip();
+                } else {
+                  ctx.globalAlpha = easeOut;
+                }
+                drawMediaCover(curAsset, 1.18 - easeOut * 0.12);
+                ctx.restore();
+              } else {
+                const zoom = 1.04 + localT * 0.12;
+                const panX = (sIdx % 2 === 0 ? 1 : -1) * (localT - 0.5) * 28;
+                drawMediaCover(curAsset, zoom, panX, 0);
+              }
+            }
+
+            const vig = ctx.createLinearGradient(0, 0, 0, H);
+            vig.addColorStop(0, "rgba(0,0,0,0.48)");
+            vig.addColorStop(0.45, "rgba(0,0,0,0.12)");
+            vig.addColorStop(0.75, "rgba(0,0,0,0.68)");
+            vig.addColorStop(1, "rgba(0,0,0,0.92)");
+            ctx.fillStyle = vig;
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.save();
+            const lx = ((elapsed * 140) % (W + 300)) - 150;
+            const leak = ctx.createRadialGradient(lx, 240, 10, lx, 240, 260);
+            leak.addColorStop(0, "rgba(255,210,140,0.18)");
+            leak.addColorStop(1, "rgba(255,210,140,0)");
+            ctx.fillStyle = leak;
+            ctx.fillRect(0, 0, W, H);
+            bokeh.forEach((b) => {
+              const by = (b.y - elapsed * b.vy + H * 10) % H;
+              ctx.fillStyle = "rgba(255,255,255,0.08)";
+              ctx.beginPath();
+              ctx.arc(b.x, by, b.r, 0, Math.PI * 2);
+              ctx.fill();
+            });
+            ctx.restore();
+
+            ctx.direction = "rtl";
+            ctx.textAlign = "center";
+            ctx.fillStyle = t.accent;
+            ctx.beginPath();
+            ctx.roundRect(140, 68, W - 280, 56, 28);
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 26px sans-serif";
+            ctx.fillText((offer || productName).slice(0, 32), W / 2, 105);
+
+            const capIdx = Math.min(
+              captions.length - 1,
+              Math.floor((elapsed / mainSec) * captions.length)
+            );
+            const capText = captions[capIdx] || activeVariant.title;
+            const words = capText.split(/\s+/).filter(Boolean);
+            const sceneLocalProg = ((elapsed / mainSec) * captions.length) % 1;
+            const visibleCount = Math.max(
+              1,
+              Math.ceil(words.length * Math.min(1, sceneLocalProg * 1.45))
+            );
+            const shownText = words.slice(0, visibleCount).join(" ");
+
+            ctx.fillStyle = "rgba(0,0,0,0.52)";
+            ctx.beginPath();
+            ctx.roundRect(42, H - 360, W - 84, 210, 28);
+            ctx.fill();
+            ctx.strokeStyle = t.accent;
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 36px sans-serif";
+            let ty = H - 290;
+            wrapLines(ctx, shownText, W - 140)
+              .slice(0, 3)
+              .forEach((ln) => {
+                ctx.fillText(ln, W / 2, ty);
+                ty += 52;
+              });
+
+            ctx.fillStyle = "rgba(255,255,255,0.2)";
+            ctx.fillRect(0, H - 10, W, 10);
+            ctx.fillStyle = t.badge;
+            ctx.fillRect(0, H - 10, W * (elapsed / totalSec), 10);
+          } else {
+            const op = Math.min(1, (elapsed - mainSec) / 0.45);
+            ctx.save();
+            ctx.globalAlpha = op;
+            ctx.direction = "rtl";
+            ctx.textAlign = "center";
+
+            ctx.fillStyle = t.text;
+            ctx.font = "bold 54px sans-serif";
+            wrapLines(ctx, productName, W - 120)
+              .slice(0, 2)
+              .forEach((ln, i) => {
+                ctx.fillText(ln, W / 2, 460 + i * 70);
+              });
+
+            if (offer) {
+              ctx.fillStyle = t.badge;
+              ctx.font = "bold 36px sans-serif";
+              ctx.fillText(offer.slice(0, 40), W / 2, 620);
+            }
+
+            ctx.fillStyle = t.accent;
+            ctx.beginPath();
+            ctx.roundRect(90, 710, W - 180, 96, 48);
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 36px sans-serif";
+            ctx.fillText(activeVariant.cta.slice(0, 28), W / 2, 770);
+
+            if (cleanLink) {
+              ctx.fillStyle = "rgba(255,255,255,0.92)";
+              ctx.font = "bold 24px sans-serif";
+              ctx.fillText(
+                cleanLink.replace(/^https?:\/\//, "").slice(0, 44),
+                W / 2,
+                875
+              );
+            }
+            ctx.restore();
+          }
+
+          if (elapsed < totalSec) {
+            requestAnimationFrame(tick);
+          } else {
+            recorder.stop();
+            resolve();
+          }
+        };
+        requestAnimationFrame(tick);
+      });
+
+      const blob = await recordedDone;
+      setVideoUrl(URL.createObjectURL(blob));
+      setRenderProgress(100);
+    } finally {
+      try {
+        keepOsc.stop();
+        audioCtx.close();
+      } catch {}
+      setRendering(false);
     }
   };
 
-  const generateMontageVideo = async () => {
-    if (!activeVariant) return;
-    if (typeof MediaRecorder === "undefined") {
-      setError("متصفحك لا يدعم تصنيع الفيديو المباشر—جرّب Chrome أو Brave.");
-      return;
+  const activatePromo = () => {
+    if (promoCode.trim().toUpperCase() === "WAMDA-PRO") {
+      localStorage.setItem("wamda_pro", "1");
+      setIsPro(true);
+      setPromoMsg("تم تفعيل باقة Pro بنجاح! استمتع بعدد لا محدود 🚀");
+    } else {
+      setPromoMsg("الكود غير صحيح، جرب كود التفعيل الصحيح");
     }
-
-    const clipCount = Math.max(1, mediaList.length);
-    const clipDurMs = 3000;
-    const outroDurMs = 3000;
-    const totalDurMs = clipCount * clipDurMs + outroDurMs;
-    const cutTimesSec: number[] = [0.05];
-    for (let i = 1; i <= clipCount; i++) cutTimesSec.push((i * clipDurMs) / 1000);
-
-    // Unlock AudioContext synchronously on click BEFORE any await!
-    const preSfx = withSfx ? startMontageSfx(cutTimesSec, totalDurMs / 1000) : null;
-
-    setVideoLoading(true);
-    setVideoProgress(0);
-    setVideoUrl(null);
-    setError(null);
-
-    const canvas = document.createElement("canvas");
-    const isSquare = platform.includes("1:1");
-    const W = 720;
-    const H = isSquare ? 720 : 1280;
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      setVideoLoading(false);
-      return;
-    }
-
-    // Preload all uploaded images & videos
-    const loadedMedia: Array<HTMLImageElement | HTMLVideoElement | null> = await Promise.all(
-      mediaList.map(
-        (item) =>
-          new Promise<HTMLImageElement | HTMLVideoElement | null>((resolve) => {
-            if (item.kind === "image") {
-              const img = new window.Image();
-              img.onload = () => resolve(img);
-              img.onerror = () => resolve(null);
-              img.src = item.url;
-            } else {
-              const vid = document.createElement("video");
-              vid.src = item.url;
-              vid.muted = true;
-              vid.playsInline = true;
-              vid.loop = true;
-              vid.preload = "auto";
-              vid.onloadeddata = () => resolve(vid);
-              vid.onerror = () => resolve(null);
-              vid.load();
-            }
-          })
-      )
-    );
-
-    // Start playing any uploaded videos silently so frames are ready
-    for (const el of loadedMedia) {
-      if (el instanceof HTMLVideoElement) {
-        try {
-          el.currentTime = 0;
-          await el.play();
-        } catch {}
-      }
-    }
-
-    const canvasStream = canvas.captureStream(30);
-    const combinedStream = preSfx
-      ? new MediaStream([...canvasStream.getVideoTracks(), ...preSfx.stream.getAudioTracks()])
-      : canvasStream;
-
-    const mimeCandidates = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];
-    const chosenMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
-    setVideoExt(chosenMime.includes("mp4") ? "mp4" : "webm");
-
-    const recorder = chosenMime
-      ? new MediaRecorder(combinedStream, { mimeType: chosenMime })
-      : new MediaRecorder(combinedStream);
-
-    const chunks: BlobPart[] = [];
-    recorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-    };
-    recorder.onstop = () => {
-      for (const el of loadedMedia) {
-        if (el instanceof HTMLVideoElement) {
-          try { el.pause(); } catch {}
-        }
-      }
-      if (preSfx) {
-        try { preSfx.ctx.close(); } catch {}
-      }
-      const blob = new Blob(chunks, { type: chosenMime || "video/webm" });
-      setVideoUrl(URL.createObjectURL(blob));
-      setVideoLoading(false);
-      setVideoProgress(100);
-    };
-
-    recorder.start();
-    const start = performance.now();
-
-    const captions = [
-      activeVariant.title,
-      activeVariant.body,
-      ...videoScript.map((s) => s.text),
-    ];
-
-    const renderFrame = (now: number) => {
-      const elapsed = now - start;
-      const p = Math.min(1, elapsed / totalDurMs);
-      setVideoProgress(Math.round(p * 100));
-
-      // Background
-      const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, theme.bg1);
-      bg.addColorStop(0.5, theme.bg2);
-      bg.addColorStop(1, theme.bg3);
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, W, H);
-
-      const mediaTotalMs = clipCount * clipDurMs;
-
-      if (elapsed < mediaTotalMs) {
-        const sceneIdx = Math.min(clipCount - 1, Math.floor(elapsed / clipDurMs));
-        const sceneElapsed = elapsed - sceneIdx * clipDurMs;
-        const sp = sceneElapsed / clipDurMs;
-        const mediaEl = loadedMedia[sceneIdx] || null;
-
-        if (mediaEl) {
-          const zoom = sceneIdx % 2 === 0 ? 1.0 + sp * 0.14 : 1.14 - sp * 0.12;
-          ctx.save();
-          drawCoverMedia(ctx, mediaEl, W, H, zoom);
-          ctx.restore();
-
-          // Cinematic dark gradient vignette for text readability
-          const vig = ctx.createLinearGradient(0, 0, 0, H);
-          vig.addColorStop(0, "rgba(0,0,0,0.55)");
-          vig.addColorStop(0.45, "rgba(0,0,0,0.12)");
-          vig.addColorStop(1, "rgba(0,0,0,0.88)");
-          ctx.fillStyle = vig;
-          ctx.fillRect(0, 0, W, H);
-        }
-
-        // Flash transition at cut start (first 240ms)
-        if (sceneElapsed < 240) {
-          const flashAlpha = (1 - sceneElapsed / 240) * 0.55;
-          ctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
-          ctx.fillRect(0, 0, W, H);
-        }
-
-        ctx.direction = "rtl";
-        ctx.textAlign = "center";
-
-        // Top Offer Pill
-        if (offer.trim()) {
-          ctx.fillStyle = theme.badgeBg;
-          ctx.beginPath();
-          ctx.roundRect(W / 2 - 280, 48, 560, 54, 27);
-          ctx.fill();
-          ctx.fillStyle = theme.badgeText;
-          ctx.font = "bold 22px Cairo, sans-serif";
-          ctx.fillText(offer.slice(0, 42), W / 2, 83);
-        }
-
-        // Lower-third Glass Caption Card
-        const capText = captions[sceneIdx % captions.length] || activeVariant.title;
-        const boxH = isSquare ? 185 : 240;
-        const boxY = H - boxH - 46;
-        ctx.fillStyle = "rgba(9, 9, 18, 0.72)";
-        ctx.beginPath();
-        ctx.roundRect(36, boxY, W - 72, boxH, 28);
-        ctx.fill();
-        ctx.strokeStyle = theme.borderColor;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.font = sceneIdx === 0 ? "900 34px Cairo, sans-serif" : "700 26px Cairo, sans-serif";
-        drawWrapped(ctx, capText.slice(0, 110), W / 2, boxY + 68, W - 120, 44);
-      } else {
-        // Cinematic Outro Finale
-        const sp = (elapsed - mediaTotalMs) / outroDurMs;
-        const orbX = W / 2 + Math.sin(sp * Math.PI * 3) * 120;
-        const glow = ctx.createRadialGradient(orbX, H * 0.35, 10, orbX, H * 0.35, 360);
-        glow.addColorStop(0, theme.glow);
-        glow.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
-
-        if (elapsed - mediaTotalMs < 240) {
-          const flashAlpha = (1 - (elapsed - mediaTotalMs) / 240) * 0.55;
-          ctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
-          ctx.fillRect(0, 0, W, H);
-        }
-
-        ctx.direction = "rtl";
-        ctx.textAlign = "center";
-
-        if (offer.trim()) {
-          ctx.fillStyle = theme.badgeBg;
-          ctx.beginPath();
-          ctx.roundRect(W / 2 - 280, 62, 560, 56, 28);
-          ctx.fill();
-          ctx.fillStyle = theme.badgeText;
-          ctx.font = "bold 22px Cairo, sans-serif";
-          ctx.fillText(offer.slice(0, 42), W / 2, 98);
-        }
-
-        ctx.fillStyle = theme.titleColor;
-        ctx.font = "900 40px Cairo, sans-serif";
-        drawWrapped(ctx, productName, W / 2, isSquare ? 240 : 410, W - 90, 54);
-
-        const pulse = 1 + Math.sin(sp * Math.PI * 6) * 0.045;
-        const btnW = 430 * pulse;
-        const btnH = 78 * pulse;
-        const btnY = isSquare ? 390 : 640;
-        ctx.fillStyle = theme.ctaBg;
-        ctx.beginPath();
-        ctx.roundRect(W / 2 - btnW / 2, btnY, btnW, btnH, 39);
-        ctx.fill();
-        ctx.fillStyle = theme.ctaText;
-        ctx.font = "900 28px Cairo, sans-serif";
-        ctx.fillText(activeVariant.cta, W / 2, btnY + btnH * 0.62);
-
-        if (safeLink) {
-          ctx.direction = "ltr";
-          ctx.fillStyle = theme.linkColor;
-          ctx.font = "600 19px sans-serif";
-          ctx.fillText(safeLink.replace(/^https?:\/\//, "").slice(0, 52), W / 2, btnY + 132);
-        }
-      }
-
-      // Top Story Progress Bar
-      ctx.fillStyle = "rgba(255,255,255,0.2)";
-      ctx.fillRect(24, 18, W - 48, 6);
-      ctx.fillStyle = theme.barColor;
-      ctx.fillRect(24, 18, (W - 48) * p, 6);
-
-      if (elapsed < totalDurMs) {
-        requestAnimationFrame(renderFrame);
-      } else {
-        recorder.stop();
-      }
-    };
-
-    requestAnimationFrame(renderFrame);
   };
 
   return (
-    <div className="min-h-screen bg-[#09090f] text-zinc-100">
-      <header className="border-b border-white/10 bg-[#09090f]/80 backdrop-blur sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+    <main dir="rtl" className="min-h-screen bg-[#070510] text-white font-sans pb-16">
+      <header className="sticky top-0 z-20 backdrop-blur-md bg-[#070510]/90 border-b border-white/10">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-white" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 flex items-center justify-center text-lg font-bold">
+              ✦
             </div>
             <div>
-              <h1 className="font-black text-base text-white">ومضة ستوديو PRO</h1>
-              <p className="text-[11px] text-zinc-400">
-                {isPro ? "حساب Pro مفعل ✨" : `الرصيد المجاني: ${freeLeft} / 3`}
+              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO</h1>
+              <p className="text-xs text-white/60">
+                {isPro ? "باقة Pro مفعّلة 👑" : `الرصيد المجاني: ${freeLeft} / 3`}
               </p>
             </div>
           </div>
-          <button onClick={() => setShowPricing(!showPricing)} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-extrabold text-white flex items-center gap-1.5 transition">
-            <CreditCard className="w-4 h-4" />
-            <span>{showPricing ? "العودة للاستوديو" : "باقات الاشتراك"}</span>
-          </button>
         </div>
+        <nav className="max-w-2xl mx-auto px-3 pb-2.5 grid grid-cols-4 gap-1.5">
+          {[
+            { id: "studio", label: "⚡ الاستوديو" },
+            { id: "photoshoot", label: "📸 تصوير منتج" },
+            { id: "cracker", label: "🕵️ المنافسين" },
+            { id: "pricing", label: "👑 الباقات" },
+          ].map((item) => (
+            <button
+              key={item.id}
+              onClick={() => setTab(item.id as TabKey)}
+              className={`py-2 rounded-xl text-[11px] font-bold transition ${
+                tab === item.id
+                  ? "bg-purple-600 text-white"
+                  : "bg-white/5 text-white/70 border border-white/10"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-8">
-        {error && (
-          <div className="mb-6 p-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-sm font-bold">
-            {error}
-          </div>
-        )}
+      {tab === "photoshoot" && (
+        <section className="max-w-2xl mx-auto p-4 space-y-4">
+          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3.5">
+            <h2 className="font-bold text-base">📸 استوديو تصوير المنتجات الفاخر</h2>
+            <p className="text-xs text-white/65">
+              ارفع صورة منتجك العادية بالموبايل، وحوّلها لصورة استوديو إعلانية على منصة ثلاثية الأبعاد بإضاءة احترافية.
+            </p>
 
-        {showPricing ? (
-          <section className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[
-                { key: "starter" as const, title: "المتاجر الصغيرة", price: "$39", desc: "100 حملة إعلانية + مونتاج صور وفيديوهات" },
-                { key: "pro" as const, title: "المتاجر المتوسطة", price: "$99", desc: "400 حملة إعلانية + 4 قوالب تصميم احترافية" },
-                { key: "agency" as const, title: "وكالات التسويق", price: "$299", desc: "2,000 حملة إعلانية + مساحات عمل متعددة" },
-              ].map((p) => (
-                <div key={p.key} className="rounded-2xl bg-zinc-900/80 border border-white/10 p-6 flex flex-col justify-between gap-6">
-                  <div>
-                    <h2 className="text-lg font-extrabold text-white">{p.title}</h2>
-                    <div className="text-3xl font-black text-indigo-400 mt-2">
-                      {p.price} <span className="text-xs text-zinc-400 font-normal">/ شهرياً</span>
-                    </div>
-                    <p className="text-sm text-zinc-300 mt-3">{p.desc}</p>
-                  </div>
-                  <button onClick={() => handleSubscribe(p.key)} className="w-full py-3 rounded-xl bg-white text-zinc-950 font-extrabold text-sm hover:bg-zinc-200 transition">
-                    اشترك الآن
+            <label className="block w-full text-center py-3 rounded-xl border border-dashed border-purple-400/60 bg-purple-500/10 text-xs font-bold cursor-pointer">
+              {photoSrc
+                ? "✅ تم اختيار الصورة (اضغط لتغييرها)"
+                : "📤 ارفع صورة منتجك من الموبايل"}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                className="hidden"
+              />
+            </label>
+
+            {photoSrc && (
+              <img
+                src={photoSrc}
+                alt="Product"
+                className="w-36 h-36 mx-auto object-contain rounded-xl border border-white/15 bg-black/40 p-2"
+              />
+            )}
+
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-white/75">اختر مشهد الاستوديو:</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {(Object.keys(SCENES) as SceneKey[]).map((k) => (
+                  <button
+                    key={k}
+                    onClick={() => setScene(k)}
+                    className={`py-2 px-2.5 rounded-xl text-xs font-bold border ${
+                      scene === k
+                        ? "bg-purple-600 border-purple-400"
+                        : "bg-white/5 border-white/10 text-white/70"
+                    }`}
+                  >
+                    {SCENES[k].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between bg-black/30 rounded-xl px-3 py-2.5 border border-white/10">
+              <span className="text-xs font-bold">
+                عزل الخلفية تلقائياً (للخلفيات السادة)
+              </span>
+              <input
+                type="checkbox"
+                checked={removeBg}
+                onChange={(e) => setRemoveBg(e.target.checked)}
+                className="accent-purple-500 w-4 h-4"
+              />
+            </div>
+
+            <input
+              value={badgeText}
+              onChange={(e) => setBadgeText(e.target.value)}
+              placeholder="شارة اختيارية على الصورة (مثال: خصم 50%)"
+              className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-xs outline-none"
+            />
+
+            <button
+              onClick={renderStudioPhoto}
+              disabled={!photoSrc || photoRendering}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-black font-extrabold text-sm disabled:opacity-40"
+            >
+              {photoRendering
+                ? "جاري التصوير في الاستوديو..."
+                : "✨ حوّلها لصورة استوديو HD الآن"}
+            </button>
+
+            {studioOutputUrl && (
+              <div className="space-y-2.5 pt-2">
+                <img
+                  src={studioOutputUrl}
+                  alt="Studio Shot"
+                  className="w-full rounded-2xl border border-white/15 shadow-2xl"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <a
+                    href={studioOutputUrl}
+                    download={`wamda-studio-shot-${Date.now()}.png`}
+                    className="text-center py-2.5 rounded-xl bg-white text-black font-bold text-xs"
+                  >
+                    ⬇️ تحميل الصورة HD
+                  </a>
+                  <button
+                    onClick={sendStudioPhotoToMontage}
+                    className="py-2.5 rounded-xl bg-purple-600 font-bold text-xs"
+                  >
+                    {addedToMontage ? "✅ أضيفت للمونتاج!" : "🎬 أضفها لمونتاج الفيديو"}
                   </button>
                 </div>
-              ))}
-            </div>
-
-            <div className="rounded-2xl bg-indigo-500/10 border border-indigo-400/30 p-5 max-w-md mx-auto space-y-3">
-              <div className="text-sm font-extrabold text-white flex items-center gap-2">
-                <Lock className="w-4 h-4 text-indigo-300" />
-                <span>لديك كود تفعيل Pro؟</span>
               </div>
-              <div className="flex gap-2">
-                <input value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="أدخل الكود هنا..." className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm text-white outline-none" />
-                <button onClick={handleActivateCode} className="px-4 py-2 rounded-xl bg-emerald-500 text-zinc-950 font-extrabold text-xs">
-                  تفعيل
+            )}
+          </div>
+        </section>
+      )}
+
+      {tab === "cracker" && (
+        <section className="max-w-2xl mx-auto p-4 space-y-4">
+          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3.5">
+            <h2 className="font-bold text-base">🕵️ كاشف إعلانات المنافسين</h2>
+            <p className="text-xs text-white/65">
+              ارفع سكرين شوت لأي إعلان منافس ناجح على فيسبوك أو تيك توك، والذكاء الاصطناعي هيفكك سر نجاحه ويكتبلك إعلان أقوى منه!
+            </p>
+
+            <label className="block w-full text-center py-3 rounded-xl border border-dashed border-cyan-400/60 bg-cyan-500/10 text-xs font-bold cursor-pointer">
+              {compPreview
+                ? "✅ تم رفع سكرين شوت المنافس (اضغط للتغيير)"
+                : "📤 ارفع سكرين شوت إعلان المنافس"}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleCompUpload}
+                className="hidden"
+              />
+            </label>
+
+            {compPreview && (
+              <img
+                src={compPreview}
+                alt="Competitor Ad"
+                className="w-full max-h-60 object-contain rounded-xl border border-white/15 bg-black/50"
+              />
+            )}
+
+            <input
+              value={compProduct}
+              onChange={(e) => setCompProduct(e.target.value)}
+              placeholder="اسم منتجك أو تطبيقك اللي عايز تعمله إعلان أقوى"
+              className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-xs outline-none"
+            />
+            <input
+              value={compOffer}
+              onChange={(e) => setCompOffer(e.target.value)}
+              placeholder="عرضك الخاص (مثال: خصم 50% أو شحن مجاني)"
+              className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-xs outline-none"
+            />
+
+            {crackErr && <p className="text-xs text-rose-400">⚠️ {crackErr}</p>}
+
+            <button
+              onClick={crackCompetitor}
+              disabled={cracking}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-extrabold text-sm disabled:opacity-50"
+            >
+              {cracking
+                ? "🔍 جاري تفكيك إعلان المنافس..."
+                : "🔥 فكّك إعلان المنافس واكتب إعلان أقوى"}
+            </button>
+          </div>
+
+          {compReport && (
+            <div className="rounded-2xl bg-gradient-to-b from-cyan-950/40 to-black border border-cyan-500/30 p-4 space-y-3.5">
+              <div>
+                <p className="text-xs text-cyan-300 font-bold">
+                  🎯 الهوك اللي شدّ العين عند المنافس:
+                </p>
+                <p className="text-sm font-bold mt-1">{compReport.competitorHook}</p>
+              </div>
+
+              <div>
+                <p className="text-xs text-emerald-300 font-bold">💡 ليه إعلانه نجح:</p>
+                <ul className="list-disc pr-5 text-xs text-white/85 space-y-1 mt-1">
+                  {(compReport.whyItWorks || []).map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div>
+                <p className="text-xs text-rose-300 font-bold">
+                  ⚠️ نقاط ضعفه اللي هنضرب فيها:
+                </p>
+                <ul className="list-disc pr-5 text-xs text-white/85 space-y-1 mt-1">
+                  {(compReport.weaknesses || []).map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-xl bg-white/5 border border-purple-400/40 p-3.5 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-purple-300">
+                    🚀 إعلانك المضاد الأقوى
+                  </span>
+                  <span className="text-xs font-bold text-emerald-400">
+                    قوة {compReport.counterAd?.score || 96}%
+                  </span>
+                </div>
+                <h3 className="font-bold text-base">{compReport.counterAd?.title}</h3>
+                <p className="text-xs text-white/85 leading-relaxed">
+                  {compReport.counterAd?.body}
+                </p>
+                <p className="text-xs text-amber-300 font-bold">
+                  🎬 هوك أول 3 ثواني: {compReport.counterAd?.videoHook}
+                </p>
+                <button
+                  onClick={applyCounterAdToStudio}
+                  className="w-full mt-2 py-2.5 rounded-xl bg-purple-600 font-bold text-xs"
+                >
+                  ⚡ انقله للاستوديو واعمل منه فيديو وبوستر فوراً
                 </button>
               </div>
-              {promoMsg && <p className="text-xs font-bold text-emerald-300">{promoMsg}</p>}
             </div>
-          </section>
-        ) : (
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-5 rounded-2xl bg-zinc-900/70 border border-white/10 p-5 space-y-4">
-              <h2 className="text-base font-extrabold text-white">1. ارفع صور وفيديوهات المنتج (لحد 6 مشاهد)</h2>
+          )}
+        </section>
+      )}
 
-              <label className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl border border-dashed border-indigo-400/50 hover:border-indigo-400 cursor-pointer bg-indigo-500/10 text-xs font-extrabold text-indigo-200 transition">
-                <Upload className="w-4 h-4 text-indigo-300" />
-                <span>أضف صور أو فيديوهات ({mediaList.length} / 6)</span>
-                <input type="file" accept="image/*,video/*" multiple onChange={handleMediaUpload} className="hidden" />
-              </label>
+      {tab === "pricing" && (
+        <section className="max-w-2xl mx-auto p-4 space-y-4">
+          {[
+            {
+              name: "البداية",
+              price: "$39",
+              desc: "100 حملة إعلانية + تصوير منتجات + كاشف منافسين",
+            },
+            {
+              name: "المتاجر المتوسطة",
+              price: "$99",
+              desc: "400 حملة إعلانية + مونتاج سينمائي",
+            },
+            {
+              name: "وكالات التسويق",
+              price: "$299",
+              desc: "2,000 حملة إعلانية + مساحات عمل متعددة",
+            },
+          ].map((plan) => (
+            <div
+              key={plan.name}
+              className="rounded-2xl bg-white/5 border border-white/10 p-5 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="font-bold text-lg">{plan.name}</h2>
+                <span className="text-2xl font-extrabold text-indigo-400">
+                  {plan.price}
+                  <span className="text-xs text-white/60"> / شهرياً</span>
+                </span>
+              </div>
+              <p className="text-sm text-white/70">{plan.desc}</p>
+              <button
+                onClick={() => setTab("studio")}
+                className="w-full py-2.5 rounded-xl bg-white text-black font-bold text-sm"
+              >
+                اشترك الآن
+              </button>
+            </div>
+          ))}
 
-              {mediaList.length > 0 && (
-                <div className="grid grid-cols-3 gap-2">
-                  {mediaList.map((m, idx) => (
-                    <div key={m.id} className="relative rounded-xl overflow-hidden border border-white/15 bg-black aspect-square group">
-                      {m.kind === "image" ? (
-                        <img src={m.url} alt={`مشهد ${idx + 1}`} className="w-full h-full object-cover" />
-                      ) : (
-                        <video src={m.url} muted playsInline className="w-full h-full object-cover" />
-                      )}
-                      <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-bold text-white">
-                        {m.kind === "video" ? `🎬 ${idx + 1}` : `🖼️ ${idx + 1}`}
-                      </span>
-                      <button type="button" onClick={() => removeMedia(m.id)} className="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center">
-                        <X className="w-3 h-3" />
+          <div className="rounded-2xl bg-indigo-950/40 border border-indigo-500/30 p-5 space-y-3">
+            <p className="font-bold text-sm">🔒 لديك كود تفعيل Pro؟</p>
+            <div className="flex gap-2">
+              <input
+                value={promoCode}
+                onChange={(e) => setPromoCode(e.target.value)}
+                placeholder="أدخل الكود هنا..."
+                className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm outline-none"
+              />
+              <button
+                onClick={activatePromo}
+                className="px-4 py-2 rounded-xl bg-emerald-500 text-black font-bold text-sm"
+              >
+                تفعيل
+              </button>
+            </div>
+            {promoMsg && <p className="text-xs text-emerald-300">{promoMsg}</p>}
+          </div>
+        </section>
+      )}
+
+      {tab === "studio" && (
+        <section className="max-w-2xl mx-auto p-4 space-y-5">
+          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
+            <h2 className="font-bold text-base">1. ارفع صور وفيديوهات المنتج (لحد 6 مشاهد)</h2>
+            <label className="block w-full text-center py-2.5 rounded-xl border border-dashed border-purple-400/50 bg-purple-500/10 text-xs font-bold cursor-pointer">
+              📤 أضف صور أو فيديوهات ({clips.length} / 6)
+              <input
+                type="file"
+                accept="image/*,video/*"
+                multiple
+                onChange={handleUploadClips}
+                className="hidden"
+              />
+            </label>
+
+            {clips.length > 0 && (
+              <div className="grid grid-cols-3 gap-2">
+                {clips.map((c, idx) => (
+                  <div
+                    key={c.id}
+                    className="relative rounded-xl overflow-hidden border border-white/15 bg-black aspect-[9/12]"
+                  >
+                    {c.type === "image" ? (
+                      <img src={c.url} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <video src={c.url} muted className="w-full h-full object-cover" />
+                    )}
+                    <div className="absolute bottom-1 inset-x-1 flex justify-between gap-1">
+                      <button
+                        onClick={() => moveClip(idx, -1)}
+                        className="bg-black/75 px-1.5 py-0.5 rounded text-[10px]"
+                      >
+                        ↑
                       </button>
-                      <div className="absolute bottom-1 inset-x-1 flex justify-between">
-                        <button type="button" onClick={() => moveMedia(idx, -1)} className="w-5 h-5 rounded bg-black/70 text-white flex items-center justify-center">
-                          <ChevronRight className="w-3 h-3" />
-                        </button>
-                        <button type="button" onClick={() => moveMedia(idx, 1)} className="w-5 h-5 rounded bg-black/70 text-white flex items-center justify-center">
-                          <ChevronLeft className="w-3 h-3" />
-                        </button>
-                      </div>
+                      <button
+                        onClick={() => moveClip(idx, 1)}
+                        className="bg-black/75 px-1.5 py-0.5 rounded text-[10px]"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        onClick={() => removeClip(c.id)}
+                        className="bg-rose-600 px-1.5 py-0.5 rounded text-[10px]"
+                      >
+                        ×
+                      </button>
                     </div>
-                  ))}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <input
+              value={productName}
+              onChange={(e) => setProductName(e.target.value)}
+              placeholder="اسم المنتج أو التطبيق"
+              className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm outline-none focus:border-purple-400"
+            />
+            <input
+              value={offer}
+              onChange={(e) => setOffer(e.target.value)}
+              placeholder="العرض الترويجي"
+              className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm outline-none focus:border-purple-400"
+            />
+            <input
+              value={productLink}
+              onChange={(e) => setProductLink(e.target.value)}
+              placeholder="رابط التطبيق أو المتجر"
+              dir="ltr"
+              className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm outline-none focus:border-purple-400 text-left"
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={platform}
+                onChange={(e) => setPlatform(e.target.value)}
+                className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-sm"
+              >
+                <option value="TikTok">تيك توك 9:16</option>
+                <option value="Instagram Reels">إنستجرام ريلز</option>
+                <option value="Facebook">فيسبوك</option>
+                <option value="YouTube Shorts">يوتيوب شورتس</option>
+              </select>
+              <select
+                value={angle}
+                onChange={(e) => setAngle(e.target.value)}
+                className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-sm"
+              >
+                <option value="عرض لا يُفوّت">عرض لا يُفوّت</option>
+                <option value="حل مشكلة فوري">حل مشكلة فوري</option>
+                <option value="مقارنة وتفوق">مقارنة وتفوق</option>
+                <option value="قصة نجاح وتجربة">قصة نجاح وتجربة</option>
+              </select>
+            </div>
+
+            {error && <p className="text-xs text-rose-400">{error}</p>}
+
+            <button
+              onClick={generateAd}
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 font-bold text-sm disabled:opacity-50"
+            >
+              {loading ? "جاري كتابة الحملة الإعلانية..." : "✨ ولّد الحملة الإعلانية الآن"}
+            </button>
+          </div>
+
+          {result && activeVariant && (
+            <div className="space-y-4">
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {result.variants.map((v, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setSelectedIdx(i)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 border ${
+                      selectedIdx === i
+                        ? "bg-purple-600 border-purple-400"
+                        : "bg-white/5 border-white/10 text-white/70"
+                    }`}
+                  >
+                    نسخة #{i + 1} (تقييم {v.score}%)
+                  </button>
+                ))}
+              </div>
+
+              <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
+                <h3 className="font-bold text-lg text-purple-300">{activeVariant.title}</h3>
+                <p className="text-sm text-white/85 leading-relaxed">{activeVariant.body}</p>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-200 font-bold">
+                    {activeVariant.cta}
+                  </span>
+                  {cleanLink && (
+                    <a
+                      href={cleanLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 underline break-all"
+                    >
+                      {cleanLink}
+                    </a>
+                  )}
                 </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-400 mb-1.5">اسم المنتج أو التطبيق</label>
-                <input value={productName} onChange={(e) => setProductName(e.target.value)} className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-400" />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-400 mb-1.5">العرض الترويجي</label>
-                <input value={offer} onChange={(e) => setOffer(e.target.value)} className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-400" />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-400 mb-1.5 flex items-center gap-1.5">
-                  <Link2 className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>رابط التطبيق أو المتجر</span>
-                </label>
-                <input dir="ltr" value={productLink} onChange={(e) => setProductLink(e.target.value)} placeholder="https://..." className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-xs text-indigo-200 outline-none focus:border-indigo-400" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-zinc-400 mb-1.5">المنصة</label>
-                  <select value={platform} onChange={(e) => setPlatform(e.target.value)} className="w-full rounded-xl bg-zinc-950 border border-white/10 px-3 py-2.5 text-xs font-bold text-white">
-                    <option>تيك توك 9:16</option>
-                    <option>إنستغرام 1:1</option>
-                    <option>ستوري 9:16</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-zinc-400 mb-1.5">الزاوية البيعية</label>
-                  <select value={angle} onChange={(e) => setAngle(e.target.value)} className="w-full rounded-xl bg-zinc-950 border border-white/10 px-3 py-2.5 text-xs font-bold text-white">
-                    <option>عرض لا يُفوّت</option>
-                    <option>حل مشكلة فوري</option>
-                    <option>فخامة وندرة</option>
-                    <option>تجربة عفوية UGC</option>
-                  </select>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={copyAdText}
+                    className="flex-1 py-2 rounded-xl bg-white/10 text-xs font-bold"
+                  >
+                    {copied ? "✅ تم النسخ بالرابط!" : "📋 نسخ النص + الرابط"}
+                  </button>
+                  <button
+                    onClick={downloadPoster}
+                    className="flex-1 py-2 rounded-xl bg-white/10 text-xs font-bold"
+                  >
+                    🖼️ تحميل بوستر PNG
+                  </button>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-zinc-400 mb-1.5">قالب المونتاج والتصميم</label>
-                <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-2xl bg-gradient-to-b from-purple-950/40 to-black border border-purple-500/30 p-4 space-y-3">
+                <h3 className="font-bold text-base">
+                  🎬 ستوديو المونتاج السينمائي (مؤثرات فقط بدون موسيقى)
+                </h3>
+                <div className="grid grid-cols-4 gap-1.5">
                   {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
                     <button
                       key={k}
-                      type="button"
-                      onClick={() => setThemeKey(k)}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold border transition ${
-                        themeKey === k ? "bg-indigo-500/25 border-indigo-400 text-white" : "bg-white/5 border-white/10 text-zinc-300"
+                      onClick={() => setTheme(k)}
+                      className={`py-1.5 rounded-lg text-[11px] font-bold border ${
+                        theme === k
+                          ? "border-white bg-white/15"
+                          : "border-white/10 bg-white/5 text-white/60"
                       }`}
                     >
                       {THEMES[k].label}
                     </button>
                   ))}
                 </div>
-              </div>
 
-              <label className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
-                <span className="text-xs font-bold text-zinc-200 flex items-center gap-2">
-                  <Volume2 className="w-4 h-4 text-fuchsia-400" />
-                  <span>مؤثرات انتقالات صوتية (بدون موسيقى)</span>
-                </span>
-                <input type="checkbox" checked={withSfx} onChange={(e) => setWithSfx(e.target.checked)} className="w-4 h-4 accent-fuchsia-500" />
-              </label>
-
-              <button onClick={handleGenerate} disabled={loading} className="w-full py-3.5 rounded-xl bg-gradient-to-l from-indigo-600 to-fuchsia-600 hover:brightness-110 disabled:opacity-60 font-extrabold text-sm text-white flex items-center justify-center gap-2 transition">
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                <span>{loading ? "جاري التوليد..." : "ولّد الحملة الإعلانية الآن"}</span>
-              </button>
-            </div>
-
-            <div className="lg:col-span-7 space-y-5">
-              <div className="rounded-2xl bg-zinc-900/70 border border-white/10 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                  <h2 className="text-base font-extrabold text-white">المونتاج الذكي والنتائج</h2>
-                  {activeVariant && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button onClick={copyActiveAd} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold flex items-center gap-1.5">
-                        {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copied ? "تم النسخ" : "نسخ"}</span>
-                      </button>
-                      <button onClick={downloadPoster} className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold flex items-center gap-1.5">
-                        <ImageIcon className="w-3.5 h-3.5" />
-                        <span>صورة PNG</span>
-                      </button>
-                      <button onClick={generateMontageVideo} disabled={videoLoading} className="px-3.5 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-60 text-white text-xs font-extrabold flex items-center gap-1.5">
-                        {videoLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Film className="w-3.5 h-3.5" />}
-                        <span>{videoLoading ? `مونتاج ${videoProgress}%` : "ادمج المشاهد في فيديو 🎬"}</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <button
+                  onClick={generateCinemaVideo}
+                  disabled={rendering}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-black font-extrabold text-sm disabled:opacity-50"
+                >
+                  {rendering
+                    ? `✨ جاري إخراج المونتاج السينمائي... (${renderProgress}%)`
+                    : "🎥 اصنع الفيديو بالمونتاج السينمائي الآن"}
+                </button>
 
                 {videoUrl && (
-                  <div className="mb-5 p-4 rounded-xl bg-black/50 border border-fuchsia-500/40 space-y-3">
-                    <video src={videoUrl} controls playsInline className="w-full max-h-[420px] rounded-xl bg-black mx-auto" />
-                    <a href={videoUrl} download={`wamda-montage-${themeKey}.${videoExt}`} className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-2">
-                      <Download className="w-4 h-4" />
-                      <span>تحميل فيديو المونتاج على موبايلك</span>
+                  <div className="space-y-2 pt-2">
+                    <video
+                      src={videoUrl}
+                      controls
+                      playsInline
+                      className="w-full rounded-2xl border border-white/15 bg-black max-h-[520px]"
+                    />
+                    <a
+                      href={videoUrl}
+                      download={`wamda-ad-${Date.now()}.webm`}
+                      className="block w-full text-center py-2.5 rounded-xl bg-purple-600 font-bold text-xs"
+                    >
+                      ⬇️ تحميل الفيديو على موبايلك
                     </a>
                   </div>
                 )}
-
-                {variants.length === 0 ? (
-                  <div className="py-16 text-center text-zinc-400 text-sm">
-                    ارفع كذا صورة أو فيديو من جهازك، واضغط <strong>"ولّد الحملة الإعلانية الآن"</strong> وبعدها <strong>"ادمج المشاهد في فيديو 🎬"</strong>!
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-400/30 space-y-2.5">
-                      <div className="text-base font-black text-white">{activeVariant.title}</div>
-                      <p className="text-sm text-zinc-200 leading-relaxed">{activeVariant.body}</p>
-                      {safeLink && (
-                        <a href={safeLink} target="_blank" rel="noopener noreferrer" dir="ltr" className="block text-xs font-bold text-indigo-300 underline break-all bg-black/30 px-3 py-2 rounded-lg">
-                          {safeLink}
-                        </a>
-                      )}
-                      <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                        <span className="px-4 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-extrabold">{activeVariant.cta}</span>
-                        <span className="text-xs font-bold text-emerald-300">توقع النقر: {activeVariant.ctr} · العائد: {activeVariant.roas}</span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {variants.map((v, i) => (
-                        <button key={i} onClick={() => setSelectedIdx(i)} className={`p-3 rounded-xl border text-right transition ${i === selectedIdx ? "bg-indigo-500/20 border-indigo-400" : "bg-white/5 border-white/10 hover:border-white/20"}`}>
-                          <div className="text-xs font-extrabold text-white line-clamp-1">نسخة #{i + 1}: {v.title}</div>
-                          <div className="text-[11px] text-emerald-300 mt-1">ROAS: {v.roas}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
-
-              {videoScript.length > 0 && (
-                <div className="rounded-2xl bg-zinc-900/70 border border-white/10 p-5 space-y-3">
-                  <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-                    <Clapperboard className="w-4 h-4 text-fuchsia-400" />
-                    <span>سكريبت الفيديو القصير (15 ثانية)</span>
-                  </h3>
-                  {videoScript.map((scene, idx) => (
-                    <div key={idx} className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-start gap-3 text-xs">
-                      <span className="px-2 py-1 rounded-lg bg-fuchsia-500/20 text-fuchsia-300 font-bold shrink-0">{scene.time}</span>
-                      <div>
-                        <div className="font-bold text-white">{scene.label}</div>
-                        <p className="text-zinc-300 mt-0.5">{scene.text}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
-          </section>
-        )}
-      </main>
-    </div>
+          )}
+        </section>
+      )}
+    </main>
   );
 }

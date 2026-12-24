@@ -1,0 +1,20 @@
+{
+  "name": "ومضة ستوديو PRO — وكالة الإعلانات الذكية",
+  "short_name": "ومضة ستوديو",
+  "description": "مصنع الإعلانات الذكي: فيديو سينمائي بمذيع بشري، تصوير منتجات 3D، كاشف المنافسين، وخطط استهداف كاملة.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#070510",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

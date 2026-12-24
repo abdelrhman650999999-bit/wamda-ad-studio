@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
 
@@ -9,8 +9,25 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: "ومضة ستوديو — مصنع الإعلانات الذكي للمتاجر الإلكترونية",
-  description: "حوّل صورة منتجك إلى حملة إعلانية كاملة بالذكاء الاصطناعي في ثوانٍ.",
+  title: "ومضة ستوديو PRO — وكالة الإعلانات الذكية",
+  description:
+    "حوّل رابط أو صورة منتجك إلى حملة إعلانية كاملة بمذيع بشري وتصوير استوديو 3D في ثوانٍ.",
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "ومضة ستوديو",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#070510",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
@@ -20,7 +37,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl" className={cairo.variable}>
-      <body className="font-cairo antialiased min-h-screen">{children}</body>
+      <body className="font-cairo antialiased min-h-screen bg-[#070510] text-white">
+        {children}
+      </body>
     </html>
   );
 }

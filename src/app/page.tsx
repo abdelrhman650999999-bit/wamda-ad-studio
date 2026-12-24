@@ -15,6 +15,16 @@ type MediaClip = { id: string; url: string; type: "image" | "video"; name: strin
 type ThemeKey = "neon" | "gold" | "fire" | "clean";
 type SceneKey = "marble" | "neon" | "nature" | "apple" | "volcano";
 type TabKey = "studio" | "photoshoot" | "cracker" | "vault" | "pricing";
+type PosterFormat = "story" | "post" | "square";
+
+const BRAND_COLORS = [
+  { label: "تلقائي", value: "" },
+  { label: "بنفسجي", value: "#9333ea" },
+  { label: "ذهبي", value: "#eab308" },
+  { label: "أحمر ناري", value: "#f43f5e" },
+  { label: "أزرق سماوي", value: "#0ea5e9" },
+  { label: "أخضر زمردي", value: "#10b981" },
+];
 
 type CompetitorReport = {
   competitorHook: string;
@@ -249,6 +259,13 @@ export default function Home() {
   const [theme, setTheme] = useState<ThemeKey>("neon");
   const [copied, setCopied] = useState(false);
 
+  // V11: URL-to-Ad & Brand Kit state
+  const [scraping, setScraping] = useState(false);
+  const [scrapeMsg, setScrapeMsg] = useState("");
+  const [brandLogo, setBrandLogo] = useState("");
+  const [brandColor, setBrandColor] = useState("");
+  const [brandKitOpen, setBrandKitOpen] = useState(false);
+
   // Campaign Strategist state (V10)
   const [planLoading, setPlanLoading] = useState(false);
   const [planError, setPlanError] = useState("");
@@ -331,16 +348,134 @@ export default function Home() {
 
     try {
       const cfg = JSON.parse(localStorage.getItem("wamda_pay_cfg") || "{}");
-      if (cfg.wa) setOwnerWhatsApp(cfg.wa);
-      if (cfg.vf) setOwnerVodafone(cfg.vf);
-      if (cfg.ip) setOwnerInstaPay(cfg.ip);
+      if (cfg.wa && cfg.wa !== "201098872363") setOwnerWhatsApp(cfg.wa);
+      if (cfg.vf && cfg.vf !== "01098872363") setOwnerVodafone(cfg.vf);
+      if (cfg.ip && cfg.ip !== "01098872363") setOwnerInstaPay(cfg.ip);
     } catch {}
 
     try {
       const codes = JSON.parse(localStorage.getItem("wamda_admin_codes") || "[]");
       if (Array.isArray(codes)) setCustomCodes(codes);
     } catch {}
+
+    try {
+      const savedLogo = localStorage.getItem("wamda_brand_logo") || "";
+      if (savedLogo) setBrandLogo(savedLogo);
+      const savedColor = localStorage.getItem("wamda_brand_color") || "";
+      if (savedColor) setBrandColor(savedColor);
+    } catch {}
   }, []);
+
+  // V11: URL-to-Ad auto-fill handler
+  const scrapeFromUrl = async () => {
+    const target = productLink.trim();
+    if (!target) {
+      setScrapeMsg("⚠️ الصق رابط المنتج أو التطبيق الأول");
+      return;
+    }
+    setScraping(true);
+    setScrapeMsg("");
+    try {
+      const res = await fetch("/api/scrape-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: target }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر سحب البيانات");
+      if (data.productName) setProductName(data.productName);
+      if (data.offer) setOffer(data.offer);
+      if (data.angle) setAngle(data.angle);
+      setScrapeMsg("✅ تم سحب اسم المنتج والعرض من الرابط تلقائياً!");
+      setTimeout(() => setScrapeMsg(""), 3500);
+    } catch (err: unknown) {
+      setScrapeMsg(
+        err instanceof Error ? `⚠️ ${err.message}` : "⚠️ تعذر قراءة الرابط"
+      );
+    } finally {
+      setScraping(false);
+    }
+  };
+
+  // V11: Brand Kit logo uploader (auto-resized to <=256px PNG for safe localStorage)
+  const handleBrandLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const maxSide = 256;
+        const sc = Math.min(1, maxSide / Math.max(im.width, im.height));
+        const cw = Math.max(1, Math.round(im.width * sc));
+        const ch = Math.max(1, Math.round(im.height * sc));
+        const c = document.createElement("canvas");
+        c.width = cw;
+        c.height = ch;
+        const cctx = c.getContext("2d");
+        if (cctx) {
+          cctx.drawImage(im, 0, 0, cw, ch);
+          const dataUrl = c.toDataURL("image/png");
+          setBrandLogo(dataUrl);
+          try {
+            localStorage.setItem("wamda_brand_logo", dataUrl);
+          } catch {}
+        }
+      };
+      im.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(f);
+    e.target.value = "";
+  };
+
+  const clearBrandLogo = () => {
+    setBrandLogo("");
+    try {
+      localStorage.removeItem("wamda_brand_logo");
+    } catch {}
+  };
+
+  const selectBrandColor = (val: string) => {
+    setBrandColor(val);
+    try {
+      if (val) localStorage.setItem("wamda_brand_color", val);
+      else localStorage.removeItem("wamda_brand_color");
+    } catch {}
+  };
+
+  const loadBrandLogoImage = async (): Promise<HTMLImageElement | null> => {
+    if (!brandLogo) return null;
+    return await new Promise<HTMLImageElement | null>((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = brandLogo;
+    });
+  };
+
+  const drawLogoBadge = (
+    ctx: CanvasRenderingContext2D,
+    logo: HTMLImageElement,
+    x: number,
+    y: number,
+    size: number
+  ) => {
+    ctx.save();
+    ctx.fillStyle = "rgba(10, 8, 20, 0.72)";
+    ctx.beginPath();
+    ctx.roundRect(x, y, size, size, Math.round(size * 0.24));
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    const pad = Math.round(size * 0.14);
+    const maxInner = size - pad * 2;
+    const sc = Math.min(maxInner / logo.naturalWidth, maxInner / logo.naturalHeight);
+    const dw = logo.naturalWidth * sc;
+    const dh = logo.naturalHeight * sc;
+    ctx.drawImage(logo, x + (size - dw) / 2, y + (size - dh) / 2, dw, dh);
+    ctx.restore();
+  };
 
   const saveCampaignToVault = (pName: string, pOffer: string, pLink: string, pPlat: string, data: AdResult) => {
     const entry: SavedCampaign = {
@@ -671,10 +806,15 @@ export default function Home() {
       ctx.drawImage(prodCanvas, dx, dy);
       ctx.restore();
 
+      const logoImg = await loadBrandLogoImage();
+      if (logoImg) {
+        drawLogoBadge(ctx, logoImg, 54, 54, 118);
+      }
+
       if (badgeText.trim()) {
         ctx.direction = "rtl";
         ctx.textAlign = "center";
-        ctx.fillStyle = scene === "apple" ? "#0f172a" : "#a855f7";
+        ctx.fillStyle = brandColor || (scene === "apple" ? "#0f172a" : "#a855f7");
         ctx.beginPath();
         ctx.roundRect(S - 390, 56, 330, 82, 41);
         ctx.fill();
@@ -814,35 +954,48 @@ export default function Home() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const downloadPoster = async () => {
+  const downloadPoster = async (format: PosterFormat = "post") => {
     if (!activeVariant) return;
     const t = THEMES[theme];
+    const accentCol = brandColor || t.accent;
+    const W = 1080;
+    const H = format === "story" ? 1920 : format === "square" ? 1080 : 1350;
     const canvas = document.createElement("canvas");
-    canvas.width = 1080;
-    canvas.height = 1350;
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const g = ctx.createLinearGradient(0, 0, 1080, 1350);
+    const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, t.bg1);
     g.addColorStop(1, t.bg2);
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 1080, 1350);
+    ctx.fillRect(0, 0, W, H);
 
+    // Subtle ambient glow
+    const glow = ctx.createRadialGradient(W / 2, H * 0.28, 30, W / 2, H * 0.28, 560);
+    glow.addColorStop(0, "rgba(168, 85, 247, 0.22)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    const imgTop = format === "story" ? 170 : format === "square" ? 70 : 90;
+    const imgH = format === "story" ? 860 : format === "square" ? 440 : 610;
     const firstImg = clips.find((c) => c.type === "image");
     if (firstImg) {
       await new Promise<void>((resolve) => {
         const im = new Image();
         im.crossOrigin = "anonymous";
         im.onload = () => {
-          const scale = Math.max(920 / im.width, 620 / im.height);
+          const boxW = 920;
+          const scale = Math.max(boxW / im.width, imgH / im.height);
           const dw = im.width * scale;
           const dh = im.height * scale;
           ctx.save();
           ctx.beginPath();
-          ctx.roundRect(80, 90, 920, 620, 36);
+          ctx.roundRect(80, imgTop, boxW, imgH, 36);
           ctx.clip();
-          ctx.drawImage(im, 80 + (920 - dw) / 2, 90 + (620 - dh) / 2, dw, dh);
+          ctx.drawImage(im, 80 + (boxW - dw) / 2, imgTop + (imgH - dh) / 2, dw, dh);
           ctx.restore();
           resolve();
         };
@@ -851,43 +1004,72 @@ export default function Home() {
       });
     }
 
+    // Stamp Brand Logo badge if uploaded
+    const logoImg = await loadBrandLogoImage();
+    if (logoImg) {
+      drawLogoBadge(ctx, logoImg, 54, 48, 114);
+    }
+
+    // Top Offer pill on Story format
+    if (format === "story" && offer.trim()) {
+      ctx.direction = "rtl";
+      ctx.textAlign = "center";
+      ctx.fillStyle = accentCol;
+      ctx.beginPath();
+      ctx.roundRect(210, 68, 660, 66, 33);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 30px sans-serif";
+      ctx.fillText(offer.trim().slice(0, 34), W / 2, 111);
+    }
+
     ctx.direction = "rtl";
     ctx.textAlign = "center";
     ctx.fillStyle = t.text;
-    ctx.font = "bold 56px sans-serif";
-    let y = firstImg ? 800 : 420;
+    const titleSize = format === "square" ? 48 : format === "story" ? 60 : 54;
+    ctx.font = `bold ${titleSize}px sans-serif`;
+    let y = firstImg
+      ? imgTop + imgH + (format === "square" ? 72 : 90)
+      : format === "story"
+      ? 620
+      : format === "square"
+      ? 290
+      : 420;
+
     wrapLines(ctx, activeVariant.title, 920)
-      .slice(0, 3)
+      .slice(0, format === "square" ? 2 : 3)
       .forEach((line) => {
-        ctx.fillText(line, 540, y);
-        y += 72;
+        ctx.fillText(line, W / 2, y);
+        y += titleSize + 16;
       });
 
     ctx.fillStyle = "rgba(255,255,255,0.88)";
-    ctx.font = "34px sans-serif";
+    const bodySize = format === "square" ? 30 : format === "story" ? 38 : 34;
+    ctx.font = `${bodySize}px sans-serif`;
     wrapLines(ctx, activeVariant.body, 900)
-      .slice(0, 4)
+      .slice(0, format === "square" ? 3 : 4)
       .forEach((line) => {
-        ctx.fillText(line, 540, y + 10);
-        y += 50;
+        ctx.fillText(line, W / 2, y + 10);
+        y += bodySize + 16;
       });
 
-    ctx.fillStyle = t.accent;
+    const ctaY = H - (cleanLink ? 220 : 160);
+    ctx.fillStyle = accentCol;
     ctx.beginPath();
-    ctx.roundRect(210, 1130, 660, 96, 48);
+    ctx.roundRect(210, ctaY, 660, 96, 48);
     ctx.fill();
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 40px sans-serif";
-    ctx.fillText(activeVariant.cta, 540, 1192);
+    ctx.fillText(activeVariant.cta.slice(0, 28), W / 2, ctaY + 62);
 
     if (cleanLink) {
       ctx.fillStyle = t.badge;
       ctx.font = "bold 26px sans-serif";
-      ctx.fillText(cleanLink.replace(/^https?:\/\//, "").slice(0, 52), 540, 1285);
+      ctx.fillText(cleanLink.replace(/^https?:\/\//, "").slice(0, 52), W / 2, H - 62);
     }
 
     const a = document.createElement("a");
-    a.download = `wamda-poster-${Date.now()}.png`;
+    a.download = `wamda-${format}-${Date.now()}.png`;
     a.href = canvas.toDataURL("image/png");
     a.click();
   };
@@ -1086,6 +1268,8 @@ export default function Home() {
       });
 
       const t = THEMES[theme];
+      const videoAccent = brandColor || t.accent;
+      const videoLogo = await loadBrandLogoImage();
       const captions = [
         activeVariant.title,
         ...(result?.videoScript?.map((s) => s.text) || [activeVariant.body]),
@@ -1188,9 +1372,13 @@ export default function Home() {
             });
             ctx.restore();
 
+            if (videoLogo) {
+              drawLogoBadge(ctx, videoLogo, 28, 56, 78);
+            }
+
             ctx.direction = "rtl";
             ctx.textAlign = "center";
-            ctx.fillStyle = t.accent;
+            ctx.fillStyle = videoAccent;
             ctx.beginPath();
             ctx.roundRect(140, 68, W - 280, 56, 28);
             ctx.fill();
@@ -1215,7 +1403,7 @@ export default function Home() {
             ctx.beginPath();
             ctx.roundRect(42, H - 360, W - 84, 210, 28);
             ctx.fill();
-            ctx.strokeStyle = t.accent;
+            ctx.strokeStyle = videoAccent;
             ctx.lineWidth = 2.5;
             ctx.stroke();
 
@@ -1240,6 +1428,10 @@ export default function Home() {
             ctx.direction = "rtl";
             ctx.textAlign = "center";
 
+            if (videoLogo) {
+              drawLogoBadge(ctx, videoLogo, W / 2 - 74, 240, 148);
+            }
+
             ctx.fillStyle = t.text;
             ctx.font = "bold 54px sans-serif";
             wrapLines(ctx, productName, W - 120)
@@ -1254,7 +1446,7 @@ export default function Home() {
               ctx.fillText(offer.slice(0, 40), W / 2, 620);
             }
 
-            ctx.fillStyle = t.accent;
+            ctx.fillStyle = videoAccent;
             ctx.beginPath();
             ctx.roundRect(90, 710, W - 180, 96, 48);
             ctx.fill();
@@ -1359,7 +1551,7 @@ export default function Home() {
               ✦
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V10</h1>
+              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V11</h1>
               <p className="text-xs text-white/60">
                 {isPro ? "باقة Pro مفعّلة 👑" : `الرصيد المجاني: ${freeLeft} / 3`}
               </p>
@@ -1948,13 +2140,112 @@ export default function Home() {
               placeholder="العرض الترويجي"
               className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm outline-none focus:border-purple-400"
             />
-            <input
-              value={productLink}
-              onChange={(e) => setProductLink(e.target.value)}
-              placeholder="رابط التطبيق أو المتجر"
-              dir="ltr"
-              className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm outline-none focus:border-purple-400 text-left"
-            />
+            <div className="space-y-1.5">
+              <div className="flex gap-2">
+                <input
+                  value={productLink}
+                  onChange={(e) => setProductLink(e.target.value)}
+                  placeholder="رابط التطبيق أو المتجر"
+                  dir="ltr"
+                  className="flex-1 min-w-0 rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm outline-none focus:border-purple-400 text-left"
+                />
+                <button
+                  type="button"
+                  onClick={scrapeFromUrl}
+                  disabled={scraping}
+                  className="px-3 py-2.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 font-bold text-xs shrink-0 disabled:opacity-50"
+                >
+                  {scraping ? "⏳ جاري السحب..." : "🪄 سحب من الرابط"}
+                </button>
+              </div>
+              {scrapeMsg && (
+                <p className="text-[11px] text-cyan-300 font-bold">{scrapeMsg}</p>
+              )}
+            </div>
+
+            {/* V11 COLLAPSIBLE BRAND KIT */}
+            <div className="rounded-xl bg-black/35 border border-white/10 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setBrandKitOpen((v) => !v)}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-bold text-white/85"
+              >
+                <span className="flex items-center gap-2">
+                  <span>🎨 هوية البراند (اللوجو واللون)</span>
+                  {brandLogo && (
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">
+                      مفعّل ✓
+                    </span>
+                  )}
+                </span>
+                <span className="text-white/50">{brandKitOpen ? "▲" : "▼"}</span>
+              </button>
+              {brandKitOpen && (
+                <div className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-white/10">
+                  <div className="flex items-center gap-3">
+                    {brandLogo ? (
+                      <img
+                        src={brandLogo}
+                        alt="Brand Logo"
+                        className="w-12 h-12 rounded-xl object-contain bg-black/60 border border-white/20 p-1 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-xl bg-white/5 border border-dashed border-white/20 flex items-center justify-center text-lg shrink-0">
+                        🏷️
+                      </div>
+                    )}
+                    <div className="flex-1 flex gap-2">
+                      <label className="flex-1 text-center py-2 rounded-xl bg-purple-600/30 border border-purple-400/40 text-xs font-bold cursor-pointer">
+                        {brandLogo ? "تغيير اللوجو" : "📤 ارفع لوجو براندك"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleBrandLogoUpload}
+                          className="hidden"
+                        />
+                      </label>
+                      {brandLogo && (
+                        <button
+                          type="button"
+                          onClick={clearBrandLogo}
+                          className="px-3 py-2 rounded-xl bg-rose-600/20 text-rose-300 border border-rose-500/30 text-xs font-bold"
+                        >
+                          حذف
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[11px] text-white/60">لون براندك المميز (للبوستر والفيديو):</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {BRAND_COLORS.map((bc) => (
+                        <button
+                          type="button"
+                          key={bc.label}
+                          onClick={() => selectBrandColor(bc.value)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 ${
+                            brandColor === bc.value
+                              ? "border-white bg-white/15 text-white"
+                              : "border-white/10 bg-white/5 text-white/70"
+                          }`}
+                        >
+                          {bc.value && (
+                            <span
+                              className="w-2.5 h-2.5 rounded-full inline-block"
+                              style={{ backgroundColor: bc.value }}
+                            />
+                          )}
+                          {bc.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-white/50">
+                    يتحفظ تلقائياً ويتطبع أوتوماتيك على كل البوسترات وصور الاستوديو والفيديو!
+                  </p>
+                </div>
+              )}
+            </div>
 
             <div className="grid grid-cols-2 gap-2">
               <select
@@ -2026,19 +2317,33 @@ export default function Home() {
                     </a>
                   )}
                 </div>
-                <div className="flex gap-2 pt-1">
+                <div className="space-y-2 pt-1">
                   <button
                     onClick={copyAdText}
-                    className="flex-1 py-2 rounded-xl bg-white/10 text-xs font-bold"
+                    className="w-full py-2.5 rounded-xl bg-white/10 text-xs font-bold"
                   >
-                    {copied ? "✅ تم النسخ بالرابط!" : "📋 نسخ النص + الرابط"}
+                    {copied ? "✅ تم النسخ بالرابط!" : "📋 نسخ النص الإعلاني + الرابط"}
                   </button>
-                  <button
-                    onClick={downloadPoster}
-                    className="flex-1 py-2 rounded-xl bg-white/10 text-xs font-bold"
-                  >
-                    🖼️ تحميل بوستر PNG
-                  </button>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      onClick={() => downloadPoster("story")}
+                      className="py-2 rounded-xl bg-purple-600/30 border border-purple-400/30 text-[11px] font-bold"
+                    >
+                      📱 ستوري 9:16
+                    </button>
+                    <button
+                      onClick={() => downloadPoster("post")}
+                      className="py-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold"
+                    >
+                      🟦 بوست 4:5
+                    </button>
+                    <button
+                      onClick={() => downloadPoster("square")}
+                      className="py-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold"
+                    >
+                      ⬜ مربع 1:1
+                    </button>
+                  </div>
                 </div>
               </div>
 

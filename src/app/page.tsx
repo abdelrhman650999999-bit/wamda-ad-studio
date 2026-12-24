@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useRef, useEffect } from "react";
 
 type Variant = {
   title: string;
@@ -14,7 +14,7 @@ type AdResult = { variants: Variant[]; videoScript: ScriptLine[] };
 type MediaClip = { id: string; url: string; type: "image" | "video"; name: string };
 type ThemeKey = "neon" | "gold" | "fire" | "clean";
 type SceneKey = "marble" | "neon" | "nature" | "apple" | "volcano";
-type TabKey = "studio" | "photoshoot" | "cracker" | "pricing";
+type TabKey = "studio" | "photoshoot" | "cracker" | "vault" | "pricing";
 
 type CompetitorReport = {
   competitorHook: string;
@@ -27,6 +27,29 @@ type CompetitorReport = {
     videoHook: string;
     score: number;
   };
+};
+
+type CampaignPlan = {
+  targeting: {
+    age: string;
+    gender: string;
+    locations: string;
+    dailyBudget: string;
+    bestTime: string;
+    interests: string[];
+  };
+  hashtags: string[];
+  salesReplies: Array<{ q: string; a: string }>;
+};
+
+type SavedCampaign = {
+  id: string;
+  createdAt: string;
+  productName: string;
+  offer: string;
+  productLink: string;
+  platform: string;
+  result: AdResult;
 };
 
 const THEMES: Record<
@@ -126,12 +149,67 @@ const SCENES: Record<
   },
 };
 
+const VOICES = [
+  {
+    id: "Puck",
+    label: "🎙️ شاب حماسي (إعلانات)",
+    style: "energetic, charismatic Arabic commercial announcer, warm and persuasive",
+  },
+  {
+    id: "Charon",
+    label: "🎬 رجل فخم (براند عالمي)",
+    style: "deep, authoritative, luxurious brand narrator, confident and smooth",
+  },
+  {
+    id: "Kore",
+    label: "✨ بنت حماسية (تيك توك)",
+    style: "bright, friendly, enthusiastic female presenter, clear and persuasive",
+  },
+  {
+    id: "Aoede",
+    label: "💎 بنت ناعمة (راقي)",
+    style: "warm, elegant, soothing luxury female commercial narrator, crisp and clear",
+  },
+];
+
+const PLANS = [
+  {
+    id: "starter",
+    name: "البداية",
+    egp: "199 ج.م",
+    usd: "$39",
+    desc: "100 حملة إعلانية + مذيع بشري + تصوير منتجات + خطة استهداف",
+  },
+  {
+    id: "pro",
+    name: "المتاجر المتوسطة",
+    egp: "499 ج.م",
+    usd: "$99",
+    desc: "400 حملة إعلانية + مونتاج سينمائي + كاشف المنافسين بلا حدود",
+  },
+  {
+    id: "agency",
+    name: "وكالات التسويق",
+    egp: "1,499 ج.م",
+    usd: "$299",
+    desc: "2,000 حملة إعلانية + دعم أولوية + استخدام تجاري لعملائك",
+  },
+];
+
 function sanitizeUrl(raw: string): string {
   let s = raw.trim();
   if (!s) return "";
   s = s.replace(/^(https?:\/\/)+/i, "https://");
   if (!/^https?:\/\//i.test(s)) s = "https://" + s;
   return s;
+}
+
+function stripForSpeech(raw: string): string {
+  return raw
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/[#*_~`>|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
@@ -171,12 +249,28 @@ export default function Home() {
   const [theme, setTheme] = useState<ThemeKey>("neon");
   const [copied, setCopied] = useState(false);
 
-  // Cinema Video state (pure SFX only — NO MUSIC)
+  // Campaign Strategist state (V10)
+  const [planLoading, setPlanLoading] = useState(false);
+  const [planError, setPlanError] = useState("");
+  const [campaignPlan, setCampaignPlan] = useState<CampaignPlan | null>(null);
+  const [copiedTag, setCopiedTag] = useState("");
+
+  // Human Voiceover state (V10)
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceId, setVoiceId] = useState(VOICES[0].id);
+  const [voiceScript, setVoiceScript] = useState("");
+  const [voiceLoading, setVoiceLoading] = useState(false);
+  const [voiceAudioUrl, setVoiceAudioUrl] = useState("");
+  const [voiceError, setVoiceError] = useState("");
+  const voiceBytesRef = useRef<{ key: string; bytes: ArrayBuffer } | null>(null);
+
+  // Cinema Video state (pure SFX + Human Voiceover — ZERO MUSIC)
   const [rendering, setRendering] = useState(false);
   const [renderProgress, setRenderProgress] = useState(0);
+  const [renderStatus, setRenderStatus] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
 
-  // Photoshoot Studio state (#2)
+  // Photoshoot Studio state
   const [photoSrc, setPhotoSrc] = useState("");
   const [scene, setScene] = useState<SceneKey>("marble");
   const [removeBg, setRemoveBg] = useState(true);
@@ -185,7 +279,7 @@ export default function Home() {
   const [photoRendering, setPhotoRendering] = useState(false);
   const [addedToMontage, setAddedToMontage] = useState(false);
 
-  // Competitor Cracker state (#3)
+  // Competitor Cracker state
   const [compPreview, setCompPreview] = useState("");
   const [compBase64, setCompBase64] = useState("");
   const [compMime, setCompMime] = useState("");
@@ -195,18 +289,101 @@ export default function Home() {
   const [crackErr, setCrackErr] = useState("");
   const [compReport, setCompReport] = useState<CompetitorReport | null>(null);
 
-  // Trial & Pro state
+  // Campaign Vault state (V10)
+  const [vault, setVault] = useState<SavedCampaign[]>([]);
+
+  // Monetization & Secret Admin Panel state (V10)
+  const [currency, setCurrency] = useState<"EGP" | "USD">("EGP");
+  const [checkoutPlan, setCheckoutPlan] = useState<(typeof PLANS)[0] | null>(null);
   const [freeLeft, setFreeLeft] = useState(3);
   const [isPro, setIsPro] = useState(false);
   const [promoCode, setPromoCode] = useState("");
   const [promoMsg, setPromoMsg] = useState("");
 
+  // Admin state
+  const [showAdminGate, setShowAdminGate] = useState(false);
+  const [logoTaps, setLogoTaps] = useState(0);
+  const [adminPin, setAdminPin] = useState("");
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [ownerWhatsApp, setOwnerWhatsApp] = useState("201000000000");
+  const [ownerVodafone, setOwnerVodafone] = useState("01000000000");
+  const [ownerInstaPay, setOwnerInstaPay] = useState("wamda@instapay");
+  const [customCodes, setCustomCodes] = useState<string[]>([]);
+  const [adminSavedMsg, setAdminSavedMsg] = useState("");
+
   useEffect(() => {
-    const p = localStorage.getItem("wamda_pro") === "1";
-    setIsPro(p);
-    const saved = localStorage.getItem("wamda_free_left");
-    if (saved !== null) setFreeLeft(Math.max(0, parseInt(saved, 10) || 0));
+    setIsPro(localStorage.getItem("wamda_pro") === "1");
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("admin") === "2026") {
+        setShowAdminGate(true);
+        setAdminUnlocked(true);
+        setTab("pricing");
+      }
+    } catch {}
+    const savedLeft = localStorage.getItem("wamda_free_left");
+    if (savedLeft !== null) setFreeLeft(Math.max(0, parseInt(savedLeft, 10) || 0));
+
+    try {
+      const hist = JSON.parse(localStorage.getItem("wamda_history_v10") || "[]");
+      if (Array.isArray(hist)) setVault(hist);
+    } catch {}
+
+    try {
+      const cfg = JSON.parse(localStorage.getItem("wamda_pay_cfg") || "{}");
+      if (cfg.wa) setOwnerWhatsApp(cfg.wa);
+      if (cfg.vf) setOwnerVodafone(cfg.vf);
+      if (cfg.ip) setOwnerInstaPay(cfg.ip);
+    } catch {}
+
+    try {
+      const codes = JSON.parse(localStorage.getItem("wamda_admin_codes") || "[]");
+      if (Array.isArray(codes)) setCustomCodes(codes);
+    } catch {}
   }, []);
+
+  const saveCampaignToVault = (pName: string, pOffer: string, pLink: string, pPlat: string, data: AdResult) => {
+    const entry: SavedCampaign = {
+      id: `cmp-${Date.now()}`,
+      createdAt: new Date().toLocaleDateString("ar-EG", {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      productName: pName,
+      offer: pOffer,
+      productLink: pLink,
+      platform: pPlat,
+      result: data,
+    };
+    setVault((prev) => {
+      const next = [entry, ...prev].slice(0, 25);
+      localStorage.setItem("wamda_history_v10", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const deleteFromVault = (id: string) => {
+    setVault((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      localStorage.setItem("wamda_history_v10", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const loadFromVault = (item: SavedCampaign) => {
+    setProductName(item.productName);
+    setOffer(item.offer);
+    setProductLink(item.productLink);
+    setPlatform(item.platform);
+    setResult(item.result);
+    setSelectedIdx(0);
+    setCampaignPlan(null);
+    const scriptText = (item.result.videoScript || []).map((s) => s.text).join(" . ");
+    setVoiceScript(stripForSpeech(scriptText || item.result.variants?.[0]?.title || ""));
+    setTab("studio");
+  };
 
   const handleUploadClips = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -250,6 +427,10 @@ export default function Home() {
     setError("");
     setLoading(true);
     setVideoUrl("");
+    setCampaignPlan(null);
+    setVoiceAudioUrl("");
+    voiceBytesRef.current = null;
+
     try {
       const res = await fetch("/api/generate-ad", {
         method: "POST",
@@ -260,6 +441,18 @@ export default function Home() {
       if (!res.ok) throw new Error(data.error || "فشل توليد الإعلان");
       setResult(data);
       setSelectedIdx(0);
+
+      const scriptFromVideo = Array.isArray(data.videoScript)
+        ? data.videoScript.map((s: ScriptLine) => s.text).join(" . ")
+        : "";
+      const firstVar = data.variants?.[0];
+      const fallbackSpeech = firstVar
+        ? `${firstVar.title} . ${firstVar.body} . ${firstVar.cta}`
+        : productName;
+      setVoiceScript(stripForSpeech(scriptFromVideo || fallbackSpeech));
+
+      saveCampaignToVault(productName, offer, productLink, platform, data);
+
       if (!isPro) {
         const nextLeft = Math.max(0, freeLeft - 1);
         setFreeLeft(nextLeft);
@@ -272,7 +465,73 @@ export default function Home() {
     }
   };
 
-  // #2: Studio Product Photoshoot Generator (1080x1080 HD, instant, zero API limits)
+  const generateCampaignPlan = async () => {
+    setPlanLoading(true);
+    setPlanError("");
+    try {
+      const res = await fetch("/api/campaign-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, platform }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "فشل إعداد خطة الإطلاق");
+      setCampaignPlan(data);
+    } catch (err: unknown) {
+      setPlanError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+    } finally {
+      setPlanLoading(false);
+    }
+  };
+
+  const fetchVoiceoverBytes = async (): Promise<ArrayBuffer> => {
+    const selectedVoice = VOICES.find((v) => v.id === voiceId) || VOICES[0];
+    const clean = stripForSpeech(voiceScript);
+    if (!clean) throw new Error("اكتب الكلام اللي المذيع هيقوله الأول");
+    const cacheKey = `${selectedVoice.id}::${clean}`;
+    if (voiceBytesRef.current && voiceBytesRef.current.key === cacheKey) {
+      return voiceBytesRef.current.bytes.slice(0);
+    }
+
+    const res = await fetch("/api/voiceover", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: clean,
+        voice: selectedVoice.id,
+        style: selectedVoice.style,
+      }),
+    });
+
+    if (!res.ok) {
+      let msg = "تعذر توليد صوت المذيع";
+      try {
+        const j = await res.json();
+        if (j?.error) msg = j.error;
+      } catch {}
+      throw new Error(msg);
+    }
+
+    const buf = await res.arrayBuffer();
+    voiceBytesRef.current = { key: cacheKey, bytes: buf.slice(0) };
+    const blobUrl = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+    setVoiceAudioUrl(blobUrl);
+    return buf;
+  };
+
+  const previewVoiceover = async () => {
+    setVoiceError("");
+    setVoiceLoading(true);
+    try {
+      await fetchVoiceoverBytes();
+    } catch (err: unknown) {
+      setVoiceError(err instanceof Error ? err.message : "تعذر تشغيل الصوت");
+    } finally {
+      setVoiceLoading(false);
+    }
+  };
+
+  // #2: Studio Product Photoshoot
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -326,7 +585,6 @@ export default function Home() {
         ctx.fill();
       }
 
-      // 3D Luxury Podium
       ctx.save();
       ctx.fillStyle = sc.podiumSide;
       ctx.fillRect(140, 770, 800, 310);
@@ -339,7 +597,6 @@ export default function Home() {
       ctx.stroke();
       ctx.restore();
 
-      // Contact Shadow
       const sh = ctx.createRadialGradient(S / 2, 765, 20, S / 2, 765, 290);
       sh.addColorStop(0, "rgba(0,0,0,0.62)");
       sh.addColorStop(1, "rgba(0,0,0,0)");
@@ -348,7 +605,6 @@ export default function Home() {
       ctx.ellipse(S / 2, 765, 290, 52, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Product Cutout / Enhance
       const maxW = 640;
       const maxH = 600;
       const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight);
@@ -506,10 +762,12 @@ export default function Home() {
 
   const applyCounterAdToStudio = () => {
     if (!compReport) return;
-    if (compProduct.trim()) setProductName(compProduct.trim());
-    if (compOffer.trim()) setOffer(compOffer.trim());
+    const pName = compProduct.trim() || productName;
+    const pOffer = compOffer.trim() || offer;
+    if (compProduct.trim()) setProductName(pName);
+    if (compOffer.trim()) setOffer(pOffer);
     const c = compReport.counterAd;
-    setResult({
+    const newRes: AdResult = {
       variants: [
         {
           title: c.title,
@@ -525,13 +783,22 @@ export default function Home() {
         { time: "3 - 9 ث", label: "الإثبات والقيمة", text: c.body },
         { time: "9 - 13 ث", label: "الدعوة للشراء", text: c.cta },
       ],
-    });
+    };
+    setResult(newRes);
     setSelectedIdx(0);
+    setVoiceScript(stripForSpeech(`${c.videoHook || c.title} . ${c.body} . ${c.cta}`));
+    saveCampaignToVault(pName, pOffer, productLink, platform, newRes);
     setTab("studio");
   };
 
   const activeVariant = result?.variants?.[selectedIdx];
   const cleanLink = sanitizeUrl(productLink);
+
+  const copyTextHelper = (text: string, tag: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedTag(tag);
+    setTimeout(() => setCopiedTag(""), 1800);
+  };
 
   const copyAdText = () => {
     if (!activeVariant) return;
@@ -629,6 +896,7 @@ export default function Home() {
     if (!activeVariant) return;
     setRendering(true);
     setRenderProgress(5);
+    setVoiceError("");
     setVideoUrl("");
 
     const AudioCtx =
@@ -644,10 +912,12 @@ export default function Home() {
     keepGain.gain.value = 0.00015;
     keepOsc.connect(keepGain);
     keepGain.connect(dest);
+    keepGain.connect(audioCtx.destination);
     keepOsc.start();
 
     // Pure Cinema SFX ONLY (NO MUSIC!)
-    const triggerCutSfx = (atTime: number) => {
+    const triggerCutSfx = (atTime: number, ducked: boolean) => {
+      const volScale = ducked ? 0.22 : 0.55;
       const dur = 0.34;
       const buf = audioCtx.createBuffer(
         1,
@@ -675,7 +945,7 @@ export default function Home() {
       filter.Q.value = 1.4;
       const g = audioCtx.createGain();
       g.gain.setValueAtTime(0.001, atTime);
-      g.gain.linearRampToValueAtTime(0.32, atTime + 0.11);
+      g.gain.linearRampToValueAtTime(0.42 * volScale, atTime + 0.11);
       g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
       noise.connect(filter);
       filter.connect(g);
@@ -688,7 +958,7 @@ export default function Home() {
       sub.frequency.setValueAtTime(88, atTime);
       sub.frequency.exponentialRampToValueAtTime(34, atTime + 0.38);
       sg.gain.setValueAtTime(0.001, atTime);
-      sg.gain.linearRampToValueAtTime(0.36, atTime + 0.03);
+      sg.gain.linearRampToValueAtTime(0.48 * volScale, atTime + 0.03);
       sg.gain.exponentialRampToValueAtTime(0.001, atTime + 0.42);
       sub.connect(sg);
       sg.connect(dest);
@@ -697,6 +967,23 @@ export default function Home() {
     };
 
     try {
+      let voiceBuffer: AudioBuffer | null = null;
+      if (voiceEnabled && stripForSpeech(voiceScript)) {
+        setRenderStatus("🎙️ جاري تسجيل صوت المذيع البشري...");
+        try {
+          const wavBytes = await fetchVoiceoverBytes();
+          voiceBuffer = await audioCtx.decodeAudioData(wavBytes.slice(0));
+        } catch (vErr: unknown) {
+          setVoiceError(
+            vErr instanceof Error
+              ? `${vErr.message} (سيتم إخراج الفيديو بالمؤثرات السينمائية فقط)`
+              : "تعذر توليد صوت المذيع، جاري الإخراج بالمؤثرات فقط"
+          );
+        }
+        setRenderProgress(22);
+      }
+
+      setRenderStatus("🎬 جاري تجهيز المشاهد والمونتاج...");
       type LoadedAsset =
         | { kind: "image"; el: HTMLImageElement }
         | { kind: "video"; el: HTMLVideoElement };
@@ -732,9 +1019,11 @@ export default function Home() {
         }
       }
 
-      const outroSec = 1.8;
+      const outroSec = 1.6;
       const sceneCount = Math.max(3, assets.length);
-      const mainSec = Math.max(8.4, sceneCount * 2.8);
+      const mainSec = voiceBuffer
+        ? Math.max(5.5, voiceBuffer.duration + 0.3)
+        : Math.max(8.4, sceneCount * 2.8);
       const totalSec = mainSec + outroSec;
       const sceneSec = mainSec / sceneCount;
 
@@ -748,10 +1037,26 @@ export default function Home() {
 
       if (audioCtx.state === "suspended") await audioCtx.resume();
       const startAudioAt = audioCtx.currentTime + 0.08;
-      for (let s = 0; s < sceneCount; s++) {
-        triggerCutSfx(startAudioAt + s * sceneSec);
+
+      if (voiceBuffer) {
+        const voiceSrc = audioCtx.createBufferSource();
+        voiceSrc.buffer = voiceBuffer;
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.ratio.value = 3.5;
+        const vGain = audioCtx.createGain();
+        vGain.gain.value = 1.2;
+        voiceSrc.connect(comp);
+        comp.connect(vGain);
+        vGain.connect(dest);
+        voiceSrc.start(startAudioAt);
       }
-      triggerCutSfx(startAudioAt + mainSec);
+
+      const duck = Boolean(voiceBuffer);
+      for (let s = 0; s < sceneCount; s++) {
+        triggerCutSfx(startAudioAt + s * sceneSec, duck);
+      }
+      triggerCutSfx(startAudioAt + mainSec, false);
 
       const canvasStream = canvas.captureStream(30);
       const combined = new MediaStream([
@@ -804,13 +1109,14 @@ export default function Home() {
         ctx.drawImage(asset.el, (W - dw) / 2 + ox, (H - dh) / 2 + oy, dw, dh);
       };
 
+      setRenderStatus("✨ جاري إخراج المونتاج السينمائي...");
       recorder.start(200);
       const t0 = performance.now();
 
       await new Promise<void>((resolve) => {
         const tick = () => {
           const elapsed = (performance.now() - t0) / 1000;
-          setRenderProgress(Math.min(99, 10 + Math.round((elapsed / totalSec) * 89)));
+          setRenderProgress(Math.min(99, 25 + Math.round((elapsed / totalSec) * 74)));
 
           const bg = ctx.createLinearGradient(0, 0, W, H);
           bg.addColorStop(0, t.bg1);
@@ -896,7 +1202,7 @@ export default function Home() {
               captions.length - 1,
               Math.floor((elapsed / mainSec) * captions.length)
             );
-            const capText = captions[capIdx] || activeVariant.title;
+            const capText = stripForSpeech(captions[capIdx] || activeVariant.title);
             const words = capText.split(/\s+/).filter(Boolean);
             const sceneLocalProg = ((elapsed / mainSec) * captions.length) % 1;
             const visibleCount = Math.max(
@@ -981,6 +1287,7 @@ export default function Home() {
       const blob = await recordedDone;
       setVideoUrl(URL.createObjectURL(blob));
       setRenderProgress(100);
+      setRenderStatus("تم إخراج الفيديو بنجاح! 🎉");
     } finally {
       try {
         keepOsc.stop();
@@ -991,12 +1298,43 @@ export default function Home() {
   };
 
   const activatePromo = () => {
-    if (promoCode.trim().toUpperCase() === "WAMDA-PRO") {
+    const code = promoCode.trim().toUpperCase();
+    const validPattern = /^WAMDA-[A-Z0-9]{4}-PRO$/;
+    if (code === "WAMDA-PRO" || validPattern.test(code) || customCodes.includes(code)) {
       localStorage.setItem("wamda_pro", "1");
       setIsPro(true);
       setPromoMsg("تم تفعيل باقة Pro بنجاح! استمتع بعدد لا محدود 🚀");
     } else {
-      setPromoMsg("الكود غير صحيح، جرب كود التفعيل الصحيح");
+      setPromoMsg("الكود غير صحيح، تأكد من كود التفعيل");
+    }
+  };
+
+  const generateClientCode = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let rand = "";
+    for (let i = 0; i < 4; i++) {
+      rand += chars[Math.floor(Math.random() * chars.length)];
+    }
+    const newCode = `WAMDA-${rand}-PRO`;
+    setCustomCodes((prev) => {
+      const next = [newCode, ...prev].slice(0, 30);
+      localStorage.setItem("wamda_admin_codes", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const saveAdminPaymentSettings = () => {
+    localStorage.setItem(
+      "wamda_pay_cfg",
+      JSON.stringify({ wa: ownerWhatsApp, vf: ownerVodafone, ip: ownerInstaPay })
+    );
+    setAdminSavedMsg("تم حفظ بيانات الدفع بنجاح ✅");
+    setTimeout(() => setAdminSavedMsg(""), 2500);
+  };
+
+  const unlockAdmin = () => {
+    if (adminPin.trim() === "2026") {
+      setAdminUnlocked(true);
     }
   };
 
@@ -1005,28 +1343,45 @@ export default function Home() {
       <header className="sticky top-0 z-20 backdrop-blur-md bg-[#070510]/90 border-b border-white/10">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 flex items-center justify-center text-lg font-bold">
+            <div
+              onClick={() => {
+                const next = logoTaps + 1;
+                if (next >= 5) {
+                  setLogoTaps(0);
+                  setShowAdminGate(true);
+                  setTab("pricing");
+                } else {
+                  setLogoTaps(next);
+                }
+              }}
+              className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 flex items-center justify-center text-lg font-bold select-none cursor-pointer"
+            >
               ✦
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO</h1>
+              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V10</h1>
               <p className="text-xs text-white/60">
                 {isPro ? "باقة Pro مفعّلة 👑" : `الرصيد المجاني: ${freeLeft} / 3`}
               </p>
             </div>
           </div>
+          <span className="text-[10px] px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/30">
+            وكالة AI متكاملة
+          </span>
         </div>
-        <nav className="max-w-2xl mx-auto px-3 pb-2.5 grid grid-cols-4 gap-1.5">
+
+        <nav className="max-w-2xl mx-auto px-2 pb-2.5 grid grid-cols-5 gap-1">
           {[
             { id: "studio", label: "⚡ الاستوديو" },
-            { id: "photoshoot", label: "📸 تصوير منتج" },
+            { id: "photoshoot", label: "📸 تصوير" },
             { id: "cracker", label: "🕵️ المنافسين" },
+            { id: "vault", label: `📚 حملاتي (${vault.length})` },
             { id: "pricing", label: "👑 الباقات" },
           ].map((item) => (
             <button
               key={item.id}
               onClick={() => setTab(item.id as TabKey)}
-              className={`py-2 rounded-xl text-[11px] font-bold transition ${
+              className={`py-2 px-1 rounded-xl text-[10px] font-bold transition truncate ${
                 tab === item.id
                   ? "bg-purple-600 text-white"
                   : "bg-white/5 text-white/70 border border-white/10"
@@ -1038,6 +1393,57 @@ export default function Home() {
         </nav>
       </header>
 
+      {/* TAB 4: CAMPAIGN VAULT */}
+      {tab === "vault" && (
+        <section className="max-w-2xl mx-auto p-4 space-y-3">
+          <h2 className="font-bold text-base">📚 خزنة حملاتك السابقة ({vault.length})</h2>
+          {vault.length === 0 ? (
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-6 text-center space-y-2">
+              <p className="text-sm text-white/70">لسه مفيش حملات محفوظة.</p>
+              <button
+                onClick={() => setTab("studio")}
+                className="px-4 py-2 rounded-xl bg-purple-600 text-xs font-bold"
+              >
+                ⚡ أنشئ أول حملة دلوقتي
+              </button>
+            </div>
+          ) : (
+            vault.map((item) => (
+              <div
+                key={item.id}
+                className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-sm text-purple-300 truncate">
+                    {item.productName}
+                  </h3>
+                  <span className="text-[10px] text-white/50 shrink-0">{item.createdAt}</span>
+                </div>
+                {item.offer && <p className="text-xs text-white/75">{item.offer}</p>}
+                <p className="text-xs text-white/60 line-clamp-2">
+                  {item.result?.variants?.[0]?.title}
+                </p>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={() => loadFromVault(item)}
+                    className="flex-1 py-2 rounded-xl bg-purple-600 text-xs font-bold"
+                  >
+                    📂 فتح في الاستوديو
+                  </button>
+                  <button
+                    onClick={() => deleteFromVault(item.id)}
+                    className="px-3.5 py-2 rounded-xl bg-rose-600/20 text-rose-300 border border-rose-500/30 text-xs font-bold"
+                  >
+                    حذف
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+      )}
+
+      {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
         <section className="max-w-2xl mx-auto p-4 space-y-4">
           <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3.5">
@@ -1142,12 +1548,13 @@ export default function Home() {
         </section>
       )}
 
+      {/* TAB 3: COMPETITOR AD CRACKER */}
       {tab === "cracker" && (
         <section className="max-w-2xl mx-auto p-4 space-y-4">
           <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3.5">
             <h2 className="font-bold text-base">🕵️ كاشف إعلانات المنافسين</h2>
             <p className="text-xs text-white/65">
-              ارفع سكرين شوت لأي إعلان منافس ناجح على فيسبوك أو تيك توك، والذكاء الاصطناعي هيفكك سر نجاحه ويكتبلك إعلان أقوى منه!
+              ارفع سكرين شوت لأي إعلان منافس ناجح، والذكاء الاصطناعي هيفكك سر نجاحه ويكتبلك إعلان مضاد أقوى منه!
             </p>
 
             <label className="block w-full text-center py-3 rounded-xl border border-dashed border-cyan-400/60 bg-cyan-500/10 text-xs font-bold cursor-pointer">
@@ -1173,13 +1580,13 @@ export default function Home() {
             <input
               value={compProduct}
               onChange={(e) => setCompProduct(e.target.value)}
-              placeholder="اسم منتجك أو تطبيقك اللي عايز تعمله إعلان أقوى"
+              placeholder="اسم منتجك أو تطبيقك"
               className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-xs outline-none"
             />
             <input
               value={compOffer}
               onChange={(e) => setCompOffer(e.target.value)}
-              placeholder="عرضك الخاص (مثال: خصم 50% أو شحن مجاني)"
+              placeholder="عرضك الخاص (مثال: خصم 50%)"
               className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-xs outline-none"
             />
 
@@ -1204,7 +1611,6 @@ export default function Home() {
                 </p>
                 <p className="text-sm font-bold mt-1">{compReport.competitorHook}</p>
               </div>
-
               <div>
                 <p className="text-xs text-emerald-300 font-bold">💡 ليه إعلانه نجح:</p>
                 <ul className="list-disc pr-5 text-xs text-white/85 space-y-1 mt-1">
@@ -1213,7 +1619,6 @@ export default function Home() {
                   ))}
                 </ul>
               </div>
-
               <div>
                 <p className="text-xs text-rose-300 font-bold">
                   ⚠️ نقاط ضعفه اللي هنضرب فيها:
@@ -1224,7 +1629,6 @@ export default function Home() {
                   ))}
                 </ul>
               </div>
-
               <div className="rounded-xl bg-white/5 border border-purple-400/40 p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-purple-300">
@@ -1253,45 +1657,98 @@ export default function Home() {
         </section>
       )}
 
+      {/* TAB 5: PRICING + CHECKOUT + SECRET ADMIN PANEL */}
       {tab === "pricing" && (
         <section className="max-w-2xl mx-auto p-4 space-y-4">
-          {[
-            {
-              name: "البداية",
-              price: "$39",
-              desc: "100 حملة إعلانية + تصوير منتجات + كاشف منافسين",
-            },
-            {
-              name: "المتاجر المتوسطة",
-              price: "$99",
-              desc: "400 حملة إعلانية + مونتاج سينمائي",
-            },
-            {
-              name: "وكالات التسويق",
-              price: "$299",
-              desc: "2,000 حملة إعلانية + مساحات عمل متعددة",
-            },
-          ].map((plan) => (
+          <div className="flex items-center justify-between bg-white/5 rounded-2xl p-3 border border-white/10">
+            <span className="text-xs font-bold">العملة:</span>
+            <div className="flex gap-1.5">
+              <button
+                onClick={() => setCurrency("EGP")}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                  currency === "EGP" ? "bg-emerald-500 text-black" : "bg-white/10 text-white/70"
+                }`}
+              >
+                🇪🇬 جنيه مصري
+              </button>
+              <button
+                onClick={() => setCurrency("USD")}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                  currency === "USD" ? "bg-indigo-500 text-white" : "bg-white/10 text-white/70"
+                }`}
+              >
+                💵 دولار USD
+              </button>
+            </div>
+          </div>
+
+          {PLANS.map((plan) => (
             <div
-              key={plan.name}
+              key={plan.id}
               className="rounded-2xl bg-white/5 border border-white/10 p-5 space-y-3"
             >
               <div className="flex items-center justify-between">
                 <h2 className="font-bold text-lg">{plan.name}</h2>
                 <span className="text-2xl font-extrabold text-indigo-400">
-                  {plan.price}
+                  {currency === "EGP" ? plan.egp : plan.usd}
                   <span className="text-xs text-white/60"> / شهرياً</span>
                 </span>
               </div>
               <p className="text-sm text-white/70">{plan.desc}</p>
               <button
-                onClick={() => setTab("studio")}
+                onClick={() => setCheckoutPlan(plan)}
                 className="w-full py-2.5 rounded-xl bg-white text-black font-bold text-sm"
               >
-                اشترك الآن
+                اشترك الآن (إنستاباي / فودافون كاش)
               </button>
             </div>
           ))}
+
+          {checkoutPlan && (
+            <div className="rounded-2xl bg-emerald-950/50 border border-emerald-500/40 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-sm text-emerald-300">
+                  💳 إتمام الاشتراك في باقة: {checkoutPlan.name} (
+                  {currency === "EGP" ? checkoutPlan.egp : checkoutPlan.usd})
+                </h3>
+                <button
+                  onClick={() => setCheckoutPlan(null)}
+                  className="text-xs text-white/60 px-2"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="space-y-2 text-xs bg-black/40 p-3 rounded-xl border border-white/10">
+                <p>
+                  🏦 <b>إنستاباي (InstaPay):</b>{" "}
+                  <span dir="ltr" className="text-cyan-300 font-bold">
+                    {ownerInstaPay}
+                  </span>
+                </p>
+                <p>
+                  📱 <b>فودافون كاش:</b>{" "}
+                  <span dir="ltr" className="text-amber-300 font-bold">
+                    {ownerVodafone}
+                  </span>
+                </p>
+                <p className="text-white/65">
+                  بعد التحويل، اضغط على زر واتساب تحت لإرسال صورة التحويل واستلام كود التفعيل خلال دقائق.
+                </p>
+              </div>
+              <a
+                href={`https://wa.me/${ownerWhatsApp.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
+                  `السلام عليكم، عايز أشترك في ومضة ستوديو — باقة ${checkoutPlan.name} (${
+                    currency === "EGP" ? checkoutPlan.egp : checkoutPlan.usd
+                  })`
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="block w-full text-center py-3 rounded-xl bg-emerald-500 text-black font-extrabold text-sm"
+              >
+                💬 إرسال إيصال التحويل على واتساب وتفعيل الباقة
+              </a>
+            </div>
+          )}
 
           <div className="rounded-2xl bg-indigo-950/40 border border-indigo-500/30 p-5 space-y-3">
             <p className="font-bold text-sm">🔒 لديك كود تفعيل Pro؟</p>
@@ -1299,8 +1756,9 @@ export default function Home() {
               <input
                 value={promoCode}
                 onChange={(e) => setPromoCode(e.target.value)}
-                placeholder="أدخل الكود هنا..."
-                className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm outline-none"
+                placeholder="مثال: WAMDA-PRO"
+                dir="ltr"
+                className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm outline-none text-left"
               />
               <button
                 onClick={activatePromo}
@@ -1311,13 +1769,125 @@ export default function Home() {
             </div>
             {promoMsg && <p className="text-xs text-emerald-300">{promoMsg}</p>}
           </div>
+
+          {/* COMPLETELY HIDDEN OWNER ADMIN PANEL (opens only via ?admin=2026 or 5 taps on ✦ logo) */}
+          {showAdminGate && (
+          <div className="pt-2">
+
+            {showAdminGate && !adminUnlocked && (
+              <div className="mt-2 rounded-2xl bg-white/5 border border-white/10 p-4 flex gap-2">
+                <input
+                  type="password"
+                  value={adminPin}
+                  onChange={(e) => setAdminPin(e.target.value)}
+                  placeholder="أدخل الرقم السري للأدمن..."
+                  className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs outline-none"
+                />
+                <button
+                  onClick={unlockAdmin}
+                  className="px-4 py-2 rounded-xl bg-purple-600 text-xs font-bold"
+                >
+                  دخول
+                </button>
+              </div>
+            )}
+
+            {showAdminGate && adminUnlocked && (
+              <div className="mt-3 rounded-2xl bg-purple-950/40 border border-purple-500/40 p-4 space-y-4">
+                <h3 className="font-bold text-sm text-purple-300">
+                  👑 لوحة تحكم المالك — ومضة ستوديو
+                </h3>
+
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-white/80">
+                    1. بيانات استلام الأرباح (بتظهر للعملاء في شاشة الدفع):
+                  </p>
+                  <input
+                    value={ownerWhatsApp}
+                    onChange={(e) => setOwnerWhatsApp(e.target.value)}
+                    placeholder="رقم واتساب بالصيغة الدولية (مثال: 201012345678)"
+                    dir="ltr"
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-left"
+                  />
+                  <input
+                    value={ownerVodafone}
+                    onChange={(e) => setOwnerVodafone(e.target.value)}
+                    placeholder="رقم فودافون كاش"
+                    dir="ltr"
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-left"
+                  />
+                  <input
+                    value={ownerInstaPay}
+                    onChange={(e) => setOwnerInstaPay(e.target.value)}
+                    placeholder="عنوان إنستاباي (مثال: name@instapay)"
+                    dir="ltr"
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-left"
+                  />
+                  <button
+                    onClick={saveAdminPaymentSettings}
+                    className="w-full py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs"
+                  >
+                    💾 حفظ بيانات الدفع
+                  </button>
+                  {adminSavedMsg && (
+                    <p className="text-xs text-emerald-300">{adminSavedMsg}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2 pt-2 border-t border-white/10">
+                  <p className="text-xs font-bold text-white/80">
+                    2. مولّد أكواد التفعيل الفورية للعملاء:
+                  </p>
+                  <button
+                    onClick={generateClientCode}
+                    className="w-full py-2.5 rounded-xl bg-purple-600 font-bold text-xs"
+                  >
+                    🔑 ولّد كود تفعيل Pro جديد للعميل
+                  </button>
+                  {customCodes.length > 0 && (
+                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                      {customCodes.map((c) => (
+                        <div
+                          key={c}
+                          className="flex items-center justify-between bg-black/50 px-3 py-2 rounded-xl border border-white/10 text-xs"
+                        >
+                          <span dir="ltr" className="font-mono font-bold text-cyan-300">
+                            {c}
+                          </span>
+                          <button
+                            onClick={() => copyTextHelper(c, c)}
+                            className="px-2.5 py-1 rounded-lg bg-white/10 text-[10px] font-bold"
+                          >
+                            {copiedTag === c ? "✅ اتنسخ" : "نسخ"}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button
+                  onClick={() => {
+                    setShowAdminGate(false);
+                    setAdminUnlocked(false);
+                  }}
+                  className="w-full py-2 rounded-xl bg-white/10 text-xs font-bold"
+                >
+                  🔒 إغلاق وإخفاء لوحة الأدمن
+                </button>
+              </div>
+            )}
+          </div>
+          )}
         </section>
       )}
 
+      {/* TAB 1: MAIN AD STUDIO */}
       {tab === "studio" && (
         <section className="max-w-2xl mx-auto p-4 space-y-5">
           <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
-            <h2 className="font-bold text-base">1. ارفع صور وفيديوهات المنتج (لحد 6 مشاهد)</h2>
+            <h2 className="font-bold text-base">
+              1. ارفع صور وفيديوهات المنتج (لحد 6 مشاهد)
+            </h2>
             <label className="block w-full text-center py-2.5 rounded-xl border border-dashed border-purple-400/50 bg-purple-500/10 text-xs font-bold cursor-pointer">
               📤 أضف صور أو فيديوهات ({clips.length} / 6)
               <input
@@ -1472,10 +2042,158 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-gradient-to-b from-purple-950/40 to-black border border-purple-500/30 p-4 space-y-3">
-                <h3 className="font-bold text-base">
-                  🎬 ستوديو المونتاج السينمائي (مؤثرات فقط بدون موسيقى)
-                </h3>
+              {/* V10 CAMPAIGN STRATEGIST */}
+              <div className="rounded-2xl bg-gradient-to-b from-indigo-950/40 to-black border border-indigo-500/30 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-sm">🎯 خطة الاستهداف وردود بيع الزباين</h3>
+                  <button
+                    onClick={generateCampaignPlan}
+                    disabled={planLoading}
+                    className="px-3 py-1.5 rounded-xl bg-indigo-600 text-xs font-bold disabled:opacity-50"
+                  >
+                    {planLoading ? "⏳ جاري التحليل..." : "⚡ استخراج الخطة"}
+                  </button>
+                </div>
+                {planError && <p className="text-xs text-rose-400">⚠️ {planError}</p>}
+
+                {campaignPlan && (
+                  <div className="space-y-3 pt-1">
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="bg-white/5 p-2.5 rounded-xl border border-white/10">
+                        <p className="text-white/50">العمر والجنس</p>
+                        <p className="font-bold mt-0.5">
+                          {campaignPlan.targeting?.age} — {campaignPlan.targeting?.gender}
+                        </p>
+                      </div>
+                      <div className="bg-white/5 p-2.5 rounded-xl border border-white/10">
+                        <p className="text-white/50">الميزانية المقترحة</p>
+                        <p className="font-bold mt-0.5 text-emerald-300">
+                          {campaignPlan.targeting?.dailyBudget}
+                        </p>
+                      </div>
+                      <div className="bg-white/5 p-2.5 rounded-xl border border-white/10 col-span-2">
+                        <p className="text-white/50">الاهتمامات (انسخها في مدير الإعلانات):</p>
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {(campaignPlan.targeting?.interests || []).map((it, i) => (
+                            <span
+                              key={i}
+                              className="px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-200 font-bold"
+                            >
+                              {it}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {campaignPlan.hashtags?.length > 0 && (
+                      <div className="bg-white/5 p-2.5 rounded-xl border border-white/10 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-white/60 font-bold"># هاشتاجات جاهزة</span>
+                          <button
+                            onClick={() =>
+                              copyTextHelper(campaignPlan.hashtags.join(" "), "tags")
+                            }
+                            className="text-[11px] text-cyan-300 font-bold"
+                          >
+                            {copiedTag === "tags" ? "✅ اتنسخت" : "نسخ الكل"}
+                          </button>
+                        </div>
+                        <p className="text-xs text-cyan-200 leading-relaxed">
+                          {campaignPlan.hashtags.join(" ")}
+                        </p>
+                      </div>
+                    )}
+
+                    {campaignPlan.salesReplies?.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-bold text-amber-300">
+                          💬 ردود جاهزة لتقفيل البيع في الرسائل والتعليقات:
+                        </p>
+                        {campaignPlan.salesReplies.map((sr, i) => (
+                          <div
+                            key={i}
+                            className="bg-black/40 p-2.5 rounded-xl border border-white/10 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-purple-300">
+                                س: {sr.q}
+                              </span>
+                              <button
+                                onClick={() => copyTextHelper(sr.a, `sr-${i}`)}
+                                className="text-[10px] px-2 py-0.5 rounded bg-white/10 shrink-0"
+                              >
+                                {copiedTag === `sr-${i}` ? "✅ اتنسخ" : "نسخ الرد"}
+                              </button>
+                            </div>
+                            <p className="text-xs text-white/85">{sr.a}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* V10 HUMAN AI VOICEOVER + CINEMA AUTO-MONTAGE */}
+              <div className="rounded-2xl bg-gradient-to-b from-purple-950/40 to-black border border-purple-500/30 p-4 space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-base">
+                    🎬 المذيع البشري + المونتاج السينمائي
+                  </h3>
+                  <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={voiceEnabled}
+                      onChange={(e) => setVoiceEnabled(e.target.checked)}
+                      className="accent-purple-500 w-4 h-4"
+                    />
+                    صوت إنسان
+                  </label>
+                </div>
+
+                {voiceEnabled && (
+                  <div className="space-y-2.5 rounded-xl bg-black/40 p-3 border border-white/10">
+                    <div className="grid grid-cols-2 gap-2">
+                      {VOICES.map((v) => (
+                        <button
+                          key={v.id}
+                          onClick={() => setVoiceId(v.id)}
+                          className={`p-2 rounded-xl text-xs font-bold border text-right ${
+                            voiceId === v.id
+                              ? "bg-purple-600/40 border-purple-400 text-white"
+                              : "bg-white/5 border-white/10 text-white/70"
+                          }`}
+                        >
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <textarea
+                      rows={3}
+                      value={voiceScript}
+                      onChange={(e) => setVoiceScript(e.target.value)}
+                      placeholder="الكلام اللي المذيع هيقوله في الفيديو..."
+                      className="w-full rounded-xl bg-black/60 border border-white/15 p-2.5 text-xs leading-relaxed outline-none focus:border-purple-400"
+                    />
+
+                    <button
+                      onClick={previewVoiceover}
+                      disabled={voiceLoading}
+                      className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold disabled:opacity-50"
+                    >
+                      {voiceLoading
+                        ? "⏳ جاري تسجيل صوت المذيع..."
+                        : "🎧 اسمع صوت المذيع الأول قبل المونتاج"}
+                    </button>
+
+                    {voiceAudioUrl && (
+                      <audio controls src={voiceAudioUrl} className="w-full h-9" />
+                    )}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-4 gap-1.5">
                   {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
                     <button
@@ -1492,14 +2210,20 @@ export default function Home() {
                   ))}
                 </div>
 
+                {voiceError && (
+                  <p className="text-xs text-amber-300 bg-amber-950/40 p-2 rounded-lg">
+                    ⚠️ {voiceError}
+                  </p>
+                )}
+
                 <button
                   onClick={generateCinemaVideo}
                   disabled={rendering}
                   className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-black font-extrabold text-sm disabled:opacity-50"
                 >
                   {rendering
-                    ? `✨ جاري إخراج المونتاج السينمائي... (${renderProgress}%)`
-                    : "🎥 اصنع الفيديو بالمونتاج السينمائي الآن"}
+                    ? `${renderStatus} (${renderProgress}%)`
+                    : "🎥 اصنع الفيديو الآن (بدون موسيقى)"}
                 </button>
 
                 {videoUrl && (

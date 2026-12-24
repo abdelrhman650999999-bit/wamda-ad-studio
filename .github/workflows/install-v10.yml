@@ -1,0 +1,25 @@
+name: Install V10 Agency Pro
+on:
+  push:
+    paths:
+      - ".github/workflows/install-v10.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip V10 update and push as owner
+        run: |
+          for f in *.zip; do
+            [ -f "$f" ] && unzip -o "$f" && rm -f "$f"
+          done
+          git config user.name "abdelrhman650999999-bit"
+          git config user.email "abdelrhman650999999@gmail.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Install V10 Agency Pro"
+          git push

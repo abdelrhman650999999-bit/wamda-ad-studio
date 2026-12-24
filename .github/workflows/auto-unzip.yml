@@ -1,0 +1,33 @@
+name: Auto Unzip & Deploy
+on:
+  push:
+    paths:
+      - "*.zip"
+      - ".github/workflows/auto-unzip.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Auto unzip and enforce owner phone & hidden code
+        run: |
+          for f in *.zip; do
+            [ -f "$f" ] && unzip -o "$f" && rm -f "$f"
+          done
+          if [ -f src/app/page.tsx ]; then
+            sed -i 's/201000000000/201098872363/g' src/app/page.tsx
+            sed -i 's/01000000000/01098872363/g' src/app/page.tsx
+            sed -i 's/wamda@instapay/01098872363/g' src/app/page.tsx
+            sed -i 's/مثال: WAMDA-PRO/أدخل كود التفعيل الذي وصلك على واتساب.../g' src/app/page.tsx
+            sed -i 's/"WAMDA-PRO"/"WAMDA-2026-VIP"/g' src/app/page.tsx
+          fi
+          git config user.name "abdelrhman650999999-bit"
+          git config user.email "abdelrhman650999999@gmail.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Apply phone 01098872363 & hide promo code"
+          git push

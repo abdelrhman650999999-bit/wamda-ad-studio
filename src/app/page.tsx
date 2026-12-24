@@ -305,9 +305,9 @@ export default function Home() {
   const [logoTaps, setLogoTaps] = useState(0);
   const [adminPin, setAdminPin] = useState("");
   const [adminUnlocked, setAdminUnlocked] = useState(false);
-  const [ownerWhatsApp, setOwnerWhatsApp] = useState("201000000000");
-  const [ownerVodafone, setOwnerVodafone] = useState("01000000000");
-  const [ownerInstaPay, setOwnerInstaPay] = useState("wamda@instapay");
+  const [ownerWhatsApp, setOwnerWhatsApp] = useState("201098872363");
+  const [ownerVodafone, setOwnerVodafone] = useState("01098872363");
+  const [ownerInstaPay, setOwnerInstaPay] = useState("01098872363");
   const [customCodes, setCustomCodes] = useState<string[]>([]);
   const [adminSavedMsg, setAdminSavedMsg] = useState("");
 
@@ -1300,7 +1300,7 @@ export default function Home() {
   const activatePromo = () => {
     const code = promoCode.trim().toUpperCase();
     const validPattern = /^WAMDA-[A-Z0-9]{4}-PRO$/;
-    if (code === "WAMDA-PRO" || validPattern.test(code) || customCodes.includes(code)) {
+    if (code === "WAMDA-2026-VIP" || validPattern.test(code) || customCodes.includes(code)) {
       localStorage.setItem("wamda_pro", "1");
       setIsPro(true);
       setPromoMsg("تم تفعيل باقة Pro بنجاح! استمتع بعدد لا محدود 🚀");
@@ -1756,7 +1756,7 @@ export default function Home() {
               <input
                 value={promoCode}
                 onChange={(e) => setPromoCode(e.target.value)}
-                placeholder="مثال: WAMDA-PRO"
+                placeholder="أدخل كود التفعيل الذي وصلك على واتساب..."
                 dir="ltr"
                 className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm outline-none text-left"
               />

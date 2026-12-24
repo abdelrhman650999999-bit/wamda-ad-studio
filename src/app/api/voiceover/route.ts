@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
           Buffer.from(audioPart.inlineData.data, "base64")
         );
         const wavBytes = ensureWav(rawBytes);
-        return new NextResponse(Buffer.from(wavBytes), {
+        return new Response(wavBytes.buffer as ArrayBuffer, {
           status: 200,
           headers: {
             "Content-Type": "audio/wav",

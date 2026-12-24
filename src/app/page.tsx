@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Sparkles, Upload, Copy, Check, CreditCard, Loader2, Clapperboard, Download, Lock } from "lucide-react";
+import { Sparkles, Upload, Copy, Check, CreditCard, Loader2, Clapperboard, Download, Lock, Link2 } from "lucide-react";
 
 interface AdVariant {
   title: string;
@@ -18,9 +18,17 @@ interface ScriptScene {
   text: string;
 }
 
+function cleanUrl(raw: string): string {
+  const t = raw.trim();
+  if (!t) return "";
+  const stripped = t.replace(/^(https?:\/\/)+/i, "");
+  return `https://${stripped}`;
+}
+
 export default function HomePage() {
-  const [productName, setProductName] = useState("عطر عنبر ملكي");
-  const [offer, setOffer] = useState("خصم 30% + شحن مجاني اليوم فقط");
+  const [productName, setProductName] = useState("تطبيق أكاديمية الاستماع الأمريكي");
+  const [offer, setOffer] = useState("خصم 50% — اشتراك Pro بـ 100 بدلاً من 200");
+  const [productLink, setProductLink] = useState("https://com-americanlistening-pro.en.uptodown.com/android");
   const [platform, setPlatform] = useState("تيك توك 9:16");
   const [angle, setAngle] = useState("عرض لا يُفوّت");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -46,6 +54,8 @@ export default function HomePage() {
       if (saved !== null) setFreeLeft(Number(saved));
     } catch {}
   }, []);
+
+  const safeLink = cleanUrl(productLink);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -95,7 +105,7 @@ export default function HomePage() {
     if (promoCode.trim().toUpperCase() === "WAMDA-PRO") {
       setIsPro(true);
       try { localStorage.setItem("wamda_pro", "1"); } catch {}
-      setPromoMsg("تم تفعيل باقة Pro بنجاح! يمكنك الآن التوليد بلا حدود.");
+      setPromoMsg("تم تفعيل باقة Pro بنجاح! يمكنك التوليد بلا حدود.");
       setError(null);
       setTimeout(() => setShowPricing(false), 1200);
     } else {
@@ -112,7 +122,7 @@ export default function HomePage() {
         body: JSON.stringify({ planKey }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "بوابة Stripe غير مفعّلة بعد — يمكنك التفعيل بكود Pro بالأسفل");
+      if (!res.ok) throw new Error(data.error || "يمكنك التفعيل الفوري بكود Pro بالأسفل");
       if (data.url) window.location.href = data.url;
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "تعذر الاتصال ببوابة الدفع");
@@ -123,7 +133,8 @@ export default function HomePage() {
 
   const copyActiveAd = () => {
     if (!activeVariant) return;
-    navigator.clipboard.writeText(`${activeVariant.title}\n\n${activeVariant.body}\n\n${activeVariant.cta}`);
+    const linkLine = safeLink ? `\n\n🔗 رابط التحميل / الطلب:\n${safeLink}` : "";
+    navigator.clipboard.writeText(`${activeVariant.title}\n\n${activeVariant.body}\n\n${activeVariant.cta}${linkLine}`);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -150,21 +161,19 @@ export default function HomePage() {
       ctx.direction = "rtl";
       ctx.textAlign = "center";
 
-      // Offer Badge
       if (offer.trim()) {
         ctx.fillStyle = "#fbbf24";
         ctx.beginPath();
-        ctx.roundRect(W / 2 - 360, 70, 720, 78, 39);
+        ctx.roundRect(W / 2 - 390, 65, 780, 76, 38);
         ctx.fill();
         ctx.fillStyle = "#09090f";
-        ctx.font = "bold 34px Cairo, sans-serif";
-        ctx.fillText(offer.slice(0, 38), W / 2, 121);
+        ctx.font = "bold 32px Cairo, sans-serif";
+        ctx.fillText(offer.slice(0, 42), W / 2, 114);
       }
 
-      // Headline
-      const textStartY = isSquare ? 690 : 1040;
+      const textStartY = isSquare ? 670 : 1010;
       ctx.fillStyle = "#ffffff";
-      ctx.font = "900 54px Cairo, sans-serif";
+      ctx.font = "900 50px Cairo, sans-serif";
       const words = activeVariant.title.split(" ");
       let line = "";
       let y = textStartY;
@@ -173,17 +182,16 @@ export default function HomePage() {
         if (ctx.measureText(test).width > W - 140) {
           ctx.fillText(line, W / 2, y);
           line = w;
-          y += 72;
+          y += 66;
         } else {
           line = test;
         }
       }
       if (line) ctx.fillText(line, W / 2, y);
 
-      // Body
-      y += 66;
+      y += 60;
       ctx.fillStyle = "#d4d4d8";
-      ctx.font = "600 32px Cairo, sans-serif";
+      ctx.font = "600 30px Cairo, sans-serif";
       const bWords = activeVariant.body.split(" ");
       line = "";
       for (const w of bWords) {
@@ -191,22 +199,28 @@ export default function HomePage() {
         if (ctx.measureText(test).width > W - 160) {
           ctx.fillText(line, W / 2, y);
           line = w;
-          y += 48;
+          y += 44;
         } else {
           line = test;
         }
       }
       if (line) ctx.fillText(line, W / 2, y);
 
-      // CTA Pill
-      const ctaY = H - 150;
+      const ctaY = H - 185;
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.roundRect(W / 2 - 280, ctaY, 560, 88, 44);
+      ctx.roundRect(W / 2 - 280, ctaY, 560, 82, 41);
       ctx.fill();
       ctx.fillStyle = "#09090f";
-      ctx.font = "900 36px Cairo, sans-serif";
-      ctx.fillText(activeVariant.cta, W / 2, ctaY + 57);
+      ctx.font = "900 34px Cairo, sans-serif";
+      ctx.fillText(activeVariant.cta, W / 2, ctaY + 53);
+
+      if (safeLink) {
+        ctx.direction = "ltr";
+        ctx.fillStyle = "#a5b4fc";
+        ctx.font = "600 22px sans-serif";
+        ctx.fillText(safeLink.replace(/^https?:\/\//, "").slice(0, 58), W / 2, H - 52);
+      }
 
       const link = document.createElement("a");
       link.download = "wamda-ad-poster.png";
@@ -217,9 +231,9 @@ export default function HomePage() {
     if (imagePreview) {
       const img = new window.Image();
       img.onload = () => {
-        const boxSize = isSquare ? 430 : 720;
+        const boxSize = isSquare ? 410 : 700;
         const imgX = (W - boxSize) / 2;
-        const imgY = 195;
+        const imgY = 185;
         ctx.save();
         ctx.beginPath();
         ctx.roundRect(imgX, imgY, boxSize, boxSize, 42);
@@ -287,10 +301,7 @@ export default function HomePage() {
                     </div>
                     <p className="text-sm text-zinc-300 mt-3">{p.desc}</p>
                   </div>
-                  <button
-                    onClick={() => handleSubscribe(p.key)}
-                    className="w-full py-3 rounded-xl bg-white text-zinc-950 font-extrabold text-sm hover:bg-zinc-200 transition"
-                  >
+                  <button onClick={() => handleSubscribe(p.key)} className="w-full py-3 rounded-xl bg-white text-zinc-950 font-extrabold text-sm hover:bg-zinc-200 transition">
                     اشترك الآن
                   </button>
                 </div>
@@ -303,16 +314,8 @@ export default function HomePage() {
                 <span>لديك كود تفعيل Pro؟</span>
               </div>
               <div className="flex gap-2">
-                <input
-                  value={promoCode}
-                  onChange={(e) => setPromoCode(e.target.value)}
-                  placeholder="أدخل الكود هنا..."
-                  className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm text-white outline-none"
-                />
-                <button
-                  onClick={handleActivateCode}
-                  className="px-4 py-2 rounded-xl bg-emerald-500 text-zinc-950 font-extrabold text-xs"
-                >
+                <input value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="أدخل الكود هنا..." className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm text-white outline-none" />
+                <button onClick={handleActivateCode} className="px-4 py-2 rounded-xl bg-emerald-500 text-zinc-950 font-extrabold text-xs">
                   تفعيل
                 </button>
               </div>
@@ -325,7 +328,7 @@ export default function HomePage() {
               <h2 className="text-base font-extrabold text-white">بيانات المنتج والحملة</h2>
 
               <div>
-                <label className="block text-xs font-bold text-zinc-400 mb-1.5">صورة المنتج (اختياري — يحللها Gemini)</label>
+                <label className="block text-xs font-bold text-zinc-400 mb-1.5">صورة المنتج أو اللوجو</label>
                 <label className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl border border-dashed border-white/20 hover:border-indigo-400 cursor-pointer bg-white/5 text-xs font-bold text-zinc-300 transition">
                   <Upload className="w-4 h-4 text-indigo-400" />
                   <span>{imagePreview ? "تم رفع الصورة — اضغط للتغيير" : "ارفع صورة منتجك هنا"}</span>
@@ -334,13 +337,27 @@ export default function HomePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-zinc-400 mb-1.5">اسم المنتج</label>
+                <label className="block text-xs font-bold text-zinc-400 mb-1.5">اسم المنتج أو التطبيق</label>
                 <input value={productName} onChange={(e) => setProductName(e.target.value)} className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-400" />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-zinc-400 mb-1.5">العرض الترويجي</label>
                 <input value={offer} onChange={(e) => setOffer(e.target.value)} className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-400" />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-400 mb-1.5 flex items-center gap-1.5">
+                  <Link2 className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>رابط التطبيق أو المتجر (يظهر تلقائياً في الإعلان)</span>
+                </label>
+                <input
+                  dir="ltr"
+                  value={productLink}
+                  onChange={(e) => setProductLink(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-xs text-indigo-200 outline-none focus:border-indigo-400"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -381,7 +398,7 @@ export default function HomePage() {
                     <div className="flex items-center gap-2">
                       <button onClick={copyActiveAd} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold flex items-center gap-1.5">
                         {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copied ? "تم النسخ" : "نسخ"}</span>
+                        <span>{copied ? "تم النسخ بالرابط" : "نسخ الإعلان"}</span>
                       </button>
                       <button onClick={downloadPoster} className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold flex items-center gap-1.5">
                         <Download className="w-3.5 h-3.5" />
@@ -393,7 +410,7 @@ export default function HomePage() {
 
                 {variants.length === 0 ? (
                   <div className="py-16 text-center text-zinc-400 text-sm">
-                    أدخل بيانات منتجك واضغط <strong>"ولّد الحملة الإعلانية الآن"</strong> لتوليد إعلانات حقيقية وتحميلها كصورة جاهزة للنشر.
+                    أدخل بيانات منتجك والرابط واضغط <strong>"ولّد الحملة الإعلانية الآن"</strong>.
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -402,11 +419,28 @@ export default function HomePage() {
                         <img src={imagePreview} alt={productName} className="w-full h-full object-cover" />
                       </div>
                     )}
-                    <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-400/30 space-y-2">
+                    <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-400/30 space-y-2.5">
                       <div className="text-base font-black text-white">{activeVariant.title}</div>
                       <p className="text-sm text-zinc-200 leading-relaxed">{activeVariant.body}</p>
-                      <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="px-4 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-extrabold">{activeVariant.cta}</span>
+                      {safeLink && (
+                        <a
+                          href={safeLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          dir="ltr"
+                          className="block text-xs font-bold text-indigo-300 underline break-all bg-black/30 px-3 py-2 rounded-lg"
+                        >
+                          {safeLink}
+                        </a>
+                      )}
+                      <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                        {safeLink ? (
+                          <a href={safeLink} target="_blank" rel="noopener noreferrer" className="px-4 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-extrabold">
+                            {activeVariant.cta}
+                          </a>
+                        ) : (
+                          <span className="px-4 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-extrabold">{activeVariant.cta}</span>
+                        )}
                         <span className="text-xs font-bold text-emerald-300">
                           توقع النقر: {activeVariant.ctr} · العائد: {activeVariant.roas}
                         </span>

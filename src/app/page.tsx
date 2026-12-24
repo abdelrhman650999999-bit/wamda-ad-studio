@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Sparkles, Upload, Copy, Check, CreditCard, Loader2, Clapperboard, Download, Lock, Link2, Film, Volume2, Image as ImageIcon } from "lucide-react";
+import {
+  Sparkles, Upload, Copy, Check, CreditCard, Loader2, Clapperboard,
+  Download, Lock, Link2, Film, Volume2, Image as ImageIcon, X, ChevronLeft, ChevronRight
+} from "lucide-react";
 
 interface AdVariant {
   title: string;
@@ -18,58 +21,65 @@ interface ScriptScene {
   text: string;
 }
 
+interface MediaItem {
+  id: string;
+  kind: "image" | "video";
+  url: string;
+  base64?: string;
+  mime: string;
+}
+
 type ThemeKey = "neon" | "gold" | "fire" | "clean";
 
 const THEMES: Record<ThemeKey, {
   label: string;
-  bg1: string;
-  bg2: string;
-  bg3: string;
+  bg1: string; bg2: string; bg3: string;
   glow: string;
-  badgeBg: string;
-  badgeText: string;
-  titleColor: string;
-  bodyColor: string;
-  ctaBg: string;
-  ctaText: string;
-  linkColor: string;
-  borderColor: string;
+  badgeBg: string; badgeText: string;
+  titleColor: string; bodyColor: string;
+  ctaBg: string; ctaText: string;
+  linkColor: string; borderColor: string;
+  barColor: string;
 }> = {
   neon: {
     label: "نيون تيك توك",
     bg1: "#090916", bg2: "#1d1446", bg3: "#090910",
-    glow: "rgba(139, 92, 246, 0.42)",
+    glow: "rgba(139, 92, 246, 0.45)",
     badgeBg: "#fbbf24", badgeText: "#09090f",
     titleColor: "#ffffff", bodyColor: "#e4e4e7",
     ctaBg: "#ffffff", ctaText: "#09090f",
     linkColor: "#a5b4fc", borderColor: "rgba(129, 140, 248, 0.85)",
+    barColor: "#a855f7",
   },
   gold: {
     label: "فاخر ذهبي",
     bg1: "#090806", bg2: "#261b0c", bg3: "#0a0907",
-    glow: "rgba(245, 158, 11, 0.35)",
+    glow: "rgba(245, 158, 11, 0.38)",
     badgeBg: "#f59e0b", badgeText: "#09090b",
     titleColor: "#fef3c7", bodyColor: "#e7e5e4",
     ctaBg: "#f59e0b", ctaText: "#09090b",
-    linkColor: "#fcd34d", borderColor: "rgba(251, 191, 36, 0.8)",
+    linkColor: "#fcd34d", borderColor: "rgba(251, 191, 36, 0.85)",
+    barColor: "#f59e0b",
   },
   fire: {
     label: "ناري للعروض",
     bg1: "#140609", bg2: "#3b0a18", bg3: "#0d0608",
-    glow: "rgba(249, 115, 22, 0.4)",
+    glow: "rgba(249, 115, 22, 0.42)",
     badgeBg: "#fde047", badgeText: "#18181b",
     titleColor: "#ffffff", bodyColor: "#fecdd3",
     ctaBg: "#f97316", ctaText: "#ffffff",
     linkColor: "#fdba74", borderColor: "rgba(251, 146, 60, 0.85)",
+    barColor: "#f97316",
   },
   clean: {
     label: "أبيض عصري",
     bg1: "#f8fafc", bg2: "#eef2ff", bg3: "#f1f5f9",
-    glow: "rgba(99, 102, 241, 0.18)",
+    glow: "rgba(99, 102, 241, 0.2)",
     badgeBg: "#4f46e5", badgeText: "#ffffff",
     titleColor: "#0f172a", bodyColor: "#334155",
     ctaBg: "#0f172a", ctaText: "#ffffff",
     linkColor: "#4f46e5", borderColor: "rgba(79, 70, 229, 0.45)",
+    barColor: "#4f46e5",
   },
 };
 
@@ -104,39 +114,62 @@ function drawWrapped(
   return y;
 }
 
-function startCinematicSfx(): { ctx: AudioContext; stream: MediaStream } | null {
+function drawCoverMedia(
+  ctx: CanvasRenderingContext2D,
+  el: HTMLImageElement | HTMLVideoElement,
+  W: number,
+  H: number,
+  zoom: number
+) {
+  const sw = el instanceof HTMLVideoElement ? el.videoWidth : el.naturalWidth;
+  const sh = el instanceof HTMLVideoElement ? el.videoHeight : el.naturalHeight;
+  if (!sw || !sh) return;
+  const scale = Math.max(W / sw, H / sh) * zoom;
+  const dw = sw * scale;
+  const dh = sh * scale;
+  const dx = (W - dw) / 2;
+  const dy = (H - dh) / 2;
+  ctx.drawImage(el, dx, dy, dw, dh);
+}
+
+function startMontageSfx(cutTimesSec: number[], totalSec: number): { ctx: AudioContext; stream: MediaStream } | null {
   try {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AC) return null;
     const ctx = new AC();
+    try { ctx.resume(); } catch {}
     const dest = ctx.createMediaStreamDestination();
     const master = ctx.createGain();
     master.gain.value = 1.0;
-const keep = ctx.createOscillator(); const kg0 = ctx.createGain(); kg0.gain.value = 0.0002; keep.connect(kg0); kg0.connect(master); keep.start(); keep.stop(ctx.currentTime + 10);
     master.connect(dest);
+
+    // Silent keep-alive so Android MediaRecorder never drops the audio track
+    const keep = ctx.createOscillator();
+    const kg0 = ctx.createGain();
+    kg0.gain.value = 0.0002;
+    keep.connect(kg0);
+    kg0.connect(master);
+    keep.start();
+    keep.stop(ctx.currentTime + totalSec + 1);
 
     const scheduleWhoosh = (offsetSec: number, dur: number) => {
       const len = Math.floor(ctx.sampleRate * dur);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-
       const src = ctx.createBufferSource();
       src.buffer = buf;
-
       const filter = ctx.createBiquadFilter();
       filter.type = "bandpass";
       const t0 = ctx.currentTime + offsetSec;
       filter.frequency.setValueAtTime(280, t0);
-      filter.frequency.exponentialRampToValueAtTime(1600, t0 + dur * 0.45);
-      filter.frequency.exponentialRampToValueAtTime(320, t0 + dur);
-      filter.Q.value = 1.4;
-
+      filter.frequency.exponentialRampToValueAtTime(1750, t0 + dur * 0.45);
+      filter.frequency.exponentialRampToValueAtTime(300, t0 + dur);
+      filter.Q.value = 1.3;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, t0);
-      g.gain.exponentialRampToValueAtTime(0.9, t0 + dur * 0.4);
+      g.gain.exponentialRampToValueAtTime(0.92, t0 + dur * 0.4);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-
       src.connect(filter);
       filter.connect(g);
       g.connect(master);
@@ -149,23 +182,20 @@ const keep = ctx.createOscillator(); const kg0 = ctx.createGain(); kg0.gain.valu
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(190, t0);
-      osc.frequency.exponentialRampToValueAtTime(55, t0 + 0.09);
+      osc.frequency.setValueAtTime(210, t0);
+      osc.frequency.exponentialRampToValueAtTime(52, t0 + 0.09);
       g.gain.setValueAtTime(0.95, t0);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.1);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.11);
       osc.connect(g);
       g.connect(master);
       osc.start(t0);
-      osc.stop(t0 + 0.11);
+      osc.stop(t0 + 0.12);
     };
 
-    // Pure sound effects on scene transitions (no music)
-    scheduleWhoosh(0.08, 0.38);
-    schedulePop(0.35);
-    scheduleWhoosh(2.95, 0.35);
-    schedulePop(3.25);
-    scheduleWhoosh(6.05, 0.38);
-    schedulePop(6.35);
+    cutTimesSec.forEach((sec) => {
+      scheduleWhoosh(Math.max(0.05, sec), 0.34);
+      schedulePop(Math.max(0.15, sec + 0.22));
+    });
 
     return { ctx, stream: dest.stream };
   } catch {
@@ -181,9 +211,7 @@ export default function HomePage() {
   const [angle, setAngle] = useState("عرض لا يُفوّت");
   const [themeKey, setThemeKey] = useState<ThemeKey>("neon");
   const [withSfx, setWithSfx] = useState<boolean>(true);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [imageBase64, setImageBase64] = useState<string | null>(null);
-  const [imageMime, setImageMime] = useState<string | null>(null);
+  const [mediaList, setMediaList] = useState<MediaItem[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -213,18 +241,48 @@ export default function HomePage() {
   const safeLink = cleanUrl(productLink);
   const activeVariant = variants[selectedIdx];
   const theme = THEMES[themeKey];
+  const firstImage = mediaList.find((m) => m.kind === "image");
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImageMime(file.type);
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result || "");
-      setImagePreview(dataUrl);
-      setImageBase64(dataUrl.split(",")[1] || "");
-    };
-    reader.readAsDataURL(file);
+  const handleMediaUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const remaining = Math.max(0, 6 - mediaList.length);
+    const batch = files.slice(0, remaining);
+
+    batch.forEach((file) => {
+      const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      if (file.type.startsWith("video/")) {
+        const url = URL.createObjectURL(file);
+        setMediaList((prev) => [...prev, { id, kind: "video", url, mime: file.type }]);
+      } else if (file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || "");
+          setMediaList((prev) => [
+            ...prev,
+            { id, kind: "image", url: dataUrl, base64: dataUrl.split(",")[1] || "", mime: file.type },
+          ]);
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+    e.target.value = "";
+  };
+
+  const removeMedia = (id: string) => {
+    setMediaList((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const moveMedia = (idx: number, dir: -1 | 1) => {
+    setMediaList((prev) => {
+      const next = [...prev];
+      const target = idx + dir;
+      if (target < 0 || target >= next.length) return prev;
+      const tmp = next[idx];
+      next[idx] = next[target];
+      next[target] = tmp;
+      return next;
+    });
   };
 
   const handleGenerate = async () => {
@@ -240,7 +298,14 @@ export default function HomePage() {
       const res = await fetch("/api/generate-ad", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, offer, platform, angle, imageBase64, imageMimeType: imageMime }),
+        body: JSON.stringify({
+          productName,
+          offer,
+          platform,
+          angle,
+          imageBase64: firstImage?.base64 || null,
+          imageMimeType: firstImage?.mime || null,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "فشل توليد الإعلان");
@@ -316,7 +381,6 @@ export default function HomePage() {
     const finishDraw = () => {
       ctx.direction = "rtl";
       ctx.textAlign = "center";
-
       if (offer.trim()) {
         ctx.fillStyle = theme.badgeBg;
         ctx.beginPath();
@@ -326,11 +390,9 @@ export default function HomePage() {
         ctx.font = "bold 32px Cairo, sans-serif";
         ctx.fillText(offer.slice(0, 42), W / 2, 114);
       }
-
       ctx.fillStyle = theme.titleColor;
       ctx.font = "900 50px Cairo, sans-serif";
       const endY = drawWrapped(ctx, activeVariant.title, W / 2, isSquare ? 670 : 1010, W - 140, 66);
-
       ctx.fillStyle = theme.bodyColor;
       ctx.font = "600 30px Cairo, sans-serif";
       drawWrapped(ctx, activeVariant.body, W / 2, endY + 60, W - 160, 44);
@@ -350,14 +412,13 @@ export default function HomePage() {
         ctx.font = "600 22px sans-serif";
         ctx.fillText(safeLink.replace(/^https?:\/\//, "").slice(0, 56), W / 2, H - 52);
       }
-
       const link = document.createElement("a");
       link.download = `wamda-poster-${themeKey}.png`;
       link.href = canvas.toDataURL("image/png");
       link.click();
     };
 
-    if (imagePreview) {
+    if (firstImage) {
       const img = new window.Image();
       img.onload = () => {
         const boxSize = isSquare ? 410 : 700;
@@ -376,20 +437,29 @@ export default function HomePage() {
         ctx.stroke();
         finishDraw();
       };
-      img.src = imagePreview;
+      img.src = firstImage.url;
     } else {
       finishDraw();
     }
   };
 
-  const generateAdVideo = async () => {
+  const generateMontageVideo = async () => {
     if (!activeVariant) return;
-    const preSfx = withSfx ? startCinematicSfx() : null;
-if (preSfx) { try { preSfx.ctx.resume(); } catch {} }
-if (typeof MediaRecorder === "undefined") {
+    if (typeof MediaRecorder === "undefined") {
       setError("متصفحك لا يدعم تصنيع الفيديو المباشر—جرّب Chrome أو Brave.");
       return;
     }
+
+    const clipCount = Math.max(1, mediaList.length);
+    const clipDurMs = 3000;
+    const outroDurMs = 3000;
+    const totalDurMs = clipCount * clipDurMs + outroDurMs;
+    const cutTimesSec: number[] = [0.05];
+    for (let i = 1; i <= clipCount; i++) cutTimesSec.push((i * clipDurMs) / 1000);
+
+    // Unlock AudioContext synchronously on click BEFORE any await!
+    const preSfx = withSfx ? startMontageSfx(cutTimesSec, totalDurMs / 1000) : null;
+
     setVideoLoading(true);
     setVideoProgress(0);
     setVideoUrl(null);
@@ -407,21 +477,44 @@ if (typeof MediaRecorder === "undefined") {
       return;
     }
 
-    let loadedImg: HTMLImageElement | null = null;
-    if (imagePreview) {
-      loadedImg = await new Promise<HTMLImageElement | null>((resolve) => {
-        const img = new window.Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
-        img.src = imagePreview;
-      });
+    // Preload all uploaded images & videos
+    const loadedMedia: Array<HTMLImageElement | HTMLVideoElement | null> = await Promise.all(
+      mediaList.map(
+        (item) =>
+          new Promise<HTMLImageElement | HTMLVideoElement | null>((resolve) => {
+            if (item.kind === "image") {
+              const img = new window.Image();
+              img.onload = () => resolve(img);
+              img.onerror = () => resolve(null);
+              img.src = item.url;
+            } else {
+              const vid = document.createElement("video");
+              vid.src = item.url;
+              vid.muted = true;
+              vid.playsInline = true;
+              vid.loop = true;
+              vid.preload = "auto";
+              vid.onloadeddata = () => resolve(vid);
+              vid.onerror = () => resolve(null);
+              vid.load();
+            }
+          })
+      )
+    );
+
+    // Start playing any uploaded videos silently so frames are ready
+    for (const el of loadedMedia) {
+      if (el instanceof HTMLVideoElement) {
+        try {
+          el.currentTime = 0;
+          await el.play();
+        } catch {}
+      }
     }
 
-    const duration = 9000;
     const canvasStream = canvas.captureStream(30);
-    const sfx = preSfx;
-    const combinedStream = sfx
-      ? new MediaStream([...canvasStream.getVideoTracks(), ...sfx.stream.getAudioTracks()])
+    const combinedStream = preSfx
+      ? new MediaStream([...canvasStream.getVideoTracks(), ...preSfx.stream.getAudioTracks()])
       : canvasStream;
 
     const mimeCandidates = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];
@@ -437,8 +530,13 @@ if (typeof MediaRecorder === "undefined") {
       if (ev.data && ev.data.size > 0) chunks.push(ev.data);
     };
     recorder.onstop = () => {
-      if (sfx) {
-        try { sfx.ctx.close(); } catch {}
+      for (const el of loadedMedia) {
+        if (el instanceof HTMLVideoElement) {
+          try { el.pause(); } catch {}
+        }
+      }
+      if (preSfx) {
+        try { preSfx.ctx.close(); } catch {}
       }
       const blob = new Blob(chunks, { type: chosenMime || "video/webm" });
       setVideoUrl(URL.createObjectURL(blob));
@@ -449,11 +547,18 @@ if (typeof MediaRecorder === "undefined") {
     recorder.start();
     const start = performance.now();
 
+    const captions = [
+      activeVariant.title,
+      activeVariant.body,
+      ...videoScript.map((s) => s.text),
+    ];
+
     const renderFrame = (now: number) => {
       const elapsed = now - start;
-      const p = Math.min(1, elapsed / duration);
+      const p = Math.min(1, elapsed / totalDurMs);
       setVideoProgress(Math.round(p * 100));
 
+      // Background
       const bg = ctx.createLinearGradient(0, 0, W, H);
       bg.addColorStop(0, theme.bg1);
       bg.addColorStop(0.5, theme.bg2);
@@ -461,83 +566,105 @@ if (typeof MediaRecorder === "undefined") {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      const orbX = W / 2 + Math.sin(p * Math.PI * 4) * 150;
-      const orbY = H * 0.35 + Math.cos(p * Math.PI * 3) * 85;
-      const glow = ctx.createRadialGradient(orbX, orbY, 10, orbX, orbY, 340);
-      glow.addColorStop(0, theme.glow);
-      glow.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H);
+      const mediaTotalMs = clipCount * clipDurMs;
 
-      ctx.direction = "rtl";
-      ctx.textAlign = "center";
+      if (elapsed < mediaTotalMs) {
+        const sceneIdx = Math.min(clipCount - 1, Math.floor(elapsed / clipDurMs));
+        const sceneElapsed = elapsed - sceneIdx * clipDurMs;
+        const sp = sceneElapsed / clipDurMs;
+        const mediaEl = loadedMedia[sceneIdx] || null;
 
-      if (offer.trim()) {
-        const slideY = Math.min(55, 55 * Math.min(1, p * 8));
-        ctx.fillStyle = theme.badgeBg;
-        ctx.beginPath();
-        ctx.roundRect(W / 2 - 280, slideY, 560, 56, 28);
-        ctx.fill();
-        ctx.fillStyle = theme.badgeText;
-        ctx.font = "bold 22px Cairo, sans-serif";
-        ctx.fillText(offer.slice(0, 42), W / 2, slideY + 36);
-      }
-
-      if (p < 0.33) {
-        const sp = p / 0.33;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, sp * 3);
-        if (loadedImg) {
-          const sz = (isSquare ? 220 : 340) * (0.92 + sp * 0.12);
+        if (mediaEl) {
+          const zoom = sceneIdx % 2 === 0 ? 1.0 + sp * 0.14 : 1.14 - sp * 0.12;
           ctx.save();
-          ctx.beginPath();
-          ctx.roundRect((W - sz) / 2, isSquare ? 140 : 210, sz, sz, 30);
-          ctx.clip();
-          ctx.drawImage(loadedImg, (W - sz) / 2, isSquare ? 140 : 210, sz, sz);
+          drawCoverMedia(ctx, mediaEl, W, H, zoom);
           ctx.restore();
+
+          // Cinematic dark gradient vignette for text readability
+          const vig = ctx.createLinearGradient(0, 0, 0, H);
+          vig.addColorStop(0, "rgba(0,0,0,0.55)");
+          vig.addColorStop(0.45, "rgba(0,0,0,0.12)");
+          vig.addColorStop(1, "rgba(0,0,0,0.88)");
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, W, H);
         }
+
+        // Flash transition at cut start (first 240ms)
+        if (sceneElapsed < 240) {
+          const flashAlpha = (1 - sceneElapsed / 240) * 0.55;
+          ctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        ctx.direction = "rtl";
+        ctx.textAlign = "center";
+
+        // Top Offer Pill
+        if (offer.trim()) {
+          ctx.fillStyle = theme.badgeBg;
+          ctx.beginPath();
+          ctx.roundRect(W / 2 - 280, 48, 560, 54, 27);
+          ctx.fill();
+          ctx.fillStyle = theme.badgeText;
+          ctx.font = "bold 22px Cairo, sans-serif";
+          ctx.fillText(offer.slice(0, 42), W / 2, 83);
+        }
+
+        // Lower-third Glass Caption Card
+        const capText = captions[sceneIdx % captions.length] || activeVariant.title;
+        const boxH = isSquare ? 185 : 240;
+        const boxY = H - boxH - 46;
+        ctx.fillStyle = "rgba(9, 9, 18, 0.72)";
+        ctx.beginPath();
+        ctx.roundRect(36, boxY, W - 72, boxH, 28);
+        ctx.fill();
+        ctx.strokeStyle = theme.borderColor;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = sceneIdx === 0 ? "900 34px Cairo, sans-serif" : "700 26px Cairo, sans-serif";
+        drawWrapped(ctx, capText.slice(0, 110), W / 2, boxY + 68, W - 120, 44);
+      } else {
+        // Cinematic Outro Finale
+        const sp = (elapsed - mediaTotalMs) / outroDurMs;
+        const orbX = W / 2 + Math.sin(sp * Math.PI * 3) * 120;
+        const glow = ctx.createRadialGradient(orbX, H * 0.35, 10, orbX, H * 0.35, 360);
+        glow.addColorStop(0, theme.glow);
+        glow.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, H);
+
+        if (elapsed - mediaTotalMs < 240) {
+          const flashAlpha = (1 - (elapsed - mediaTotalMs) / 240) * 0.55;
+          ctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        ctx.direction = "rtl";
+        ctx.textAlign = "center";
+
+        if (offer.trim()) {
+          ctx.fillStyle = theme.badgeBg;
+          ctx.beginPath();
+          ctx.roundRect(W / 2 - 280, 62, 560, 56, 28);
+          ctx.fill();
+          ctx.fillStyle = theme.badgeText;
+          ctx.font = "bold 22px Cairo, sans-serif";
+          ctx.fillText(offer.slice(0, 42), W / 2, 98);
+        }
+
         ctx.fillStyle = theme.titleColor;
         ctx.font = "900 40px Cairo, sans-serif";
-        drawWrapped(ctx, activeVariant.title, W / 2, isSquare ? 450 : 690, W - 90, 56);
-        ctx.restore();
-      } else if (p < 0.68) {
-        const sp = (p - 0.33) / 0.35;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, sp * 3);
-        if (loadedImg) {
-          const sz = (isSquare ? 260 : 410) * (0.95 + sp * 0.1);
-          const imgY = isSquare ? 130 : 185;
-          ctx.save();
-          ctx.beginPath();
-          ctx.roundRect((W - sz) / 2, imgY, sz, sz, 34);
-          ctx.clip();
-          ctx.drawImage(loadedImg, (W - sz) / 2, imgY, sz, sz);
-          ctx.restore();
-          ctx.strokeStyle = theme.borderColor;
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.roundRect((W - sz) / 2, imgY, sz, sz, 34);
-          ctx.stroke();
-        }
-        ctx.fillStyle = theme.bodyColor;
-        ctx.font = "700 28px Cairo, sans-serif";
-        drawWrapped(ctx, activeVariant.body, W / 2, isSquare ? 465 : 700, W - 100, 42);
-        ctx.restore();
-      } else {
-        const sp = (p - 0.68) / 0.32;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, sp * 3);
-        ctx.fillStyle = theme.titleColor;
-        ctx.font = "900 38px Cairo, sans-serif";
-        drawWrapped(ctx, productName, W / 2, isSquare ? 220 : 390, W - 90, 52);
+        drawWrapped(ctx, productName, W / 2, isSquare ? 240 : 410, W - 90, 54);
 
-        const pulse = 1 + Math.sin(sp * Math.PI * 6) * 0.04;
-        const btnW = 420 * pulse;
-        const btnH = 74 * pulse;
-        const btnY = isSquare ? 370 : 610;
+        const pulse = 1 + Math.sin(sp * Math.PI * 6) * 0.045;
+        const btnW = 430 * pulse;
+        const btnH = 78 * pulse;
+        const btnY = isSquare ? 390 : 640;
         ctx.fillStyle = theme.ctaBg;
         ctx.beginPath();
-        ctx.roundRect(W / 2 - btnW / 2, btnY, btnW, btnH, 37);
+        ctx.roundRect(W / 2 - btnW / 2, btnY, btnW, btnH, 39);
         ctx.fill();
         ctx.fillStyle = theme.ctaText;
         ctx.font = "900 28px Cairo, sans-serif";
@@ -547,12 +674,17 @@ if (typeof MediaRecorder === "undefined") {
           ctx.direction = "ltr";
           ctx.fillStyle = theme.linkColor;
           ctx.font = "600 19px sans-serif";
-          ctx.fillText(safeLink.replace(/^https?:\/\//, "").slice(0, 52), W / 2, btnY + 130);
+          ctx.fillText(safeLink.replace(/^https?:\/\//, "").slice(0, 52), W / 2, btnY + 132);
         }
-        ctx.restore();
       }
 
-      if (elapsed < duration) {
+      // Top Story Progress Bar
+      ctx.fillStyle = "rgba(255,255,255,0.2)";
+      ctx.fillRect(24, 18, W - 48, 6);
+      ctx.fillStyle = theme.barColor;
+      ctx.fillRect(24, 18, (W - 48) * p, 6);
+
+      if (elapsed < totalDurMs) {
         requestAnimationFrame(renderFrame);
       } else {
         recorder.stop();
@@ -595,7 +727,7 @@ if (typeof MediaRecorder === "undefined") {
           <section className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[
-                { key: "starter" as const, title: "المتاجر الصغيرة", price: "$39", desc: "100 حملة إعلانية + فيديوهات بالمؤثرات" },
+                { key: "starter" as const, title: "المتاجر الصغيرة", price: "$39", desc: "100 حملة إعلانية + مونتاج صور وفيديوهات" },
                 { key: "pro" as const, title: "المتاجر المتوسطة", price: "$99", desc: "400 حملة إعلانية + 4 قوالب تصميم احترافية" },
                 { key: "agency" as const, title: "وكالات التسويق", price: "$299", desc: "2,000 حملة إعلانية + مساحات عمل متعددة" },
               ].map((p) => (
@@ -631,16 +763,41 @@ if (typeof MediaRecorder === "undefined") {
         ) : (
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-5 rounded-2xl bg-zinc-900/70 border border-white/10 p-5 space-y-4">
-              <h2 className="text-base font-extrabold text-white">بيانات المنتج والحملة</h2>
+              <h2 className="text-base font-extrabold text-white">1. ارفع صور وفيديوهات المنتج (لحد 6 مشاهد)</h2>
 
-              <div>
-                <label className="block text-xs font-bold text-zinc-400 mb-1.5">صورة المنتج أو اللوجو</label>
-                <label className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl border border-dashed border-white/20 hover:border-indigo-400 cursor-pointer bg-white/5 text-xs font-bold text-zinc-300 transition">
-                  <Upload className="w-4 h-4 text-indigo-400" />
-                  <span>{imagePreview ? "تم رفع الصورة — اضغط للتغيير" : "ارفع صورة منتجك هنا"}</span>
-                  <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
-                </label>
-              </div>
+              <label className="flex items-center justify-center gap-2 w-full py-3.5 px-4 rounded-xl border border-dashed border-indigo-400/50 hover:border-indigo-400 cursor-pointer bg-indigo-500/10 text-xs font-extrabold text-indigo-200 transition">
+                <Upload className="w-4 h-4 text-indigo-300" />
+                <span>أضف صور أو فيديوهات ({mediaList.length} / 6)</span>
+                <input type="file" accept="image/*,video/*" multiple onChange={handleMediaUpload} className="hidden" />
+              </label>
+
+              {mediaList.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {mediaList.map((m, idx) => (
+                    <div key={m.id} className="relative rounded-xl overflow-hidden border border-white/15 bg-black aspect-square group">
+                      {m.kind === "image" ? (
+                        <img src={m.url} alt={`مشهد ${idx + 1}`} className="w-full h-full object-cover" />
+                      ) : (
+                        <video src={m.url} muted playsInline className="w-full h-full object-cover" />
+                      )}
+                      <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-bold text-white">
+                        {m.kind === "video" ? `🎬 ${idx + 1}` : `🖼️ ${idx + 1}`}
+                      </span>
+                      <button type="button" onClick={() => removeMedia(m.id)} className="absolute top-1 left-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center">
+                        <X className="w-3 h-3" />
+                      </button>
+                      <div className="absolute bottom-1 inset-x-1 flex justify-between">
+                        <button type="button" onClick={() => moveMedia(idx, -1)} className="w-5 h-5 rounded bg-black/70 text-white flex items-center justify-center">
+                          <ChevronRight className="w-3 h-3" />
+                        </button>
+                        <button type="button" onClick={() => moveMedia(idx, 1)} className="w-5 h-5 rounded bg-black/70 text-white flex items-center justify-center">
+                          <ChevronLeft className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-zinc-400 mb-1.5">اسم المنتج أو التطبيق</label>
@@ -681,7 +838,7 @@ if (typeof MediaRecorder === "undefined") {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-zinc-400 mb-1.5">قالب التصميم (للفيديو والصورة)</label>
+                <label className="block text-xs font-bold text-zinc-400 mb-1.5">قالب المونتاج والتصميم</label>
                 <div className="grid grid-cols-2 gap-2">
                   {(Object.keys(THEMES) as ThemeKey[]).map((k) => (
                     <button
@@ -701,7 +858,7 @@ if (typeof MediaRecorder === "undefined") {
               <label className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
                 <span className="text-xs font-bold text-zinc-200 flex items-center gap-2">
                   <Volume2 className="w-4 h-4 text-fuchsia-400" />
-                  <span>مؤثرات صوتية للانتقالات (بدون موسيقى)</span>
+                  <span>مؤثرات انتقالات صوتية (بدون موسيقى)</span>
                 </span>
                 <input type="checkbox" checked={withSfx} onChange={(e) => setWithSfx(e.target.checked)} className="w-4 h-4 accent-fuchsia-500" />
               </label>
@@ -715,7 +872,7 @@ if (typeof MediaRecorder === "undefined") {
             <div className="lg:col-span-7 space-y-5">
               <div className="rounded-2xl bg-zinc-900/70 border border-white/10 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                  <h2 className="text-base font-extrabold text-white">النتائج والفيديو الإعلاني</h2>
+                  <h2 className="text-base font-extrabold text-white">المونتاج الذكي والنتائج</h2>
                   {activeVariant && (
                     <div className="flex flex-wrap items-center gap-2">
                       <button onClick={copyActiveAd} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold flex items-center gap-1.5">
@@ -726,9 +883,9 @@ if (typeof MediaRecorder === "undefined") {
                         <ImageIcon className="w-3.5 h-3.5" />
                         <span>صورة PNG</span>
                       </button>
-                      <button onClick={generateAdVideo} disabled={videoLoading} className="px-3.5 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-60 text-white text-xs font-extrabold flex items-center gap-1.5">
+                      <button onClick={generateMontageVideo} disabled={videoLoading} className="px-3.5 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-60 text-white text-xs font-extrabold flex items-center gap-1.5">
                         {videoLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Film className="w-3.5 h-3.5" />}
-                        <span>{videoLoading ? `${videoProgress}%` : "اصنع فيديو بالمؤثرات 🎬"}</span>
+                        <span>{videoLoading ? `مونتاج ${videoProgress}%` : "ادمج المشاهد في فيديو 🎬"}</span>
                       </button>
                     </div>
                   )}
@@ -737,24 +894,19 @@ if (typeof MediaRecorder === "undefined") {
                 {videoUrl && (
                   <div className="mb-5 p-4 rounded-xl bg-black/50 border border-fuchsia-500/40 space-y-3">
                     <video src={videoUrl} controls playsInline className="w-full max-h-[420px] rounded-xl bg-black mx-auto" />
-                    <a href={videoUrl} download={`wamda-ad-${themeKey}.${videoExt}`} className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-2">
+                    <a href={videoUrl} download={`wamda-montage-${themeKey}.${videoExt}`} className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-2">
                       <Download className="w-4 h-4" />
-                      <span>تحميل الفيديو على موبايلك</span>
+                      <span>تحميل فيديو المونتاج على موبايلك</span>
                     </a>
                   </div>
                 )}
 
                 {variants.length === 0 ? (
                   <div className="py-16 text-center text-zinc-400 text-sm">
-                    اختار قالب التصميم واضغط <strong>"ولّد الحملة الإعلانية الآن"</strong> عشان تعمل صورة PNG أو فيديو إعلاني بالمؤثرات الصوتية!
+                    ارفع كذا صورة أو فيديو من جهازك، واضغط <strong>"ولّد الحملة الإعلانية الآن"</strong> وبعدها <strong>"ادمج المشاهد في فيديو 🎬"</strong>!
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {imagePreview && (
-                      <div className="w-40 h-40 mx-auto rounded-xl overflow-hidden border border-white/15">
-                        <img src={imagePreview} alt={productName} className="w-full h-full object-cover" />
-                      </div>
-                    )}
                     <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-400/30 space-y-2.5">
                       <div className="text-base font-black text-white">{activeVariant.title}</div>
                       <p className="text-sm text-zinc-200 leading-relaxed">{activeVariant.body}</p>

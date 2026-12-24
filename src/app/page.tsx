@@ -111,7 +111,8 @@ function startCinematicSfx(): { ctx: AudioContext; stream: MediaStream } | null 
     const ctx = new AC();
     const dest = ctx.createMediaStreamDestination();
     const master = ctx.createGain();
-    master.gain.value = 0.55;
+    master.gain.value = 1.0;
+const keep = ctx.createOscillator(); const kg0 = ctx.createGain(); kg0.gain.value = 0.0002; keep.connect(kg0); kg0.connect(master); keep.start(); keep.stop(ctx.currentTime + 10);
     master.connect(dest);
 
     const scheduleWhoosh = (offsetSec: number, dur: number) => {
@@ -133,7 +134,7 @@ function startCinematicSfx(): { ctx: AudioContext; stream: MediaStream } | null 
 
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.001, t0);
-      g.gain.exponentialRampToValueAtTime(0.45, t0 + dur * 0.4);
+      g.gain.exponentialRampToValueAtTime(0.9, t0 + dur * 0.4);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
 
       src.connect(filter);
@@ -150,7 +151,7 @@ function startCinematicSfx(): { ctx: AudioContext; stream: MediaStream } | null 
       osc.type = "sine";
       osc.frequency.setValueAtTime(190, t0);
       osc.frequency.exponentialRampToValueAtTime(55, t0 + 0.09);
-      g.gain.setValueAtTime(0.5, t0);
+      g.gain.setValueAtTime(0.95, t0);
       g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.1);
       osc.connect(g);
       g.connect(master);
@@ -383,7 +384,9 @@ export default function HomePage() {
 
   const generateAdVideo = async () => {
     if (!activeVariant) return;
-    if (typeof MediaRecorder === "undefined") {
+    const preSfx = withSfx ? startCinematicSfx() : null;
+if (preSfx) { try { preSfx.ctx.resume(); } catch {} }
+if (typeof MediaRecorder === "undefined") {
       setError("متصفحك لا يدعم تصنيع الفيديو المباشر—جرّب Chrome أو Brave.");
       return;
     }
@@ -416,12 +419,12 @@ export default function HomePage() {
 
     const duration = 9000;
     const canvasStream = canvas.captureStream(30);
-    const sfx = withSfx ? startCinematicSfx() : null;
+    const sfx = preSfx;
     const combinedStream = sfx
       ? new MediaStream([...canvasStream.getVideoTracks(), ...sfx.stream.getAudioTracks()])
       : canvasStream;
 
-    const mimeCandidates = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+    const mimeCandidates = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"];
     const chosenMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
     setVideoExt(chosenMime.includes("mp4") ? "mp4" : "webm");
 

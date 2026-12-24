@@ -1,0 +1,21 @@
+name: Unpack Project
+on:
+  push:
+    paths:
+      - '.github/workflows/unpack.yml'
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for f in *.zip; do unzip -o "$f"; rm -f "$f"; done
+          cp -r wamda-ad-studio-nextjs/. .
+          rm -rf wamda-ad-studio-nextjs
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Unpack Wamda Ad Studio"
+          git push

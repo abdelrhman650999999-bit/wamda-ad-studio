@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Sparkles, Upload, Copy, Check, CreditCard, Loader2, Clapperboard, Download, Lock, Link2 } from "lucide-react";
+import { Sparkles, Upload, Copy, Check, CreditCard, Loader2, Clapperboard, Download, Lock, Link2, Film } from "lucide-react";
 
 interface AdVariant {
   title: string;
@@ -21,8 +21,32 @@ interface ScriptScene {
 function cleanUrl(raw: string): string {
   const t = raw.trim();
   if (!t) return "";
-  const stripped = t.replace(/^(https?:\/\/)+/i, "");
-  return `https://${stripped}`;
+  return `https://${t.replace(/^(https?:\/\/)+/i, "")}`;
+}
+
+function drawWrapped(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  startY: number,
+  maxW: number,
+  lineH: number
+): number {
+  const words = text.split(" ");
+  let line = "";
+  let y = startY;
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width > maxW) {
+      ctx.fillText(line, cx, y);
+      line = w;
+      y += lineH;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, cx, y);
+  return y;
 }
 
 export default function HomePage() {
@@ -47,6 +71,11 @@ export default function HomePage() {
   const [promoCode, setPromoCode] = useState<string>("");
   const [promoMsg, setPromoMsg] = useState<string | null>(null);
 
+  const [videoLoading, setVideoLoading] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [videoExt, setVideoExt] = useState<string>("webm");
+
   useEffect(() => {
     try {
       if (localStorage.getItem("wamda_pro") === "1") setIsPro(true);
@@ -56,6 +85,7 @@ export default function HomePage() {
   }, []);
 
   const safeLink = cleanUrl(productLink);
+  const activeVariant = variants[selectedIdx];
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -78,6 +108,7 @@ export default function HomePage() {
     }
     setLoading(true);
     setError(null);
+    setVideoUrl(null);
     try {
       const res = await fetch("/api/generate-ad", {
         method: "POST",
@@ -129,8 +160,6 @@ export default function HomePage() {
     }
   };
 
-  const activeVariant = variants[selectedIdx];
-
   const copyActiveAd = () => {
     if (!activeVariant) return;
     const linkLine = safeLink ? `\n\n🔗 رابط التحميل / الطلب:\n${safeLink}` : "";
@@ -139,118 +168,179 @@ export default function HomePage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const downloadPoster = () => {
+  const generateAdVideo = async () => {
     if (!activeVariant) return;
+    if (typeof MediaRecorder === "undefined") {
+      setError("متصفحك لا يدعم تصنيع الفيديو المباشر—جرّب Chrome أو Brave.");
+      return;
+    }
+    setVideoLoading(true);
+    setVideoProgress(0);
+    setVideoUrl(null);
+    setError(null);
+
     const canvas = document.createElement("canvas");
     const isSquare = platform.includes("1:1");
-    const W = 1080;
-    const H = isSquare ? 1080 : 1620;
+    const W = 720;
+    const H = isSquare ? 720 : 1280;
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) {
+      setVideoLoading(false);
+      return;
+    }
 
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#0b0b18");
-    bg.addColorStop(0.5, "#191336");
-    bg.addColorStop(1, "#090910");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    let loadedImg: HTMLImageElement | null = null;
+    if (imagePreview) {
+      loadedImg = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new window.Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = imagePreview;
+      });
+    }
 
-    const finishDraw = () => {
+    const mimeCandidates = ["video/mp4", "video/webm;codecs=vp9", "video/webm"];
+    const chosenMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+    setVideoExt(chosenMime.includes("mp4") ? "mp4" : "webm");
+
+    const stream = canvas.captureStream(30);
+    const recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+    const chunks: BlobPart[] = [];
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: chosenMime || "video/webm" });
+      setVideoUrl(URL.createObjectURL(blob));
+      setVideoLoading(false);
+      setVideoProgress(100);
+    };
+
+    recorder.start();
+    const duration = 9000;
+    const start = performance.now();
+
+    const renderFrame = (now: number) => {
+      const elapsed = now - start;
+      const p = Math.min(1, elapsed / duration);
+      setVideoProgress(Math.round(p * 100));
+
+      // Animated Gradient Background
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#090915");
+      bg.addColorStop(0.5, "#1e1645");
+      bg.addColorStop(1, "#090910");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Moving Glow Orb
+      const orbX = W / 2 + Math.sin(p * Math.PI * 4) * 140;
+      const orbY = H * 0.35 + Math.cos(p * Math.PI * 3) * 80;
+      const glow = ctx.createRadialGradient(orbX, orbY, 10, orbX, orbY, 320);
+      glow.addColorStop(0, "rgba(139, 92, 246, 0.38)");
+      glow.addColorStop(1, "rgba(139, 92, 246, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+
       ctx.direction = "rtl";
       ctx.textAlign = "center";
 
+      // Top Animated Offer Pill
       if (offer.trim()) {
+        const slideY = Math.min(55, 55 * Math.min(1, p * 8));
         ctx.fillStyle = "#fbbf24";
         ctx.beginPath();
-        ctx.roundRect(W / 2 - 390, 65, 780, 76, 38);
+        ctx.roundRect(W / 2 - 280, slideY, 560, 56, 28);
         ctx.fill();
         ctx.fillStyle = "#09090f";
-        ctx.font = "bold 32px Cairo, sans-serif";
-        ctx.fillText(offer.slice(0, 42), W / 2, 114);
+        ctx.font = "bold 22px Cairo, sans-serif";
+        ctx.fillText(offer.slice(0, 42), W / 2, slideY + 36);
       }
 
-      const textStartY = isSquare ? 670 : 1010;
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "900 50px Cairo, sans-serif";
-      const words = activeVariant.title.split(" ");
-      let line = "";
-      let y = textStartY;
-      for (const w of words) {
-        const test = line ? `${line} ${w}` : w;
-        if (ctx.measureText(test).width > W - 140) {
-          ctx.fillText(line, W / 2, y);
-          line = w;
-          y += 66;
-        } else {
-          line = test;
+      // Scene 1 (0 - 0.33): Big Hook
+      if (p < 0.33) {
+        const sp = p / 0.33;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, sp * 3);
+        if (loadedImg) {
+          const sz = (isSquare ? 220 : 340) * (0.92 + sp * 0.12);
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect((W - sz) / 2, isSquare ? 140 : 210, sz, sz, 30);
+          ctx.clip();
+          ctx.drawImage(loadedImg, (W - sz) / 2, isSquare ? 140 : 210, sz, sz);
+          ctx.restore();
         }
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 40px Cairo, sans-serif";
+        drawWrapped(ctx, activeVariant.title, W / 2, isSquare ? 450 : 690, W - 90, 56);
+        ctx.restore();
       }
-      if (line) ctx.fillText(line, W / 2, y);
-
-      y += 60;
-      ctx.fillStyle = "#d4d4d8";
-      ctx.font = "600 30px Cairo, sans-serif";
-      const bWords = activeVariant.body.split(" ");
-      line = "";
-      for (const w of bWords) {
-        const test = line ? `${line} ${w}` : w;
-        if (ctx.measureText(test).width > W - 160) {
-          ctx.fillText(line, W / 2, y);
-          line = w;
-          y += 44;
-        } else {
-          line = test;
+      // Scene 2 (0.33 - 0.68): Product Zoom + Value
+      else if (p < 0.68) {
+        const sp = (p - 0.33) / 0.35;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, sp * 3);
+        if (loadedImg) {
+          const sz = (isSquare ? 260 : 410) * (0.95 + sp * 0.1);
+          const imgY = isSquare ? 130 : 185;
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect((W - sz) / 2, imgY, sz, sz, 34);
+          ctx.clip();
+          ctx.drawImage(loadedImg, (W - sz) / 2, imgY, sz, sz);
+          ctx.restore();
+          ctx.strokeStyle = "rgba(129, 140, 248, 0.8)";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.roundRect((W - sz) / 2, imgY, sz, sz, 34);
+          ctx.stroke();
         }
+        ctx.fillStyle = "#e4e4e7";
+        ctx.font = "700 28px Cairo, sans-serif";
+        drawWrapped(ctx, activeVariant.body, W / 2, isSquare ? 465 : 700, W - 100, 42);
+        ctx.restore();
       }
-      if (line) ctx.fillText(line, W / 2, y);
+      // Scene 3 (0.68 - 1.0): CTA + Link
+      else {
+        const sp = (p - 0.68) / 0.32;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, sp * 3);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 38px Cairo, sans-serif";
+        drawWrapped(ctx, productName, W / 2, isSquare ? 220 : 390, W - 90, 52);
 
-      const ctaY = H - 185;
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.roundRect(W / 2 - 280, ctaY, 560, 82, 41);
-      ctx.fill();
-      ctx.fillStyle = "#09090f";
-      ctx.font = "900 34px Cairo, sans-serif";
-      ctx.fillText(activeVariant.cta, W / 2, ctaY + 53);
+        const pulse = 1 + Math.sin(sp * Math.PI * 6) * 0.04;
+        const btnW = 420 * pulse;
+        const btnH = 74 * pulse;
+        const btnY = isSquare ? 370 : 610;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.roundRect(W / 2 - btnW / 2, btnY, btnW, btnH, 37);
+        ctx.fill();
+        ctx.fillStyle = "#09090f";
+        ctx.font = "900 28px Cairo, sans-serif";
+        ctx.fillText(activeVariant.cta, W / 2, btnY + btnH * 0.62);
 
-      if (safeLink) {
-        ctx.direction = "ltr";
-        ctx.fillStyle = "#a5b4fc";
-        ctx.font = "600 22px sans-serif";
-        ctx.fillText(safeLink.replace(/^https?:\/\//, "").slice(0, 58), W / 2, H - 52);
+        if (safeLink) {
+          ctx.direction = "ltr";
+          ctx.fillStyle = "#a5b4fc";
+          ctx.font = "600 19px sans-serif";
+          ctx.fillText(safeLink.replace(/^https?:\/\//, "").slice(0, 52), W / 2, btnY + 130);
+        }
+        ctx.restore();
       }
 
-      const link = document.createElement("a");
-      link.download = "wamda-ad-poster.png";
-      link.href = canvas.toDataURL("image/png");
-      link.click();
+      if (elapsed < duration) {
+        requestAnimationFrame(renderFrame);
+      } else {
+        recorder.stop();
+      }
     };
 
-    if (imagePreview) {
-      const img = new window.Image();
-      img.onload = () => {
-        const boxSize = isSquare ? 410 : 700;
-        const imgX = (W - boxSize) / 2;
-        const imgY = 185;
-        ctx.save();
-        ctx.beginPath();
-        ctx.roundRect(imgX, imgY, boxSize, boxSize, 42);
-        ctx.clip();
-        ctx.drawImage(img, imgX, imgY, boxSize, boxSize);
-        ctx.restore();
-        ctx.strokeStyle = "rgba(129,140,248,0.6)";
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.roundRect(imgX, imgY, boxSize, boxSize, 42);
-        ctx.stroke();
-        finishDraw();
-      };
-      img.src = imagePreview;
-    } else {
-      finishDraw();
-    }
+    requestAnimationFrame(renderFrame);
   };
 
   return (
@@ -268,10 +358,7 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-          <button
-            onClick={() => setShowPricing(!showPricing)}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-extrabold text-white flex items-center gap-1.5 transition"
-          >
+          <button onClick={() => setShowPricing(!showPricing)} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-extrabold text-white flex items-center gap-1.5 transition">
             <CreditCard className="w-4 h-4" />
             <span>{showPricing ? "العودة للاستوديو" : "باقات الاشتراك"}</span>
           </button>
@@ -289,8 +376,8 @@ export default function HomePage() {
           <section className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[
-                { key: "starter" as const, title: "المتاجر الصغيرة", price: "$39", desc: "100 حملة إعلانية شهرياً + تحميل صور PNG" },
-                { key: "pro" as const, title: "المتاجر المتوسطة", price: "$99", desc: "400 حملة إعلانية + تحليل صور بالذكاء الاصطناعي" },
+                { key: "starter" as const, title: "المتاجر الصغيرة", price: "$39", desc: "100 حملة إعلانية + تصنيع فيديوهات" },
+                { key: "pro" as const, title: "المتاجر المتوسطة", price: "$99", desc: "400 حملة إعلانية + تحليل صور بالـ AI" },
                 { key: "agency" as const, title: "وكالات التسويق", price: "$299", desc: "2,000 حملة إعلانية + مساحات عمل متعددة" },
               ].map((p) => (
                 <div key={p.key} className="rounded-2xl bg-zinc-900/80 border border-white/10 p-6 flex flex-col justify-between gap-6">
@@ -349,15 +436,9 @@ export default function HomePage() {
               <div>
                 <label className="block text-xs font-bold text-zinc-400 mb-1.5 flex items-center gap-1.5">
                   <Link2 className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>رابط التطبيق أو المتجر (يظهر تلقائياً في الإعلان)</span>
+                  <span>رابط التطبيق أو المتجر</span>
                 </label>
-                <input
-                  dir="ltr"
-                  value={productLink}
-                  onChange={(e) => setProductLink(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-xs text-indigo-200 outline-none focus:border-indigo-400"
-                />
+                <input dir="ltr" value={productLink} onChange={(e) => setProductLink(e.target.value)} placeholder="https://..." className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2.5 text-xs text-indigo-200 outline-none focus:border-indigo-400" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -380,11 +461,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <button
-                onClick={handleGenerate}
-                disabled={loading}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-l from-indigo-600 to-fuchsia-600 hover:brightness-110 disabled:opacity-60 font-extrabold text-sm text-white flex items-center justify-center gap-2 transition"
-              >
+              <button onClick={handleGenerate} disabled={loading} className="w-full py-3.5 rounded-xl bg-gradient-to-l from-indigo-600 to-fuchsia-600 hover:brightness-110 disabled:opacity-60 font-extrabold text-sm text-white flex items-center justify-center gap-2 transition">
                 {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
                 <span>{loading ? "جاري التوليد..." : "ولّد الحملة الإعلانية الآن"}</span>
               </button>
@@ -393,29 +470,43 @@ export default function HomePage() {
             <div className="lg:col-span-7 space-y-5">
               <div className="rounded-2xl bg-zinc-900/70 border border-white/10 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                  <h2 className="text-base font-extrabold text-white">النتائج المولّدة بالذكاء الاصطناعي</h2>
+                  <h2 className="text-base font-extrabold text-white">النتائج والفيديو الإعلاني</h2>
                   {activeVariant && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button onClick={copyActiveAd} className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold flex items-center gap-1.5">
                         {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copied ? "تم النسخ بالرابط" : "نسخ الإعلان"}</span>
+                        <span>{copied ? "تم النسخ" : "نسخ النص"}</span>
                       </button>
-                      <button onClick={downloadPoster} className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-extrabold flex items-center gap-1.5">
-                        <Download className="w-3.5 h-3.5" />
-                        <span>تحميل كصورة PNG</span>
+                      <button onClick={generateAdVideo} disabled={videoLoading} className="px-3.5 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 disabled:opacity-60 text-white text-xs font-extrabold flex items-center gap-1.5">
+                        {videoLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Film className="w-3.5 h-3.5" />}
+                        <span>{videoLoading ? `جاري التصنيع ${videoProgress}%` : "اصنع فيديو إعلاني 🎬"}</span>
                       </button>
                     </div>
                   )}
                 </div>
 
+                {videoUrl && (
+                  <div className="mb-5 p-4 rounded-xl bg-black/50 border border-fuchsia-500/40 space-y-3">
+                    <video src={videoUrl} controls playsInline className="w-full max-h-[420px] rounded-xl bg-black mx-auto" />
+                    <a
+                      href={videoUrl}
+                      download={`wamda-ad-video.${videoExt}`}
+                      className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-2"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>تحميل الفيديو على موبايلك</span>
+                    </a>
+                  </div>
+                )}
+
                 {variants.length === 0 ? (
                   <div className="py-16 text-center text-zinc-400 text-sm">
-                    أدخل بيانات منتجك والرابط واضغط <strong>"ولّد الحملة الإعلانية الآن"</strong>.
+                    اضغط <strong>"ولّد الحملة الإعلانية الآن"</strong> وبعدها اضغط <strong>"اصنع فيديو إعلاني 🎬"</strong> لتصنيع فيديو جاهز للنشر!
                   </div>
                 ) : (
                   <div className="space-y-4">
                     {imagePreview && (
-                      <div className="w-44 h-44 mx-auto rounded-xl overflow-hidden border border-white/15">
+                      <div className="w-40 h-40 mx-auto rounded-xl overflow-hidden border border-white/15">
                         <img src={imagePreview} alt={productName} className="w-full h-full object-cover" />
                       </div>
                     )}
@@ -423,39 +514,19 @@ export default function HomePage() {
                       <div className="text-base font-black text-white">{activeVariant.title}</div>
                       <p className="text-sm text-zinc-200 leading-relaxed">{activeVariant.body}</p>
                       {safeLink && (
-                        <a
-                          href={safeLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          dir="ltr"
-                          className="block text-xs font-bold text-indigo-300 underline break-all bg-black/30 px-3 py-2 rounded-lg"
-                        >
+                        <a href={safeLink} target="_blank" rel="noopener noreferrer" dir="ltr" className="block text-xs font-bold text-indigo-300 underline break-all bg-black/30 px-3 py-2 rounded-lg">
                           {safeLink}
                         </a>
                       )}
                       <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                        {safeLink ? (
-                          <a href={safeLink} target="_blank" rel="noopener noreferrer" className="px-4 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-extrabold">
-                            {activeVariant.cta}
-                          </a>
-                        ) : (
-                          <span className="px-4 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-extrabold">{activeVariant.cta}</span>
-                        )}
-                        <span className="text-xs font-bold text-emerald-300">
-                          توقع النقر: {activeVariant.ctr} · العائد: {activeVariant.roas}
-                        </span>
+                        <span className="px-4 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-extrabold">{activeVariant.cta}</span>
+                        <span className="text-xs font-bold text-emerald-300">توقع النقر: {activeVariant.ctr} · العائد: {activeVariant.roas}</span>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       {variants.map((v, i) => (
-                        <button
-                          key={i}
-                          onClick={() => setSelectedIdx(i)}
-                          className={`p-3 rounded-xl border text-right transition ${
-                            i === selectedIdx ? "bg-indigo-500/20 border-indigo-400" : "bg-white/5 border-white/10 hover:border-white/20"
-                          }`}
-                        >
+                        <button key={i} onClick={() => setSelectedIdx(i)} className={`p-3 rounded-xl border text-right transition ${i === selectedIdx ? "bg-indigo-500/20 border-indigo-400" : "bg-white/5 border-white/10 hover:border-white/20"}`}>
                           <div className="text-xs font-extrabold text-white line-clamp-1">نسخة #{i + 1}: {v.title}</div>
                           <div className="text-[11px] text-emerald-300 mt-1">ROAS: {v.roas}</div>
                         </button>

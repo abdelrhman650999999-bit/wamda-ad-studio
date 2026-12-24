@@ -1,0 +1,52 @@
+name: Fix V8 Build & Voiceover
+on:
+  push:
+    paths:
+      - ".github/workflows/fix-v8-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fix TS build error in page.tsx and voiceover route
+        run: |
+          node -e '
+          const fs = require("fs");
+          const p = "src/app/page.tsx";
+          let code = fs.readFileSync(p, "utf8");
+          code = code.replace(
+            "for (const [i, ln] of wrapLines(ctx, productName, W - 120).slice(0, 2).entries()) {",
+            "wrapLines(ctx, productName, W - 120).slice(0, 2).forEach((ln, i) => {"
+          );
+          code = code.replace(
+            "ctx.fillText(ln, W / 2, 460 + i * 70);\n            }",
+            "ctx.fillText(ln, W / 2, 460 + i * 70);\n            });"
+          );
+          code = code.replace(
+            "keepGain.connect(dest);",
+            "keepGain.connect(dest);\n              keepGain.connect(audioCtx.destination);"
+          );
+          fs.writeFileSync(p, code);
+          '
+
+          node -e '
+          const fs = require("fs");
+          const r = "src/app/api/voiceover/route.ts";
+          let code = fs.readFileSync(r, "utf8");
+          code = code.replace(
+            "return new NextResponse(Buffer.from(wavBytes), {",
+            "return new Response(wavBytes.buffer as ArrayBuffer, {"
+          );
+          fs.writeFileSync(r, code);
+          '
+
+          git config user.name "Wamda Bot"
+          git config user.email "bot@wamda.app"
+          git add src/app/page.tsx src/app/api/voiceover/route.ts
+          git diff --cached --quiet || git commit -m "Fix V8 TypeScript build error"
+          git push

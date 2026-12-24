@@ -1,0 +1,1128 @@
+name: Upgrade V8 Human Voiceover
+on:
+  push:
+    paths:
+      - ".github/workflows/upgrade-v8-voiceover.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write Voiceover API & V8 Studio Page
+        run: |
+          mkdir -p src/app/api/voiceover
+
+          cat << 'WAMDA_EOF' > src/app/api/voiceover/route.ts
+          import { NextRequest, NextResponse } from "next/server";
+
+          export const maxDuration = 30;
+
+          function ensureWav(raw: Uint8Array): Uint8Array {
+            if (
+              raw.length >= 4 &&
+              raw[0] === 0x52 &&
+              raw[1] === 0x49 &&
+              raw[2] === 0x46 &&
+              raw[3] === 0x46
+            ) {
+              return raw;
+            }
+            const sampleRate = 24000;
+            const numChannels = 1;
+            const bitsPerSample = 16;
+            const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+            const blockAlign = (numChannels * bitsPerSample) / 8;
+            const header = new Uint8Array(44);
+            const view = new DataView(header.buffer);
+            const writeStr = (off: number, s: string) => {
+              for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+            };
+            writeStr(0, "RIFF");
+            view.setUint32(4, 36 + raw.length, true);
+            writeStr(8, "WAVE");
+            writeStr(12, "fmt ");
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitsPerSample, true);
+            writeStr(36, "data");
+            view.setUint32(40, raw.length, true);
+            const out = new Uint8Array(44 + raw.length);
+            out.set(header, 0);
+            out.set(raw, 44);
+            return out;
+          }
+
+          export async function POST(req: NextRequest) {
+            try {
+              const apiKey = process.env.GEMINI_API_KEY;
+              if (!apiKey) {
+                return NextResponse.json(
+                  { error: "مفتاح GEMINI_API_KEY غير مضاف في Vercel" },
+                  { status: 500 }
+                );
+              }
+
+              const body = await req.json();
+              const rawText = String(body.text || "");
+              const voice = String(body.voice || "Puck");
+              const style = String(
+                body.style ||
+                  "energetic, charismatic Arabic commercial announcer, warm, clear and persuasive"
+              );
+
+              const cleanText = rawText
+                .replace(/https?:\/\/\S+/gi, "")
+                .replace(/[#*_~`>|]/g, " ")
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 550);
+
+              if (!cleanText) {
+                return NextResponse.json({ error: "اكتب نص الإعلان الأول" }, { status: 400 });
+              }
+
+              const models = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+              let lastErr = "تعذر توليد الصوت";
+
+              for (const model of models) {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+                const res = await fetch(url, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    contents: [
+                      {
+                        parts: [
+                          {
+                            text: cleanText,
+                            speechMetadata: { style },
+                          },
+                        ],
+                      },
+                    ],
+                    generationConfig: {
+                      responseModalities: ["AUDIO"],
+                      speechConfig: {
+                        voiceConfig: { voice },
+                      },
+                    },
+                  }),
+                });
+
+                if (!res.ok) {
+                  const errTxt = await res.text();
+                  lastErr = `${model}: ${errTxt.slice(0, 180)}`;
+                  continue;
+                }
+
+                const data = await res.json();
+                const parts = data?.candidates?.[0]?.content?.parts || [];
+                const audioPart = parts.find(
+                  (p: { inlineData?: { data?: string } }) => p?.inlineData?.data
+                );
+
+                if (audioPart?.inlineData?.data) {
+                  const rawBytes = Uint8Array.from(
+                    Buffer.from(audioPart.inlineData.data, "base64")
+                  );
+                  const wavBytes = ensureWav(rawBytes);
+                  return new NextResponse(Buffer.from(wavBytes), {
+                    status: 200,
+                    headers: {
+                      "Content-Type": "audio/wav",
+                      "Cache-Control": "no-store",
+                    },
+                  });
+                }
+              }
+
+              return NextResponse.json({ error: lastErr }, { status: 500 });
+            } catch (err: unknown) {
+              const message = err instanceof Error ? err.message : "خطأ غير متوقع في الصوت";
+              return NextResponse.json({ error: message }, { status: 500 });
+            }
+          }
+          WAMDA_EOF
+
+          cat << 'WAMDA_EOF' > src/app/page.tsx
+          "use client";
+          import React, { useState, useRef, useEffect } from "react";
+
+          type Variant = {
+            title: string;
+            body: string;
+            cta: string;
+            score: number;
+            ctr: string;
+            roas: string;
+          };
+
+          type ScriptLine = { time: string; label: string; text: string };
+          type AdResult = { variants: Variant[]; videoScript: ScriptLine[] };
+          type MediaClip = { id: string; url: string; type: "image" | "video"; name: string };
+          type ThemeKey = "neon" | "gold" | "fire" | "clean";
+
+          const THEMES: Record<
+            ThemeKey,
+            { label: string; bg1: string; bg2: string; accent: string; text: string; badge: string }
+          > = {
+            neon: {
+              label: "نيون سينمائي",
+              bg1: "#090418",
+              bg2: "#1d1042",
+              accent: "#a855f7",
+              text: "#ffffff",
+              badge: "#22d3ee",
+            },
+            gold: {
+              label: "ذهبي فاخر",
+              bg1: "#0c0a07",
+              bg2: "#261d0e",
+              accent: "#eab308",
+              text: "#fefce8",
+              badge: "#f59e0b",
+            },
+            fire: {
+              label: "ناري حماسي",
+              bg1: "#170507",
+              bg2: "#3b0a14",
+              accent: "#f43f5e",
+              text: "#ffffff",
+              badge: "#fb923c",
+            },
+            clean: {
+              label: "أبل عصري",
+              bg1: "#0f172a",
+              bg2: "#1e293b",
+              accent: "#38bdf8",
+              text: "#f8fafc",
+              badge: "#34d399",
+            },
+          };
+
+          const VOICES = [
+            {
+              id: "Puck",
+              label: "🎙️ شاب حماسي (إعلانات)",
+              style: "energetic, charismatic, upbeat Arabic commercial announcer, clear and persuasive",
+            },
+            {
+              id: "Charon",
+              label: "🎬 رجل فخم (براند عالمي)",
+              style: "deep, authoritative, luxurious brand narrator, confident and smooth",
+            },
+            {
+              id: "Kore",
+              label: "✨ بنت حماسية (ريلز وتيك توك)",
+              style: "bright, friendly, enthusiastic female social media presenter, natural and persuasive",
+            },
+            {
+              id: "Aoede",
+              label: "💎 بنت ناعمة (راقي)",
+              style: "warm, elegant, soothing luxury female commercial narrator, crisp and clear",
+            },
+          ];
+
+          function sanitizeUrl(raw: string): string {
+            let s = raw.trim();
+            if (!s) return "";
+            s = s.replace(/^(https?:\/\/)+/i, "https://");
+            if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+            return s;
+          }
+
+          function stripForSpeech(raw: string): string {
+            return raw
+              .replace(/https?:\/\/\S+/gi, "")
+              .replace(/[#*_~`>|]/g, " ")
+              .replace(/\s+/g, " ")
+              .trim();
+          }
+
+          function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+            const words = text.split(/\s+/).filter(Boolean);
+            const lines: string[] = [];
+            let cur = "";
+            for (const w of words) {
+              const test = cur ? `${cur} ${w}` : w;
+              if (ctx.measureText(test).width > maxW && cur) {
+                lines.push(cur);
+                cur = w;
+              } else {
+                cur = test;
+              }
+            }
+            if (cur) lines.push(cur);
+            return lines;
+          }
+
+          export default function Home() {
+            const [tab, setTab] = useState<"studio" | "pricing">("studio");
+            const [productName, setProductName] = useState("");
+            const [offer, setOffer] = useState("");
+            const [productLink, setProductLink] = useState("");
+            const [platform, setPlatform] = useState("TikTok");
+            const [angle, setAngle] = useState("حل مشكلة فوري");
+            const [clips, setClips] = useState<MediaClip[]>([]);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState("");
+            const [result, setResult] = useState<AdResult | null>(null);
+            const [selectedIdx, setSelectedIdx] = useState(0);
+            const [theme, setTheme] = useState<ThemeKey>("neon");
+            const [copied, setCopied] = useState(false);
+
+            // Voiceover state
+            const [voiceEnabled, setVoiceEnabled] = useState(true);
+            const [voiceId, setVoiceId] = useState(VOICES[0].id);
+            const [voiceScript, setVoiceScript] = useState("");
+            const [voiceLoading, setVoiceLoading] = useState(false);
+            const [voiceAudioUrl, setVoiceAudioUrl] = useState("");
+            const [voiceError, setVoiceError] = useState("");
+            const voiceBytesRef = useRef<{ key: string; bytes: ArrayBuffer } | null>(null);
+
+            // Video render state
+            const [rendering, setRendering] = useState(false);
+            const [renderProgress, setRenderProgress] = useState(0);
+            const [renderStatus, setRenderStatus] = useState("");
+            const [videoUrl, setVideoUrl] = useState("");
+
+            // Trial & Pro state
+            const [freeLeft, setFreeLeft] = useState(3);
+            const [isPro, setIsPro] = useState(false);
+            const [promoCode, setPromoCode] = useState("");
+            const [promoMsg, setPromoMsg] = useState("");
+
+            useEffect(() => {
+              const p = localStorage.getItem("wamda_pro") === "1";
+              setIsPro(p);
+              const saved = localStorage.getItem("wamda_free_left");
+              if (saved !== null) setFreeLeft(Math.max(0, parseInt(saved, 10) || 0));
+            }, []);
+
+            const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+              const files = Array.from(e.target.files || []);
+              if (!files.length) return;
+              const remaining = Math.max(0, 6 - clips.length);
+              const picked = files.slice(0, remaining).map((f) => ({
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                url: URL.createObjectURL(f),
+                type: (f.type.startsWith("video/") ? "video" : "image") as "image" | "video",
+                name: f.name,
+              }));
+              setClips((prev) => [...prev, ...picked]);
+              e.target.value = "";
+            };
+
+            const moveClip = (idx: number, dir: -1 | 1) => {
+              setClips((prev) => {
+                const next = [...prev];
+                const target = idx + dir;
+                if (target < 0 || target >= next.length) return prev;
+                [next[idx], next[target]] = [next[target], next[idx]];
+                return next;
+              });
+            };
+
+            const removeClip = (id: string) => {
+              setClips((prev) => prev.filter((c) => c.id !== id));
+            };
+
+            const generateAd = async () => {
+              if (!productName.trim()) {
+                setError("اكتب اسم المنتج أو التطبيق الأول");
+                return;
+              }
+              if (!isPro && freeLeft <= 0) {
+                setTab("pricing");
+                return;
+              }
+              setError("");
+              setLoading(true);
+              setVideoUrl("");
+              setVoiceAudioUrl("");
+              voiceBytesRef.current = null;
+
+              try {
+                const res = await fetch("/api/generate-ad", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ productName, offer, platform, angle }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "فشل توليد الإعلان");
+                setResult(data);
+                setSelectedIdx(0);
+
+                const scriptFromVideo = Array.isArray(data.videoScript)
+                  ? data.videoScript.map((s: ScriptLine) => s.text).join(" . ")
+                  : "";
+                const firstVar = data.variants?.[0];
+                const fallbackSpeech = firstVar
+                  ? `${firstVar.title} . ${firstVar.body} . ${firstVar.cta}`
+                  : productName;
+                setVoiceScript(stripForSpeech(scriptFromVideo || fallbackSpeech));
+
+                if (!isPro) {
+                  const nextLeft = Math.max(0, freeLeft - 1);
+                  setFreeLeft(nextLeft);
+                  localStorage.setItem("wamda_free_left", String(nextLeft));
+                }
+              } catch (err: unknown) {
+                setError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+              } finally {
+                setLoading(false);
+              }
+            };
+
+            const fetchVoiceoverBytes = async (): Promise<ArrayBuffer> => {
+              const selectedVoice = VOICES.find((v) => v.id === voiceId) || VOICES[0];
+              const clean = stripForSpeech(voiceScript);
+              if (!clean) throw new Error("اكتب الكلام اللي المذيع هيقوله الأول");
+              const cacheKey = `${selectedVoice.id}::${clean}`;
+              if (voiceBytesRef.current && voiceBytesRef.current.key === cacheKey) {
+                return voiceBytesRef.current.bytes.slice(0);
+              }
+
+              const res = await fetch("/api/voiceover", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  text: clean,
+                  voice: selectedVoice.id,
+                  style: selectedVoice.style,
+                }),
+              });
+
+              if (!res.ok) {
+                let msg = "تعذر توليد صوت المذيع";
+                try {
+                  const j = await res.json();
+                  if (j?.error) msg = j.error;
+                } catch {}
+                throw new Error(msg);
+              }
+
+              const buf = await res.arrayBuffer();
+              voiceBytesRef.current = { key: cacheKey, bytes: buf.slice(0) };
+              const blobUrl = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+              setVoiceAudioUrl(blobUrl);
+              return buf;
+            };
+
+            const previewVoiceover = async () => {
+              setVoiceError("");
+              setVoiceLoading(true);
+              try {
+                await fetchVoiceoverBytes();
+              } catch (err: unknown) {
+                setVoiceError(err instanceof Error ? err.message : "تعذر تشغيل الصوت");
+              } finally {
+                setVoiceLoading(false);
+              }
+            };
+
+            const activeVariant = result?.variants?.[selectedIdx];
+            const cleanLink = sanitizeUrl(productLink);
+
+            const copyAdText = () => {
+              if (!activeVariant) return;
+              const full = [
+                activeVariant.title,
+                "",
+                activeVariant.body,
+                "",
+                `${activeVariant.cta}${cleanLink ? `\n👇 الرابط:\n${cleanLink}` : ""}`,
+              ].join("\n");
+              navigator.clipboard.writeText(full);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            };
+
+            const downloadPoster = async () => {
+              if (!activeVariant) return;
+              const t = THEMES[theme];
+              const canvas = document.createElement("canvas");
+              canvas.width = 1080;
+              canvas.height = 1350;
+              const ctx = canvas.getContext("2d");
+              if (!ctx) return;
+
+              const g = ctx.createLinearGradient(0, 0, 1080, 1350);
+              g.addColorStop(0, t.bg1);
+              g.addColorStop(1, t.bg2);
+              ctx.fillStyle = g;
+              ctx.fillRect(0, 0, 1080, 1350);
+
+              const firstImg = clips.find((c) => c.type === "image");
+              if (firstImg) {
+                await new Promise<void>((resolve) => {
+                  const im = new Image();
+                  im.crossOrigin = "anonymous";
+                  im.onload = () => {
+                    const scale = Math.max(920 / im.width, 620 / im.height);
+                    const dw = im.width * scale;
+                    const dh = im.height * scale;
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.roundRect(80, 90, 920, 620, 36);
+                    ctx.clip();
+                    ctx.drawImage(im, 80 + (920 - dw) / 2, 90 + (620 - dh) / 2, dw, dh);
+                    ctx.restore();
+                    resolve();
+                  };
+                  im.onerror = () => resolve();
+                  im.src = firstImg.url;
+                });
+              }
+
+              ctx.direction = "rtl";
+              ctx.textAlign = "center";
+              ctx.fillStyle = t.text;
+              ctx.font = "bold 56px sans-serif";
+              const titleLines = wrapLines(ctx, activeVariant.title, 920);
+              let y = firstImg ? 800 : 420;
+              for (const line of titleLines.slice(0, 3)) {
+                ctx.fillText(line, 540, y);
+                y += 72;
+              }
+
+              ctx.fillStyle = "rgba(255,255,255,0.88)";
+              ctx.font = "34px sans-serif";
+              for (const line of wrapLines(ctx, activeVariant.body, 900).slice(0, 4)) {
+                ctx.fillText(line, 540, y + 10);
+                y += 50;
+              }
+
+              ctx.fillStyle = t.accent;
+              ctx.beginPath();
+              ctx.roundRect(210, 1130, 660, 96, 48);
+              ctx.fill();
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "bold 40px sans-serif";
+              ctx.fillText(activeVariant.cta, 540, 1192);
+
+              if (cleanLink) {
+                ctx.fillStyle = t.badge;
+                ctx.font = "bold 26px sans-serif";
+                ctx.fillText(cleanLink.replace(/^https?:\/\//, "").slice(0, 52), 540, 1285);
+              }
+
+              const a = document.createElement("a");
+              a.download = `wamda-poster-${Date.now()}.png`;
+              a.href = canvas.toDataURL("image/png");
+              a.click();
+            };
+
+            const generateCinemaVideo = async () => {
+              if (!activeVariant) return;
+              setRendering(true);
+              setRenderProgress(5);
+              setVoiceError("");
+              setVideoUrl("");
+
+              // Unlock AudioContext synchronously on user tap (Android Brave fix)
+              const AudioCtx =
+                window.AudioContext ||
+                (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+              const audioCtx = new AudioCtx();
+              audioCtx.resume().catch(() => {});
+              const dest = audioCtx.createMediaStreamDestination();
+
+              // Silent keep-alive oscillator so MediaRecorder never drops the audio track
+              const keepOsc = audioCtx.createOscillator();
+              const keepGain = audioCtx.createGain();
+              keepOsc.frequency.value = 60;
+              keepGain.gain.value = 0.00015;
+              keepOsc.connect(keepGain);
+              keepGain.connect(dest);
+              keepOsc.start();
+
+              // Pure Cinema SFX helper (NO MUSIC — silky air whoosh + deep sub-bass drop)
+              const triggerCutSfx = (atTime: number, ducked: boolean) => {
+                const volScale = ducked ? 0.24 : 0.55;
+                // 1) Pink-filtered Air Whoosh
+                const dur = 0.34;
+                const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+                const ch = buf.getChannelData(0);
+                let b0 = 0, b1 = 0, b2 = 0;
+                for (let i = 0; i < ch.length; i++) {
+                  const w = Math.random() * 2 - 1;
+                  b0 = 0.997 * b0 + w * 0.029;
+                  b1 = 0.985 * b1 + w * 0.032;
+                  b2 = 0.95 * b2 + w * 0.048;
+                  ch[i] = (b0 + b1 + b2 + w * 0.02) * 1.6;
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buf;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = "bandpass";
+                filter.frequency.setValueAtTime(320, atTime);
+                filter.frequency.exponentialRampToValueAtTime(1600, atTime + 0.14);
+                filter.frequency.exponentialRampToValueAtTime(240, atTime + dur);
+                filter.Q.value = 1.4;
+                const g = audioCtx.createGain();
+                g.gain.setValueAtTime(0.001, atTime);
+                g.gain.linearRampToValueAtTime(0.45 * volScale, atTime + 0.11);
+                g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
+                noise.connect(filter);
+                filter.connect(g);
+                g.connect(dest);
+                noise.start(atTime);
+
+                // 2) Deep Apple-style Sub-Bass Drop (88Hz -> 34Hz)
+                const sub = audioCtx.createOscillator();
+                const sg = audioCtx.createGain();
+                sub.type = "sine";
+                sub.frequency.setValueAtTime(88, atTime);
+                sub.frequency.exponentialRampToValueAtTime(34, atTime + 0.38);
+                sg.gain.setValueAtTime(0.001, atTime);
+                sg.gain.linearRampToValueAtTime(0.5 * volScale, atTime + 0.03);
+                sg.gain.exponentialRampToValueAtTime(0.001, atTime + 0.42);
+                sub.connect(sg);
+                sg.connect(dest);
+                sub.start(atTime);
+                sub.stop(atTime + 0.44);
+              };
+
+              try {
+                // Step 1: Generate & decode human voiceover if enabled
+                let voiceBuffer: AudioBuffer | null = null;
+                if (voiceEnabled && stripForSpeech(voiceScript)) {
+                  setRenderStatus("🎙️ جاري تسجيل صوت المذيع البشري...");
+                  const wavBytes = await fetchVoiceoverBytes();
+                  voiceBuffer = await audioCtx.decodeAudioData(wavBytes.slice(0));
+                  setRenderProgress(22);
+                }
+
+                // Step 2: Load uploaded images & videos
+                setRenderStatus("🎬 جاري تجهيز المشاهد والمونتاج...");
+                type LoadedAsset =
+                  | { kind: "image"; el: HTMLImageElement }
+                  | { kind: "video"; el: HTMLVideoElement };
+                const assets: LoadedAsset[] = [];
+
+                for (const clip of clips) {
+                  if (clip.type === "image") {
+                    const img = await new Promise<HTMLImageElement | null>((resolve) => {
+                      const im = new Image();
+                      im.crossOrigin = "anonymous";
+                      im.onload = () => resolve(im);
+                      im.onerror = () => resolve(null);
+                      im.src = clip.url;
+                    });
+                    if (img) assets.push({ kind: "image", el: img });
+                  } else {
+                    const vid = await new Promise<HTMLVideoElement | null>((resolve) => {
+                      const v = document.createElement("video");
+                      v.crossOrigin = "anonymous";
+                      v.muted = true;
+                      v.playsInline = true;
+                      v.loop = true;
+                      v.onloadeddata = () => resolve(v);
+                      v.onerror = () => resolve(null);
+                      v.src = clip.url;
+                      v.load();
+                    });
+                    if (vid) {
+                      vid.play().catch(() => {});
+                      assets.push({ kind: "video", el: vid });
+                    }
+                  }
+                }
+
+                // Step 3: Calculate synced timeline
+                const outroSec = 1.6;
+                const mainSec = voiceBuffer
+                  ? Math.max(5.5, voiceBuffer.duration + 0.3)
+                  : Math.max(7.5, Math.max(1, assets.length) * 2.8);
+                const totalSec = mainSec + outroSec;
+                const sceneCount = Math.max(3, assets.length);
+                const sceneSec = mainSec / sceneCount;
+
+                // Setup 9:16 vertical cinema canvas (720x1280 for smooth mobile encoding)
+                const W = 720;
+                const H = 1280;
+                const canvas = document.createElement("canvas");
+                canvas.width = W;
+                canvas.height = H;
+                const ctx = canvas.getContext("2d");
+                if (!ctx) throw new Error("تعذر تشغيل محرك الفيديو");
+
+                // Schedule voiceover + compressor + SFX into MediaStreamDestination
+                if (audioCtx.state === "suspended") await audioCtx.resume();
+                const startAudioAt = audioCtx.currentTime + 0.08;
+
+                if (voiceBuffer) {
+                  const voiceSrc = audioCtx.createBufferSource();
+                  voiceSrc.buffer = voiceBuffer;
+                  const comp = audioCtx.createDynamicsCompressor();
+                  comp.threshold.value = -16;
+                  comp.ratio.value = 3.5;
+                  const vGain = audioCtx.createGain();
+                  vGain.gain.value = 1.2;
+                  voiceSrc.connect(comp);
+                  comp.connect(vGain);
+                  vGain.connect(dest);
+                  voiceSrc.start(startAudioAt);
+                }
+
+                // Schedule pure Cinema SFX at scene cuts + outro (NO MUSIC)
+                const duck = Boolean(voiceBuffer);
+                triggerCutSfx(startAudioAt, duck);
+                for (let s = 1; s < sceneCount; s++) {
+                  triggerCutSfx(startAudioAt + s * sceneSec, duck);
+                }
+                triggerCutSfx(startAudioAt + mainSec, false);
+
+                // Combine canvas video stream + mixed audio stream
+                const canvasStream = canvas.captureStream(30);
+                const combined = new MediaStream([
+                  ...canvasStream.getVideoTracks(),
+                  ...dest.stream.getAudioTracks(),
+                ]);
+
+                const mimeCandidates = [
+                  "video/webm;codecs=vp8,opus",
+                  "video/webm;codecs=vp9,opus",
+                  "video/webm",
+                  "video/mp4",
+                ];
+                const mimeType =
+                  mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+
+                const recorder = new MediaRecorder(
+                  combined,
+                  mimeType ? { mimeType, videoBitsPerSecond: 3200000 } : undefined
+                );
+                const chunks: Blob[] = [];
+                recorder.ondataavailable = (e) => {
+                  if (e.data && e.data.size > 0) chunks.push(e.data);
+                };
+
+                const recordedDone = new Promise<Blob>((resolve) => {
+                  recorder.onstop = () =>
+                    resolve(new Blob(chunks, { type: mimeType || "video/webm" }));
+                });
+
+                const t = THEMES[theme];
+                const captions = [
+                  activeVariant.title,
+                  ...(result?.videoScript?.map((s) => s.text) || [activeVariant.body]),
+                  activeVariant.cta,
+                ].filter(Boolean);
+
+                const bokeh = Array.from({ length: 18 }, (_, i) => ({
+                  x: ((i * 137) % W),
+                  y: ((i * 211) % H),
+                  r: 14 + (i % 5) * 10,
+                  vy: 18 + (i % 4) * 12,
+                }));
+
+                const drawMediaCover = (asset: LoadedAsset, zoom: number, ox = 0, oy = 0) => {
+                  const iw = asset.kind === "image" ? asset.el.naturalWidth : asset.el.videoWidth;
+                  const ih = asset.kind === "image" ? asset.el.naturalHeight : asset.el.videoHeight;
+                  if (!iw || !ih) return;
+                  const scale = Math.max(W / iw, H / ih) * zoom;
+                  const dw = iw * scale;
+                  const dh = ih * scale;
+                  ctx.drawImage(asset.el, (W - dw) / 2 + ox, (H - dh) / 2 + oy, dw, dh);
+                };
+
+                setRenderStatus("✨ جاري إخراج المونتاج السينمائي...");
+                recorder.start(200);
+                const t0 = performance.now();
+
+                await new Promise<void>((resolve) => {
+                  const tick = () => {
+                    const elapsed = (performance.now() - t0) / 1000;
+                    const pct = Math.min(99, 25 + Math.round((elapsed / totalSec) * 74));
+                    setRenderProgress(pct);
+
+                    // Base gradient background
+                    const bg = ctx.createLinearGradient(0, 0, W, H);
+                    bg.addColorStop(0, t.bg1);
+                    bg.addColorStop(1, t.bg2);
+                    ctx.fillStyle = bg;
+                    ctx.fillRect(0, 0, W, H);
+
+                    if (elapsed < mainSec) {
+                      const sIdx = Math.min(sceneCount - 1, Math.floor(elapsed / sceneSec));
+                      const localT = (elapsed - sIdx * sceneSec) / sceneSec;
+                      const easeOut = 1 - Math.pow(1 - Math.min(1, localT * 3), 3);
+
+                      if (assets.length > 0) {
+                        const curAsset = assets[sIdx % assets.length];
+                        const prevAsset = assets[(sIdx - 1 + assets.length) % assets.length];
+                        const transType = sIdx % 4;
+
+                        if (sIdx > 0 && localT < 0.22) {
+                          const p = localT / 0.22;
+                          drawMediaCover(prevAsset, 1.08 + p * 0.12);
+                          ctx.save();
+                          if (transType === 0) {
+                            ctx.translate((1 - easeOut) * W, 0);
+                          } else if (transType === 1) {
+                            ctx.beginPath();
+                            ctx.arc(W / 2, H / 2, easeOut * H * 0.85, 0, Math.PI * 2);
+                            ctx.clip();
+                          } else if (transType === 2) {
+                            ctx.beginPath();
+                            ctx.moveTo(0, 0);
+                            ctx.lineTo(W * easeOut * 1.4, 0);
+                            ctx.lineTo(W * easeOut * 1.4 - 220, H);
+                            ctx.lineTo(0, H);
+                            ctx.closePath();
+                            ctx.clip();
+                          } else {
+                            ctx.globalAlpha = easeOut;
+                          }
+                          drawMediaCover(curAsset, 1.18 - easeOut * 0.12);
+                          ctx.restore();
+                        } else {
+                          const zoom = 1.04 + localT * 0.12;
+                          const panX = (sIdx % 2 === 0 ? 1 : -1) * (localT - 0.5) * 28;
+                          drawMediaCover(curAsset, zoom, panX, 0);
+                        }
+                      }
+
+                      // Dark cinema vignette for crisp text readability
+                      const vig = ctx.createLinearGradient(0, 0, 0, H);
+                      vig.addColorStop(0, "rgba(0,0,0,0.48)");
+                      vig.addColorStop(0.45, "rgba(0,0,0,0.12)");
+                      vig.addColorStop(0.75, "rgba(0,0,0,0.68)");
+                      vig.addColorStop(1, "rgba(0,0,0,0.92)");
+                      ctx.fillStyle = vig;
+                      ctx.fillRect(0, 0, W, H);
+
+                      // Subtle warm light leak + floating bokeh
+                      ctx.save();
+                      const lx = ((elapsed * 140) % (W + 300)) - 150;
+                      const leak = ctx.createRadialGradient(lx, 240, 10, lx, 240, 260);
+                      leak.addColorStop(0, "rgba(255,210,140,0.18)");
+                      leak.addColorStop(1, "rgba(255,210,140,0)");
+                      ctx.fillStyle = leak;
+                      ctx.fillRect(0, 0, W, H);
+                      for (const b of bokeh) {
+                        const by = (b.y - elapsed * b.vy + H * 10) % H;
+                        ctx.fillStyle = "rgba(255,255,255,0.08)";
+                        ctx.beginPath();
+                        ctx.arc(b.x, by, b.r, 0, Math.PI * 2);
+                        ctx.fill();
+                      }
+                      ctx.restore();
+
+                      // Top badge (offer / product)
+                      ctx.direction = "rtl";
+                      ctx.textAlign = "center";
+                      ctx.fillStyle = t.accent;
+                      ctx.beginPath();
+                      ctx.roundRect(140, 68, W - 280, 56, 28);
+                      ctx.fill();
+                      ctx.fillStyle = "#ffffff";
+                      ctx.font = "bold 26px sans-serif";
+                      ctx.fillText((offer || productName).slice(0, 32), W / 2, 105);
+
+                      // Kinetic caption synced to scene
+                      const capIdx = Math.min(captions.length - 1, Math.floor((elapsed / mainSec) * captions.length));
+                      const capText = stripForSpeech(captions[capIdx] || activeVariant.title);
+                      const words = capText.split(/\s+/).filter(Boolean);
+                      const sceneLocalProg = ((elapsed / mainSec) * captions.length) % 1;
+                      const visibleCount = Math.max(1, Math.ceil(words.length * Math.min(1, sceneLocalProg * 1.45)));
+                      const shownText = words.slice(0, visibleCount).join(" ");
+
+                      ctx.fillStyle = "rgba(0,0,0,0.52)";
+                      ctx.beginPath();
+                      ctx.roundRect(42, H - 360, W - 84, 210, 28);
+                      ctx.fill();
+                      ctx.strokeStyle = t.accent;
+                      ctx.lineWidth = 2.5;
+                      ctx.stroke();
+
+                      ctx.fillStyle = "#ffffff";
+                      ctx.font = "bold 36px sans-serif";
+                      const lines = wrapLines(ctx, shownText, W - 140).slice(0, 3);
+                      let ty = H - 290;
+                      for (const ln of lines) {
+                        ctx.fillText(ln, W / 2, ty);
+                        ty += 52;
+                      }
+
+                      // Progress bar at very bottom
+                      ctx.fillStyle = "rgba(255,255,255,0.2)";
+                      ctx.fillRect(0, H - 10, W, 10);
+                      ctx.fillStyle = t.badge;
+                      ctx.fillRect(0, H - 10, W * (elapsed / totalSec), 10);
+                    } else {
+                      // Apple-style Branded Outro with CTA & Product Link
+                      const op = Math.min(1, (elapsed - mainSec) / 0.45);
+                      ctx.save();
+                      ctx.globalAlpha = op;
+                      ctx.direction = "rtl";
+                      ctx.textAlign = "center";
+
+                      ctx.fillStyle = t.text;
+                      ctx.font = "bold 54px sans-serif";
+                      for (const [i, ln] of wrapLines(ctx, productName, W - 120).slice(0, 2).entries()) {
+                        ctx.fillText(ln, W / 2, 460 + i * 70);
+                      }
+
+                      if (offer) {
+                        ctx.fillStyle = t.badge;
+                        ctx.font = "bold 36px sans-serif";
+                        ctx.fillText(offer.slice(0, 40), W / 2, 620);
+                      }
+
+                      ctx.fillStyle = t.accent;
+                      ctx.beginPath();
+                      ctx.roundRect(90, 710, W - 180, 96, 48);
+                      ctx.fill();
+                      ctx.fillStyle = "#ffffff";
+                      ctx.font = "bold 36px sans-serif";
+                      ctx.fillText(activeVariant.cta.slice(0, 28), W / 2, 770);
+
+                      if (cleanLink) {
+                        ctx.fillStyle = "rgba(255,255,255,0.92)";
+                        ctx.font = "bold 24px sans-serif";
+                        ctx.fillText(cleanLink.replace(/^https?:\/\//, "").slice(0, 44), W / 2, 875);
+                      }
+                      ctx.restore();
+                    }
+
+                    if (elapsed < totalSec) {
+                      requestAnimationFrame(tick);
+                    } else {
+                      recorder.stop();
+                      resolve();
+                    }
+                  };
+                  requestAnimationFrame(tick);
+                });
+
+                const blob = await recordedDone;
+                setVideoUrl(URL.createObjectURL(blob));
+                setRenderProgress(100);
+                setRenderStatus("تم إخراج الفيديو بصوت المذيع البشري! 🎉");
+              } catch (err: unknown) {
+                setVoiceError(err instanceof Error ? err.message : "حدث خطأ أثناء إخراج الفيديو");
+              } finally {
+                try {
+                  keepOsc.stop();
+                  audioCtx.close();
+                } catch {}
+                setRendering(false);
+              }
+            };
+
+            const activatePromo = () => {
+              if (promoCode.trim().toUpperCase() === "WAMDA-PRO") {
+                localStorage.setItem("wamda_pro", "1");
+                setIsPro(true);
+                setPromoMsg("تم تفعيل باقة Pro بنجاح! استمتع بعدد لا محدود 🚀");
+              } else {
+                setPromoMsg("الكود غير صحيح، جرب كود التفعيل الصحيح");
+              }
+            };
+
+            return (
+              <main
+                dir="rtl"
+                className="min-h-screen bg-[#070510] text-white font-sans pb-16"
+              >
+                <header className="sticky top-0 z-20 backdrop-blur-md bg-[#070510]/85 border-b border-white/10 px-4 py-3 flex items-center justify-between max-w-2xl mx-auto">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 flex items-center justify-center text-lg font-bold">
+                      ✦
+                    </div>
+                    <div>
+                      <h1 className="font-bold text-base leading-tight">ومضة ستوديو</h1>
+                      <p className="text-xs text-white/60">
+                        {isPro ? "باقة Pro مفعّلة 👑" : `الرصيد المجاني: ${freeLeft} / 3`}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setTab(tab === "studio" ? "pricing" : "studio")}
+                    className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold"
+                  >
+                    {tab === "studio" ? "الباقات والتفعيل" : "العودة للاستوديو"}
+                  </button>
+                </header>
+
+                {tab === "pricing" ? (
+                  <section className="max-w-2xl mx-auto p-4 space-y-4">
+                    {[
+                      { name: "البداية", price: "$39", desc: "100 حملة إعلانية + صوت مذيع بشري" },
+                      { name: "المتاجر المتوسطة", price: "$99", desc: "400 حملة إعلانية + مونتاج سينمائي" },
+                      { name: "وكالات التسويق", price: "$299", desc: "2,000 حملة إعلانية + مساحات عمل متعددة" },
+                    ].map((plan) => (
+                      <div
+                        key={plan.name}
+                        className="rounded-2xl bg-white/5 border border-white/10 p-5 space-y-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <h2 className="font-bold text-lg">{plan.name}</h2>
+                          <span className="text-2xl font-extrabold text-indigo-400">
+                            {plan.price}
+                            <span className="text-xs text-white/60"> / شهرياً</span>
+                          </span>
+                        </div>
+                        <p className="text-sm text-white/70">{plan.desc}</p>
+                        <button
+                          onClick={() => setTab("studio")}
+                          className="w-full py-2.5 rounded-xl bg-white text-black font-bold text-sm"
+                        >
+                          اشترك الآن
+                        </button>
+                      </div>
+                    ))}
+
+                    <div className="rounded-2xl bg-indigo-950/40 border border-indigo-500/30 p-5 space-y-3">
+                      <p className="font-bold text-sm">🔒 لديك كود تفعيل Pro؟</p>
+                      <div className="flex gap-2">
+                        <input
+                          value={promoCode}
+                          onChange={(e) => setPromoCode(e.target.value)}
+                          placeholder="أدخل الكود هنا..."
+                          className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-sm outline-none"
+                        />
+                        <button
+                          onClick={activatePromo}
+                          className="px-4 py-2 rounded-xl bg-emerald-500 text-black font-bold text-sm"
+                        >
+                          تفعيل
+                        </button>
+                      </div>
+                      {promoMsg && <p className="text-xs text-emerald-300">{promoMsg}</p>}
+                    </div>
+                  </section>
+                ) : (
+                  <section className="max-w-2xl mx-auto p-4 space-y-5">
+                    <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
+                      <h2 className="font-bold text-base">1. بيانات المنتج أو التطبيق</h2>
+                      <input
+                        value={productName}
+                        onChange={(e) => setProductName(e.target.value)}
+                        placeholder="اسم المنتج أو التطبيق (مثال: أكاديمية الاستماع الأمريكي)"
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm outline-none focus:border-purple-400"
+                      />
+                      <input
+                        value={offer}
+                        onChange={(e) => setOffer(e.target.value)}
+                        placeholder="العرض أو الخصم (مثال: اشتراك Pro بـ 100 بدلاً من 200)"
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm outline-none focus:border-purple-400"
+                      />
+                      <input
+                        value={productLink}
+                        onChange={(e) => setProductLink(e.target.value)}
+                        placeholder="رابط الشراء أو تحميل التطبيق (اختياري)"
+                        dir="ltr"
+                        className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-sm outline-none focus:border-purple-400 text-left"
+                      />
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={platform}
+                          onChange={(e) => setPlatform(e.target.value)}
+                          className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-sm"
+                        >
+                          <option value="TikTok">تيك توك (TikTok)</option>
+                          <option value="Instagram Reels">إنستجرام ريلز</option>
+                          <option value="Facebook">فيسبوك</option>
+                          <option value="YouTube Shorts">يوتيوب شورتس</option>
+                        </select>
+                        <select
+                          value={angle}
+                          onChange={(e) => setAngle(e.target.value)}
+                          className="rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-sm"
+                        >
+                          <option value="حل مشكلة فوري">حل مشكلة فوري</option>
+                          <option value="عرض لفترة محدودة">عرض لفترة محدودة</option>
+                          <option value="مقارنة وتفوق">مقارنة وتفوق</option>
+                          <option value="قصة نجاح وتجربة">قصة نجاح وتجربة</option>
+                        </select>
+                      </div>
+
+                      <div className="pt-1 space-y-2">
+                        <label className="block w-full text-center py-2.5 rounded-xl border border-dashed border-purple-400/50 bg-purple-500/10 text-xs font-bold cursor-pointer">
+                          📸 ارفع صور أو فيديوهات للمونتاج (حتى 6 ملفات — المضاف: {clips.length}/6)
+                          <input
+                            type="file"
+                            accept="image/*,video/*"
+                            multiple
+                            onChange={handleUpload}
+                            className="hidden"
+                          />
+                        </label>
+
+                        {clips.length > 0 && (
+                          <div className="grid grid-cols-3 gap-2">
+                            {clips.map((c, idx) => (
+                              <div
+                                key={c.id}
+                                className="relative rounded-xl overflow-hidden border border-white/15 bg-black aspect-[9/12]"
+                              >
+                                {c.type === "image" ? (
+                                  <img src={c.url} alt="" className="w-full h-full object-cover" />
+                                ) : (
+                                  <video src={c.url} muted className="w-full h-full object-cover" />
+                                )}
+                                <div className="absolute bottom-1 inset-x-1 flex justify-between gap-1">
+                                  <button
+                                    onClick={() => moveClip(idx, -1)}
+                                    className="bg-black/75 px-1.5 py-0.5 rounded text-[10px]"
+                                  >
+                                    ↑
+                                  </button>
+                                  <button
+                                    onClick={() => moveClip(idx, 1)}
+                                    className="bg-black/75 px-1.5 py-0.5 rounded text-[10px]"
+                                  >
+                                    ↓
+                                  </button>
+                                  <button
+                                    onClick={() => removeClip(c.id)}
+                                    className="bg-rose-600 px-1.5 py-0.5 rounded text-[10px]"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {error && <p className="text-xs text-rose-400">{error}</p>}
+
+                      <button
+                        onClick={generateAd}
+                        disabled={loading}
+                        className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 font-bold text-sm disabled:opacity-50"
+                      >
+                        {loading ? "جاري كتابة الحملة الإعلانية..." : "⚡ أنشئ الحملة الإعلانية الآن"}
+                      </button>
+                    </div>
+
+                    {result && activeVariant && (
+                      <div className="space-y-4">
+                        <div className="flex gap-2 overflow-x-auto pb-1">
+                          {result.variants.map((v, i) => (
+                            <button
+                              key={i}
+                              onClick={() => setSelectedIdx(i)}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 border ${
+                                selectedIdx === i
+                                  ? "bg-purple-600 border-purple-400"
+                                  : "bg-white/5 border-white/10 text-white/70"
+                              }`}
+                            >
+             

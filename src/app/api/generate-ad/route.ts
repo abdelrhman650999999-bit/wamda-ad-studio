@@ -19,12 +19,13 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { productName, offer, platform, angle, dialect } = body;
+    const { productName, offer, platform, angle, dialect, adLang } = body;
 
     if (!productName) {
       return NextResponse.json({ error: "اسم المنتج مطلوب" }, { status: 400 });
     }
 
+    const isEn = adLang === "en";
     const dialectInstruction =
       DIALECT_GUIDES[String(dialect || "egyptian")] || DIALECT_GUIDES.egyptian;
 
@@ -34,7 +35,34 @@ export async function POST(req: NextRequest) {
       generationConfig: { responseMimeType: "application/json" },
     });
 
-    const prompt = `أنت خبير تسويق إلكتروني وكتابة إعلانات (Performance Marketing Copywriter) للسوق العربي.
+    const prompt = isEn
+      ? `You are a world-class direct-response Performance Marketing Copywriter.
+Create a high-converting ad campaign in punchy, natural American English for:
+- Product: ${productName}
+- Offer: ${offer || "Limited-time special offer"}
+- Platform: ${platform || "TikTok"}
+- Angle: ${angle || "Instant problem solver"}
+
+Return ONLY valid JSON with this exact schema:
+{
+  "variants": [
+    {
+      "title": "Scroll-stopping headline (under 9 words)",
+      "body": "Persuasive ad copy (max 2 punchy sentences)",
+      "cta": "Action CTA (3 to 5 words)",
+      "score": 95,
+      "ctr": "5.2%",
+      "roas": "4.8x"
+    }
+  ],
+  "videoScript": [
+    { "time": "0 - 3s", "label": "Viral Hook", "text": "..." },
+    { "time": "3 - 10s", "label": "Proof & Value", "text": "..." },
+    { "time": "10 - 15s", "label": "Call to Action", "text": "..." }
+  ]
+}
+Create 3 distinct A/B variants in variants.`
+      : `أنت خبير تسويق إلكتروني وكتابة إعلانات (Performance Marketing Copywriter) للسوق العربي.
 المطلوب: أنشئ حملة إعلانية عالية التحويل للمنتج التالي:
 - اسم المنتج: ${productName}
 - العرض الترويجي: ${offer || "عرض خاص لفترة محدودة"}

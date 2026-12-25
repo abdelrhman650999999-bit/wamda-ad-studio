@@ -28,6 +28,25 @@ type WeekDayPlan = {
 };
 type CloseReply = { friendlyReply: string; urgentReply: string };
 type MockupKey = "tiktok" | "instagram" | "facebook";
+type AdLang = "ar" | "en";
+type VideoMode = "cinema" | "beforeAfter";
+type FollowUpMsg = { timing: string; goal: string; text: string };
+
+const NICHE_PRESETS: Array<{
+  id: string;
+  label: string;
+  platform: string;
+  angle: string;
+  theme: ThemeKey;
+  voiceId: string;
+}> = [
+  { id: "apps", label: "📱 تطبيقات ومواقع", platform: "TikTok", angle: "حل مشكلة فوري", theme: "neon", voiceId: "Puck" },
+  { id: "fashion", label: "👗 ملابس وأزياء", platform: "Instagram Reels", angle: "عرض لا يُفوّت", theme: "fire", voiceId: "Kore" },
+  { id: "beauty", label: "✨ عطور وتجميل", platform: "Instagram Reels", angle: "قصة نجاح وتجربة", theme: "gold", voiceId: "Aoede" },
+  { id: "food", label: "🍔 مطاعم وكافيهات", platform: "TikTok", angle: "عرض لا يُفوّت", theme: "fire", voiceId: "Puck" },
+  { id: "edu", label: "🎓 كورسات وتعليم", platform: "Facebook", angle: "حل مشكلة فوري", theme: "clean", voiceId: "Charon" },
+  { id: "real", label: "🏠 عقارات", platform: "Facebook", angle: "مقارنة وتفوق", theme: "gold", voiceId: "Charon" },
+];
 type UgcScene = { time: string; camera: string; spoken: string; onScreen: string };
 type UgcPlan = { title: string; scenes: UgcScene[] };
 type AbWinner = {
@@ -371,6 +390,17 @@ export default function Home() {
   const [reportSavedMsg, setReportSavedMsg] = useState("");
   const [vaultQuery, setVaultQuery] = useState("");
   const [vaultPlatFilter, setVaultPlatFilter] = useState("ALL");
+
+  // V17 INFINITY state: Language, Niche, Video Mode (Karaoke + Before/After), Follow-up Sequence, Cloud License & Pay Link
+  const [adLang, setAdLang] = useState<AdLang>("ar");
+  const [activeNiche, setActiveNiche] = useState("");
+  const [videoMode, setVideoMode] = useState<VideoMode>("cinema");
+  const [karaokeEnabled, setKaraokeEnabled] = useState(true);
+  const [followLoading, setFollowLoading] = useState(false);
+  const [followError, setFollowError] = useState("");
+  const [followMsgs, setFollowMsgs] = useState<FollowUpMsg[]>([]);
+  const [ownerPayLink, setOwnerPayLink] = useState("");
+  const [cloudActive, setCloudActive] = useState(false);
   const [clips, setClips] = useState<MediaClip[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -496,7 +526,18 @@ export default function Home() {
       if (cfg.wa && cfg.wa !== "201098872363") setOwnerWhatsApp(cfg.wa);
       if (cfg.vf && cfg.vf !== "01098872363") setOwnerVodafone(cfg.vf);
       if (cfg.ip && cfg.ip !== "01098872363") setOwnerInstaPay(cfg.ip);
+      if (cfg.payLink) setOwnerPayLink(cfg.payLink);
     } catch {}
+    fetch("/api/license", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "status" }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.cloudEnabled) setCloudActive(true);
+      })
+      .catch(() => {});
 
     try {
       const codes = JSON.parse(localStorage.getItem("wamda_admin_codes") || "[]");
@@ -672,6 +713,8 @@ export default function Home() {
     setUgcError("");
     setAbWinner(null);
     setAbError("");
+    setFollowMsgs([]);
+    setFollowError("");
     const scriptText = (item.result.videoScript || []).map((s) => s.text).join(" . ");
     setVoiceScript(stripForSpeech(scriptText || item.result.variants?.[0]?.title || ""));
     setTab("studio");
@@ -738,7 +781,7 @@ export default function Home() {
       const res = await fetch("/api/generate-ad", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, offer, platform, angle, dialect }),
+        body: JSON.stringify({ productName, offer, platform, angle, dialect, adLang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "فشل توليد الإعلان");
@@ -915,6 +958,39 @@ export default function Home() {
     a.click();
     setLandingReadyMsg("✅ تم تحميل صفحة الهبوط الجاهزة!");
     setTimeout(() => setLandingReadyMsg(""), 3000);
+  };
+
+  const applyNichePreset = (preset: (typeof NICHE_PRESETS)[0]) => {
+    setActiveNiche(preset.id);
+    setPlatform(preset.platform);
+    setAngle(preset.angle);
+    setTheme(preset.theme);
+    setVoiceId(preset.voiceId);
+  };
+
+  const generateFollowUpSequence = async () => {
+    setFollowLoading(true);
+    setFollowError("");
+    try {
+      const res = await fetch("/api/followup-sequence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productName,
+          offer,
+          productLink: cleanLink,
+          dialect,
+          adLang,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر تجهيز رسائل المتابعة");
+      setFollowMsgs(Array.isArray(data.messages) ? data.messages : []);
+    } catch (err: unknown) {
+      setFollowError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+    } finally {
+      setFollowLoading(false);
+    }
   };
 
   const generateUgcScript = async () => {
@@ -1144,7 +1220,7 @@ export default function Home() {
         fetch("/api/generate-ad", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ productName, offer, platform, angle, dialect }),
+          body: JSON.stringify({ productName, offer, platform, angle, dialect, adLang }),
         }),
         fetch("/api/viral-hooks", {
           method: "POST",
@@ -1880,7 +1956,7 @@ export default function Home() {
       ctx.fillText(offer.trim().slice(0, 34), W / 2, 111);
     }
 
-    ctx.direction = "rtl";
+    ctx.direction = adLang === "en" ? "ltr" : "rtl";
     ctx.textAlign = "center";
     ctx.fillStyle = t.text;
     const titleSize = format === "square" ? 48 : format === "story" ? 60 : 54;
@@ -2171,37 +2247,64 @@ export default function Home() {
             const easeOut = 1 - Math.pow(1 - Math.min(1, localT * 3), 3);
 
             if (assets.length > 0) {
-              const curAsset = assets[sIdx % assets.length];
-              const prevAsset = assets[(sIdx - 1 + assets.length) % assets.length];
-              const transType = sIdx % 4;
-
-              if (sIdx > 0 && localT < 0.22) {
-                const p = localT / 0.22;
-                drawMediaCover(prevAsset, 1.08 + p * 0.12);
+              if (videoMode === "beforeAfter" && assets.length >= 2) {
+                const prog = (elapsed / mainSec) % 1;
+                const splitX = Math.round(W * (0.18 + 0.64 * (0.5 + 0.5 * Math.sin(prog * Math.PI * 2 - Math.PI / 2))));
+                drawMediaCover(assets[0], 1.06);
                 ctx.save();
-                if (transType === 0) {
-                  ctx.translate((1 - easeOut) * W, 0);
-                } else if (transType === 1) {
-                  ctx.beginPath();
-                  ctx.arc(W / 2, H / 2, easeOut * H * 0.85, 0, Math.PI * 2);
-                  ctx.clip();
-                } else if (transType === 2) {
-                  ctx.beginPath();
-                  ctx.moveTo(0, 0);
-                  ctx.lineTo(W * easeOut * 1.4, 0);
-                  ctx.lineTo(W * easeOut * 1.4 - 220, H);
-                  ctx.lineTo(0, H);
-                  ctx.closePath();
-                  ctx.clip();
-                } else {
-                  ctx.globalAlpha = easeOut;
-                }
-                drawMediaCover(curAsset, 1.18 - easeOut * 0.12);
+                ctx.beginPath();
+                ctx.rect(0, 0, splitX, H);
+                ctx.clip();
+                drawMediaCover(assets[1], 1.08);
                 ctx.restore();
+                // Glowing divider bar
+                ctx.fillStyle = "#fde047";
+                ctx.fillRect(splitX - 3, 0, 6, H);
+                ctx.direction = "rtl";
+                ctx.font = "bold 26px sans-serif";
+                ctx.fillStyle = "rgba(0,0,0,0.72)";
+                ctx.beginPath();
+                ctx.roundRect(28, 155, 130, 48, 24);
+                ctx.roundRect(W - 158, 155, 130, 48, 24);
+                ctx.fill();
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#4ade80";
+                ctx.fillText(adLang === "en" ? "AFTER ✓" : "بعد ✅", 93, 188);
+                ctx.fillStyle = "#fb7185";
+                ctx.fillText(adLang === "en" ? "BEFORE ✕" : "قبل ❌", W - 93, 188);
               } else {
-                const zoom = 1.04 + localT * 0.12;
-                const panX = (sIdx % 2 === 0 ? 1 : -1) * (localT - 0.5) * 28;
-                drawMediaCover(curAsset, zoom, panX, 0);
+                const curAsset = assets[sIdx % assets.length];
+                const prevAsset = assets[(sIdx - 1 + assets.length) % assets.length];
+                const transType = sIdx % 4;
+
+                if (sIdx > 0 && localT < 0.22) {
+                  const p = localT / 0.22;
+                  drawMediaCover(prevAsset, 1.08 + p * 0.12);
+                  ctx.save();
+                  if (transType === 0) {
+                    ctx.translate((1 - easeOut) * W, 0);
+                  } else if (transType === 1) {
+                    ctx.beginPath();
+                    ctx.arc(W / 2, H / 2, easeOut * H * 0.85, 0, Math.PI * 2);
+                    ctx.clip();
+                  } else if (transType === 2) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(W * easeOut * 1.4, 0);
+                    ctx.lineTo(W * easeOut * 1.4 - 220, H);
+                    ctx.lineTo(0, H);
+                    ctx.closePath();
+                    ctx.clip();
+                  } else {
+                    ctx.globalAlpha = easeOut;
+                  }
+                  drawMediaCover(curAsset, 1.18 - easeOut * 0.12);
+                  ctx.restore();
+                } else {
+                  const zoom = 1.04 + localT * 0.12;
+                  const panX = (sIdx % 2 === 0 ? 1 : -1) * (localT - 0.5) * 28;
+                  drawMediaCover(curAsset, zoom, panX, 0);
+                }
               }
             }
 
@@ -2264,15 +2367,20 @@ export default function Home() {
             ctx.lineWidth = 2.5;
             ctx.stroke();
 
-            ctx.fillStyle = "#ffffff";
+            ctx.direction = adLang === "en" ? "ltr" : "rtl";
             ctx.font = "bold 36px sans-serif";
             let ty = H - 290;
-            wrapLines(ctx, shownText, W - 140)
-              .slice(0, 3)
-              .forEach((ln) => {
-                ctx.fillText(ln, W / 2, ty);
-                ty += 52;
-              });
+            const activeWord = words[Math.max(0, visibleCount - 1)] || "";
+            const linesOut = wrapLines(ctx, shownText, W - 140).slice(0, 3);
+            linesOut.forEach((ln, li) => {
+              if (karaokeEnabled && li === linesOut.length - 1 && activeWord) {
+                ctx.fillStyle = "#fde047";
+              } else {
+                ctx.fillStyle = "#ffffff";
+              }
+              ctx.fillText(ln, W / 2, ty);
+              ty += 52;
+            });
 
             ctx.fillStyle = "rgba(255,255,255,0.2)";
             ctx.fillRect(0, H - 10, W, 10);
@@ -2346,12 +2454,29 @@ export default function Home() {
     }
   };
 
-  const activatePromo = () => {
+  const activatePromo = async () => {
     const code = promoCode.trim().toUpperCase();
     if (!code) {
       setPromoMsg("أدخل كود التفعيل أولاً");
       return;
     }
+
+    try {
+      const licRes = await fetch("/api/license", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify",
+          code,
+          deviceId: navigator.userAgent.slice(0, 48),
+        }),
+      });
+      const licData = await licRes.json();
+      if (!licRes.ok || !licData.valid) {
+        setPromoMsg(licData.error || "الكود غير صحيح، تأكد من كود التفعيل");
+        return;
+      }
+    } catch {}
 
     let usedCodes: string[] = [];
     try {
@@ -2420,6 +2545,11 @@ export default function Home() {
       lifetime: "LT",
     };
     const newCode = `WAMDA-${prefixMap[tier]}-${rand}`;
+    fetch("/api/license", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "register", code: newCode, tier, pin: "2026" }),
+    }).catch(() => {});
     setCustomCodes((prev) => {
       const next = [newCode, ...prev].slice(0, 40);
       localStorage.setItem("wamda_admin_codes", JSON.stringify(next));
@@ -2438,7 +2568,7 @@ export default function Home() {
   const saveAdminPaymentSettings = () => {
     localStorage.setItem(
       "wamda_pay_cfg",
-      JSON.stringify({ wa: ownerWhatsApp, vf: ownerVodafone, ip: ownerInstaPay })
+      JSON.stringify({ wa: ownerWhatsApp, vf: ownerVodafone, ip: ownerInstaPay, payLink: ownerPayLink })
     );
     setAdminSavedMsg("تم حفظ بيانات الدفع بنجاح ✅");
     setTimeout(() => setAdminSavedMsg(""), 2500);
@@ -2471,7 +2601,7 @@ export default function Home() {
               ✦
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V16 TITAN 👑</h1>
+              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V17 INFINITY ∞</h1>
               <p className="text-xs text-white/60">
                 {activePlan && isPro
                   ? activePlan.remaining === null
@@ -2940,6 +3070,16 @@ export default function Home() {
                   بعد التحويل، اضغط على زر واتساب تحت لإرسال صورة التحويل واستلام كود التفعيل خلال دقائق.
                 </p>
               </div>
+              {ownerPayLink && (
+                <a
+                  href={sanitizeUrl(ownerPayLink)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-black font-extrabold text-sm"
+                >
+                  💳 الدفع الفوري بالكارت / فوري (Paymob)
+                </a>
+              )}
               <a
                 href={`https://wa.me/${ownerWhatsApp.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
                   `السلام عليكم، عايز أشترك في ومضة ستوديو — باقة ${checkoutPlan.name} (${
@@ -3028,6 +3168,19 @@ export default function Home() {
                     dir="ltr"
                     className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-left"
                   />
+                  <input
+                    value={ownerPayLink}
+                    onChange={(e) => setOwnerPayLink(e.target.value)}
+                    placeholder="رابط الدفع بالكارت اختياري (Paymob / Kashier / Fawry)"
+                    dir="ltr"
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-left"
+                  />
+                  <div className="text-[11px] bg-black/40 px-3 py-2 rounded-xl border border-white/10 flex items-center justify-between">
+                    <span>☁️ حالة قفل الأكواد السحابي (Supabase):</span>
+                    <span className={cloudActive ? "text-emerald-300 font-bold" : "text-amber-300 font-bold"}>
+                      {cloudActive ? "متصل ✅" : "وضع محلي (جاهز للربط)"}
+                    </span>
+                  </div>
                   <button
                     onClick={saveAdminPaymentSettings}
                     className="w-full py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs"
@@ -3117,7 +3270,7 @@ export default function Home() {
           {/* V15 VIRAL GROWTH & TRUST BAR */}
           <div className="rounded-2xl bg-gradient-to-r from-purple-900/40 via-fuchsia-900/30 to-indigo-900/40 border border-purple-400/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div className="text-[11px] leading-snug">
-              <p className="font-extrabold text-purple-200">👑 12 محرك ذكاء اصطناعي — أقوى وكالة إعلانات عربية</p>
+              <p className="font-extrabold text-purple-200">∞ 14 محرك ذكاء اصطناعي — عربي وإنجليزي + قبل/بعد</p>
               <p className="text-[10px] text-white/60">فيديو بدون موسيقى • مذيع بشري • صفحة هبوط • كاروسيل</p>
             </div>
             {!isPro && (
@@ -3131,6 +3284,48 @@ export default function Home() {
             )}
           </div>
           <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
+            <div className="space-y-1.5 pb-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-white/70">🛍️ اختر مجالك (ضبط تلقائي):</span>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setAdLang("ar")}
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
+                      adLang === "ar" ? "bg-purple-600 text-white" : "bg-white/10 text-white/65"
+                    }`}
+                  >
+                    🇪🇬 عربي
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAdLang("en")}
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
+                      adLang === "en" ? "bg-cyan-500 text-black" : "bg-white/10 text-white/65"
+                    }`}
+                  >
+                    🇺🇸 English
+                  </button>
+                </div>
+              </div>
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {NICHE_PRESETS.map((np) => (
+                  <button
+                    key={np.id}
+                    type="button"
+                    onClick={() => applyNichePreset(np)}
+                    className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold shrink-0 border ${
+                      activeNiche === np.id
+                        ? "bg-purple-600 border-purple-400 text-white"
+                        : "bg-white/5 border-white/10 text-white/75"
+                    }`}
+                  >
+                    {np.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <h2 className="font-bold text-base">
               1. ارفع صور وفيديوهات المنتج (لحد 6 مشاهد)
             </h2>
@@ -3860,6 +4055,56 @@ export default function Home() {
                 )}
               </div>
 
+              {/* V17 INFINITY: WHATSAPP 4-MESSAGE FOLLOW-UP SEQUENCE */}
+              <div className="rounded-2xl bg-gradient-to-b from-teal-950/35 to-black border border-teal-500/35 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-sm">💬 سلسلة 4 رسائل متابعة واتساب (استرجاع المبيعات)</h3>
+                  <button
+                    type="button"
+                    onClick={generateFollowUpSequence}
+                    disabled={followLoading}
+                    className="px-3 py-1.5 rounded-xl bg-teal-500 text-black font-extrabold text-xs shrink-0 disabled:opacity-50"
+                  >
+                    {followLoading ? "⏳ جاري الكتابة..." : "⚡ اكتب 4 رسائل متابعة"}
+                  </button>
+                </div>
+                {followError && <p className="text-xs text-rose-400">⚠️ {followError}</p>}
+                {followMsgs.length > 0 && (
+                  <div className="space-y-2">
+                    {followMsgs.map((fm, i) => (
+                      <div
+                        key={i}
+                        className="bg-black/45 p-3 rounded-xl border border-white/10 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold text-teal-300">
+                            ⏰ {fm.timing} • {fm.goal}
+                          </span>
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              onClick={() => copyTextHelper(fm.text, `fu-${i}`)}
+                              className="text-[10px] px-2 py-0.5 rounded bg-white/10 font-bold"
+                            >
+                              {copiedTag === `fu-${i}` ? "✅ اتنسخ" : "نسخ"}
+                            </button>
+                            <a
+                              href={`https://wa.me/?text=${encodeURIComponent(fm.text)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[10px] px-2 py-0.5 rounded bg-emerald-600/40 text-emerald-200 font-bold"
+                            >
+                              واتساب
+                            </a>
+                          </div>
+                        </div>
+                        <p className="text-xs text-white/90 leading-relaxed">{fm.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* V14 ULTRA: LIVE AD PROFIT & ROAS CALCULATOR */}
               <div className="rounded-2xl bg-white/5 border border-white/10 overflow-hidden">
                 <button
@@ -4151,6 +4396,41 @@ export default function Home() {
                     )}
                   </div>
                 )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setVideoMode("cinema")}
+                    className={`py-2 rounded-xl text-[11px] font-bold border ${
+                      videoMode === "cinema"
+                        ? "bg-purple-600 border-purple-400 text-white"
+                        : "bg-white/5 border-white/10 text-white/70"
+                    }`}
+                  >
+                    🎬 مونتاج سينمائي
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVideoMode("beforeAfter")}
+                    className={`py-2 rounded-xl text-[11px] font-bold border ${
+                      videoMode === "beforeAfter"
+                        ? "bg-amber-400 border-amber-300 text-black font-extrabold"
+                        : "bg-white/5 border-white/10 text-white/70"
+                    }`}
+                  >
+                    ⚡ قبل وبعد (صورتين+)
+                  </button>
+                </div>
+
+                <label className="flex items-center justify-between bg-black/40 px-3 py-2 rounded-xl border border-white/10 text-xs font-bold cursor-pointer">
+                  <span>✨ كابشن كاريوكي أصفر (ستايل ترند تيك توك)</span>
+                  <input
+                    type="checkbox"
+                    checked={karaokeEnabled}
+                    onChange={(e) => setKaraokeEnabled(e.target.checked)}
+                    className="accent-amber-400 w-4 h-4"
+                  />
+                </label>
 
                 <div className="grid grid-cols-4 gap-1.5">
                   {(Object.keys(THEMES) as ThemeKey[]).map((k) => (

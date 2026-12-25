@@ -27,6 +27,12 @@ type WeekDayPlan = {
   caption: string;
 };
 type CloseReply = { friendlyReply: string; urgentReply: string };
+type MockupKey = "tiktok" | "instagram" | "facebook";
+type AdDoctorReport = {
+  scores: { hook: number; persuasion: number; clarity: number; cta: number };
+  verdict: string;
+  upgraded: { title: string; body: string; cta: string; score: number };
+};
 
 const QUICK_OBJECTIONS = [
   "السعر غالي شوية",
@@ -334,6 +340,18 @@ export default function Home() {
   const [calcPrice, setCalcPrice] = useState("250");
   const [calcCost, setCalcCost] = useState("80");
   const [calcAdBudget, setCalcAdBudget] = useState("300");
+
+  // V15 GOD MODE state: Autopilot, Vision Product-to-Ad, Live Social Mockup, AI Ad Doctor, Viral Referral
+  const [autopilotRunning, setAutopilotRunning] = useState(false);
+  const [autopilotStep, setAutopilotStep] = useState("");
+  const [visionLoading, setVisionLoading] = useState(false);
+  const [visionMsg, setVisionMsg] = useState("");
+  const [showMockup, setShowMockup] = useState(true);
+  const [mockupPlatform, setMockupPlatform] = useState<MockupKey>("tiktok");
+  const [doctorLoading, setDoctorLoading] = useState(false);
+  const [doctorError, setDoctorError] = useState("");
+  const [doctorReport, setDoctorReport] = useState<AdDoctorReport | null>(null);
+  const [refClaimed, setRefClaimed] = useState(false);
   const [clips, setClips] = useState<MediaClip[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -471,6 +489,7 @@ export default function Home() {
       if (savedLogo) setBrandLogo(savedLogo);
       const savedColor = localStorage.getItem("wamda_brand_color") || "";
       if (savedColor) setBrandColor(savedColor);
+      setRefClaimed(localStorage.getItem("wamda_ref_claimed") === "1");
     } catch {}
   }, []);
 
@@ -628,6 +647,8 @@ export default function Home() {
     setCarouselSlides([]);
     setWeekPlan([]);
     setWeekError("");
+    setDoctorReport(null);
+    setDoctorError("");
     const scriptText = (item.result.videoScript || []).map((s) => s.text).join(" . ");
     setVoiceScript(stripForSpeech(scriptText || item.result.variants?.[0]?.title || ""));
     setTab("studio");
@@ -871,6 +892,203 @@ export default function Home() {
     a.click();
     setLandingReadyMsg("✅ تم تحميل صفحة الهبوط الجاهزة!");
     setTimeout(() => setLandingReadyMsg(""), 3000);
+  };
+
+  const analyzeProductPhoto = async () => {
+    const firstImg = clips.find((c) => c.type === "image");
+    if (!firstImg) {
+      setVisionMsg("⚠️ ارفع صورة منتج فوق الأول");
+      return;
+    }
+    setVisionLoading(true);
+    setVisionMsg("");
+    try {
+      const b64 = await new Promise<string>((resolve, reject) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = () => {
+          const maxSide = 768;
+          const sc = Math.min(1, maxSide / Math.max(im.naturalWidth, im.naturalHeight));
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(im.naturalWidth * sc));
+          c.height = Math.max(1, Math.round(im.naturalHeight * sc));
+          const cx = c.getContext("2d");
+          if (!cx) return reject(new Error("تعذر قراءة الصورة"));
+          cx.drawImage(im, 0, 0, c.width, c.height);
+          const dataUrl = c.toDataURL("image/jpeg", 0.82);
+          resolve(dataUrl.split(",")[1] || "");
+        };
+        im.onerror = () => reject(new Error("تعذر تحميل الصورة"));
+        im.src = firstImg.url;
+      });
+
+      const res = await fetch("/api/vision-product", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64: b64, imageMimeType: "image/jpeg" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر تحليل الصورة");
+      if (data.productName) setProductName(data.productName);
+      if (data.offer) setOffer(data.offer);
+      if (data.angle) setAngle(data.angle);
+      setVisionMsg("✅ الذكاء الاصطناعي قرأ صورة منتجك وملى الخانات تلقائياً!");
+      setTimeout(() => setVisionMsg(""), 3500);
+    } catch (err: unknown) {
+      setVisionMsg(err instanceof Error ? `⚠️ ${err.message}` : "⚠️ تعذر قراءة الصورة");
+    } finally {
+      setVisionLoading(false);
+    }
+  };
+
+  const runFullAutopilot = async () => {
+    if (!productName.trim()) {
+      setError("اكتب اسم المنتج أو التطبيق الأول");
+      return;
+    }
+    const planExpired = Boolean(activePlan?.expiresAt && Date.now() >= activePlan.expiresAt);
+    const planOut = Boolean(activePlan && activePlan.remaining !== null && activePlan.remaining <= 0);
+    const hasActivePaidPlan = Boolean(activePlan && !planExpired && !planOut);
+    if (!hasActivePaidPlan && freeLeft <= 0) {
+      setTab("pricing");
+      return;
+    }
+
+    setAutopilotRunning(true);
+    setAutopilotStep("⚡ جاري إطلاق 4 محركات AI معاً (إعلان + 10 هوكات + استهداف + خطة أسبوع)...");
+    setError("");
+    setDoctorReport(null);
+    try {
+      const [adRes, hooksRes, planRes, weekRes] = await Promise.all([
+        fetch("/api/generate-ad", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productName, offer, platform, angle, dialect }),
+        }),
+        fetch("/api/viral-hooks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productName, offer, platform, dialect }),
+        }),
+        fetch("/api/campaign-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productName, offer, platform }),
+        }),
+        fetch("/api/week-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productName, offer, platform, dialect }),
+        }),
+      ]);
+
+      const adData = await adRes.json();
+      if (!adRes.ok) throw new Error(adData.error || "فشل توليد الحملة");
+      setResult(adData);
+      setSelectedIdx(0);
+      const scriptFromVideo = Array.isArray(adData.videoScript)
+        ? adData.videoScript.map((s: ScriptLine) => s.text).join(" . ")
+        : "";
+      const firstVar = adData.variants?.[0];
+      setVoiceScript(
+        stripForSpeech(
+          scriptFromVideo ||
+            (firstVar ? `${firstVar.title} . ${firstVar.body} . ${firstVar.cta}` : productName)
+        )
+      );
+      saveCampaignToVault(productName, offer, productLink, platform, adData);
+
+      try {
+        const hData = await hooksRes.json();
+        if (hooksRes.ok && Array.isArray(hData.hooks)) setViralHooks(hData.hooks);
+      } catch {}
+      try {
+        const pData = await planRes.json();
+        if (planRes.ok && pData.targeting) setCampaignPlan(pData);
+      } catch {}
+      try {
+        const wData = await weekRes.json();
+        if (weekRes.ok && Array.isArray(wData.days)) setWeekPlan(wData.days);
+      } catch {}
+
+      if (activePlan && (!activePlan.expiresAt || Date.now() < activePlan.expiresAt)) {
+        if (activePlan.remaining !== null) {
+          const nextRem = Math.max(0, activePlan.remaining - 1);
+          const updatedPlan: ActivePlan = { ...activePlan, remaining: nextRem };
+          setActivePlan(updatedPlan);
+          localStorage.setItem("wamda_plan_v12", JSON.stringify(updatedPlan));
+          if (nextRem <= 0) setIsPro(false);
+        }
+      } else {
+        const nextLeft = Math.max(0, freeLeft - 1);
+        setFreeLeft(nextLeft);
+        localStorage.setItem("wamda_free_left", String(nextLeft));
+      }
+      setAutopilotStep("✅ تم تجهيز حملة الوكالة الكاملة بنجاح!");
+      setTimeout(() => setAutopilotStep(""), 3500);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "حدث خطأ في الطيار الآلي");
+      setAutopilotStep("");
+    } finally {
+      setAutopilotRunning(false);
+    }
+  };
+
+  const runAdDoctor = async () => {
+    if (!activeVariant) return;
+    setDoctorLoading(true);
+    setDoctorError("");
+    try {
+      const res = await fetch("/api/ad-doctor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: activeVariant.title,
+          body: activeVariant.body,
+          cta: activeVariant.cta,
+          productName,
+          offer,
+          dialect,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر فحص الإعلان");
+      setDoctorReport(data);
+    } catch (err: unknown) {
+      setDoctorError(err instanceof Error ? err.message : "حدث خطأ في الفحص");
+    } finally {
+      setDoctorLoading(false);
+    }
+  };
+
+  const applyDoctorUpgrade = () => {
+    if (!doctorReport?.upgraded || !result) return;
+    const up = doctorReport.upgraded;
+    const nextVars = result.variants.map((v, i) =>
+      i === selectedIdx
+        ? { ...v, title: up.title, body: up.body, cta: up.cta, score: up.score || 98 }
+        : v
+    );
+    setResult({ ...result, variants: nextVars });
+    setVoiceScript(stripForSpeech(`${up.title} . ${up.body} . ${up.cta}`));
+    voiceBytesRef.current = null;
+    setVoiceAudioUrl("");
+  };
+
+  const claimReferralBonus = () => {
+    const shareText = encodeURIComponent(
+      "جرب ومضة ستوديو PRO — بيعمل إعلانات تيك توك وفيسبوك وبوسترات وفيديو بمذيع بشري في ثواني 🔥👇\nhttps://wamda-ad-studio.vercel.app"
+    );
+    window.open(`https://wa.me/?text=${shareText}`, "_blank", "noopener,noreferrer");
+    if (!refClaimed) {
+      const next = freeLeft + 2;
+      setFreeLeft(next);
+      setRefClaimed(true);
+      try {
+        localStorage.setItem("wamda_free_left", String(next));
+        localStorage.setItem("wamda_ref_claimed", "1");
+      } catch {}
+    }
   };
 
   const generateCarouselSlides = async () => {
@@ -2072,7 +2290,7 @@ export default function Home() {
               ✦
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V14 ULTRA</h1>
+              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V15 ⚡</h1>
               <p className="text-xs text-white/60">
                 {activePlan && isPro
                   ? activePlan.remaining === null
@@ -2658,6 +2876,22 @@ export default function Home() {
       {/* TAB 1: MAIN AD STUDIO */}
       {tab === "studio" && (
         <section className="max-w-2xl mx-auto p-4 space-y-5">
+          {/* V15 VIRAL GROWTH & TRUST BAR */}
+          <div className="rounded-2xl bg-gradient-to-r from-purple-900/40 via-fuchsia-900/30 to-indigo-900/40 border border-purple-400/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div className="text-[11px] leading-snug">
+              <p className="font-extrabold text-purple-200">🚀 10 محركات ذكاء اصطناعي في مكان واحد</p>
+              <p className="text-[10px] text-white/60">فيديو بدون موسيقى • مذيع بشري • صفحة هبوط • كاروسيل</p>
+            </div>
+            {!isPro && (
+              <button
+                type="button"
+                onClick={claimReferralBonus}
+                className="px-2.5 py-1.5 rounded-xl bg-amber-400 text-black font-extrabold text-[10px] shrink-0"
+              >
+                {refClaimed ? "🎁 شارك التطبيق" : "🎁 شارك واكسب +2 مجاناً"}
+              </button>
+            )}
+          </div>
           <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
             <h2 className="font-bold text-base">
               1. ارفع صور وفيديوهات المنتج (لحد 6 مشاهد)
@@ -2672,6 +2906,24 @@ export default function Home() {
                 className="hidden"
               />
             </label>
+
+            {clips.some((c) => c.type === "image") && (
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={analyzeProductPhoto}
+                  disabled={visionLoading}
+                  className="w-full py-2 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-bold disabled:opacity-50"
+                >
+                  {visionLoading
+                    ? "👁️ جاري قراءة صورة المنتج بالذكاء الاصطناعي..."
+                    : "👁️ اقرأ صورة المنتج واملى البيانات تلقائياً (AI Vision)"}
+                </button>
+                {visionMsg && (
+                  <p className="text-[11px] text-emerald-300 font-bold">{visionMsg}</p>
+                )}
+              </div>
+            )}
 
             {clips.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
@@ -2874,13 +3126,27 @@ export default function Home() {
 
             {error && <p className="text-xs text-rose-400">{error}</p>}
 
-            <button
-              onClick={generateAd}
-              disabled={loading}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 font-bold text-sm disabled:opacity-50"
-            >
-              {loading ? "جاري كتابة الحملة الإعلانية..." : "✨ ولّد الحملة الإعلانية الآن"}
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                onClick={generateAd}
+                disabled={loading || autopilotRunning}
+                className="w-full py-3 rounded-xl bg-white/10 border border-white/15 font-bold text-xs disabled:opacity-50"
+              >
+                {loading ? "⏳ جاري كتابة الإعلان..." : "✨ توليد سريع للإعلان فقط"}
+              </button>
+              <button
+                onClick={runFullAutopilot}
+                disabled={loading || autopilotRunning}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-amber-500 font-extrabold text-xs shadow-lg shadow-purple-500/25 disabled:opacity-50"
+              >
+                {autopilotRunning
+                  ? "⚡ الطيار الآلي شغّال..."
+                  : "🚀 الطيار الآلي: حملة كاملة بضغطة واحدة"}
+              </button>
+            </div>
+            {autopilotStep && (
+              <p className="text-xs text-amber-300 font-bold text-center">{autopilotStep}</p>
+            )}
           </div>
 
           {result && activeVariant && (
@@ -2899,6 +3165,154 @@ export default function Home() {
                     نسخة #{i + 1} (تقييم {v.score}%)
                   </button>
                 ))}
+              </div>
+
+              {/* V15 LIVE SOCIAL AD MOCKUP PREVIEW */}
+              <div className="rounded-2xl bg-black/60 border border-white/15 p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowMockup((v) => !v)}
+                    className="text-xs font-extrabold text-cyan-300"
+                  >
+                    📱 معاينة الإعلان الحية {showMockup ? "▲" : "▼"}
+                  </button>
+                  <div className="flex gap-1">
+                    {(
+                      [
+                        { id: "tiktok", label: "TikTok" },
+                        { id: "instagram", label: "Instagram" },
+                        { id: "facebook", label: "Facebook" },
+                      ] as Array<{ id: MockupKey; label: string }>
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => {
+                          setMockupPlatform(m.id);
+                          setShowMockup(true);
+                        }}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold ${
+                          mockupPlatform === m.id
+                            ? "bg-cyan-500 text-black"
+                            : "bg-white/10 text-white/70"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {showMockup && (() => {
+                  const previewImg = clips.find((c) => c.type === "image")?.url || "";
+                  const accent = brandColor || THEMES[theme].accent;
+                  return (
+                    <div className="mx-auto max-w-[300px] rounded-[24px] overflow-hidden border border-white/20 bg-[#0d0b16] shadow-2xl">
+                      <div className="px-3 py-2 flex items-center justify-between border-b border-white/10 bg-black/50">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {brandLogo ? (
+                            <img src={brandLogo} alt="" className="w-7 h-7 rounded-full object-contain bg-white/10 p-0.5" />
+                          ) : (
+                            <div className="w-7 h-7 rounded-full bg-purple-600 flex items-center justify-center text-xs font-bold">✦</div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold truncate">{productName.slice(0, 22)}</p>
+                            <p className="text-[9px] text-white/50">
+                              مموّل • {mockupPlatform === "tiktok" ? "تيك توك" : mockupPlatform === "instagram" ? "إنستجرام" : "فيسبوك"}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] text-white/50">•••</span>
+                      </div>
+                      <div className="relative bg-gradient-to-br from-purple-950 to-black aspect-[4/5] flex items-end">
+                        {previewImg && (
+                          <img src={previewImg} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+                        {mockupPlatform === "tiktok" && (
+                          <div className="absolute left-2.5 bottom-16 flex flex-col items-center gap-2 text-[10px] font-bold">
+                            <span>❤️ 4.8K</span>
+                            <span>💬 312</span>
+                            <span>↗️ 940</span>
+                          </div>
+                        )}
+                        <div className="relative z-10 p-3 space-y-1.5 w-full">
+                          {offer && (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-black/65 text-amber-300 border border-amber-400/40">
+                              🔥 {offer.slice(0, 32)}
+                            </span>
+                          )}
+                          <p className="text-xs font-extrabold leading-snug">{activeVariant.title}</p>
+                          <p className="text-[10px] text-white/80 line-clamp-2">{activeVariant.body}</p>
+                          <div
+                            className="w-full text-center py-2 rounded-xl text-[11px] font-extrabold text-white"
+                            style={{ backgroundColor: accent }}
+                          >
+                            {activeVariant.cta} ←
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* V15 AI AD DOCTOR */}
+              <div className="rounded-2xl bg-gradient-to-b from-amber-950/35 to-black border border-amber-500/35 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-sm">🩺 دكتور الإعلانات (فحص وتطوير لـ 98%)</h3>
+                  <button
+                    type="button"
+                    onClick={runAdDoctor}
+                    disabled={doctorLoading}
+                    className="px-3 py-1.5 rounded-xl bg-amber-400 text-black font-extrabold text-xs shrink-0 disabled:opacity-50"
+                  >
+                    {doctorLoading ? "⏳ جاري الفحص..." : "🩺 افحص وطوّر الإعلان"}
+                  </button>
+                </div>
+                {doctorError && <p className="text-xs text-rose-400">⚠️ {doctorError}</p>}
+                {doctorReport && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      {[
+                        { label: "قوة الهوك", val: doctorReport.scores?.hook || 88 },
+                        { label: "الإقناع البيعي", val: doctorReport.scores?.persuasion || 86 },
+                        { label: "الوضوح", val: doctorReport.scores?.clarity || 91 },
+                        { label: "قوة زر الشراء", val: doctorReport.scores?.cta || 87 },
+                      ].map((m) => (
+                        <div key={m.label} className="bg-black/45 p-2 rounded-xl border border-white/10 space-y-1">
+                          <div className="flex justify-between font-bold">
+                            <span className="text-white/75">{m.label}</span>
+                            <span className="text-amber-300">{m.val}%</span>
+                          </div>
+                          <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400"
+                              style={{ width: `${Math.min(100, m.val)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-amber-200 leading-relaxed">💡 {doctorReport.verdict}</p>
+                    {doctorReport.upgraded && (
+                      <div className="bg-emerald-950/35 border border-emerald-500/35 rounded-xl p-3 space-y-1.5">
+                        <p className="text-[11px] font-extrabold text-emerald-300">
+                          ✨ النسخة المطوّرة ({doctorReport.upgraded.score || 98}%):
+                        </p>
+                        <p className="text-xs font-bold">{doctorReport.upgraded.title}</p>
+                        <p className="text-xs text-white/85">{doctorReport.upgraded.body}</p>
+                        <button
+                          type="button"
+                          onClick={applyDoctorUpgrade}
+                          className="w-full mt-1 py-2 rounded-xl bg-emerald-500 text-black font-extrabold text-xs"
+                        >
+                          ⚡ اعتمد النسخة المطوّرة فوراً
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">

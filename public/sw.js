@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v35-longvideo";
+const CACHE_NAME = "wamda-pro-v36-script-motion";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

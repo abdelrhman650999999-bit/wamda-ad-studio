@@ -5,6 +5,7 @@ import MotionGraphicsStudio from "../components/MotionGraphicsStudio";
 import CinemaMontageStudio from "../components/CinemaMontageStudio";
 import TitanPowerSuite from "../components/TitanPowerSuite";
 import LongFormVideoStudio from "../components/LongFormVideoStudio";
+import ScriptToMotionStudio from "../components/ScriptToMotionStudio";
 
 type Variant = {
   title: string;
@@ -534,7 +535,7 @@ export default function Home() {
 
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
-  const [photoStudioTab, setPhotoStudioTab] = useState<"longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("longvideo");
+  const [photoStudioTab, setPhotoStudioTab] = useState<"scriptmotion" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("scriptmotion");
   const [socialProofPopups, setSocialProofPopups] = useState(true);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewTick, setPreviewTick] = useState(0);
@@ -4750,8 +4751,22 @@ ${tags}`;
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
         <section className="max-w-xl mx-auto p-4 space-y-4">
-          {/* V35 AI LONG-FORM VIDEO + TITAN + MONTAGE + MOTION + PORTRAIT + 3D PRO LAB */}
-          <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-white/[0.05] border border-white/15">
+          {/* V36 YOUTUBE SCRIPT-TO-MOTION GRAPHICS + FULL PRO LAB HUB */}
+          <div className="p-1.5 rounded-2xl bg-white/[0.05] border border-white/15 space-y-1.5">
+            <button
+              type="button"
+              onClick={() => setPhotoStudioTab("scriptmotion")}
+              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black transition active:scale-[0.98] ${
+                photoStudioTab === "scriptmotion"
+                  ? "bg-gradient-to-r from-sky-500 via-indigo-500 to-amber-500 text-white shadow-lg"
+                  : "bg-white/[0.04] text-white/75 hover:text-white"
+              }`}
+            >
+              {isEn
+                ? "📜 YouTube Script → Motion Graphics (2–30+ Min)"
+                : "📜 حوّل أي اسكربت → فيديو موشن جرافيك يوتيوب (2–30 دقيقة)"}
+            </button>
+          <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
               onClick={() => setPhotoStudioTab("longvideo")}
@@ -4819,6 +4834,14 @@ ${tags}`;
               {isEn ? "🛍️ 3D Studio" : "🛍️ منتجات 3D"}
             </button>
           </div>
+
+          </div>
+
+          {photoStudioTab === "scriptmotion" && (
+            <StudioErrorBoundary>
+              <ScriptToMotionStudio isEn={isEn} adLang={adLang} />
+            </StudioErrorBoundary>
+          )}
 
           {photoStudioTab === "longvideo" && (
             <StudioErrorBoundary>

@@ -1,0 +1,103 @@
+import { NextRequest, NextResponse } from "next/server";
+import { GoogleGenerativeAI } from "@google/generative-ai";
+
+export async function POST(req: NextRequest) {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json({ error: "GEMINI_API_KEY missing" }, { status: 500 });
+    }
+    const { chunks, adLang, channelStyle } = await req.json();
+    if (!Array.isArray(chunks) || chunks.length === 0) {
+      return NextResponse.json({ error: "No script chunks provided" }, { status: 400 });
+    }
+    const isEn = adLang === "en";
+    const safeChunks: string[] = chunks.slice(0, 12).map((c: unknown) => String(c || "").trim());
+
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({
+      model: "gemini-3.5-flash-lite",
+      generationConfig: { responseMimeType: "application/json" },
+    });
+
+    const numberedInput = safeChunks
+      .map((txt, idx) => `Scene ${idx + 1}: ${txt}`)
+      .join("\n\n");
+
+    const prompt = isEn
+      ? `You are an elite YouTube Motion Graphics Art Director (Kurzgesagt, Vox, Apple Keynote style).
+I will give you ${safeChunks.length} sequential narration segments from a user's YouTube script.
+Design a visually diverse, high-retention Motion Graphics visual storyboard for EVERY segment.
+Channel Style: ${channelStyle || "kurzgesagt"}
+
+Input Script Segments:
+${numberedInput}
+
+Return ONLY valid JSON:
+{
+  "scenes": [
+    {
+      "layout": "heroStat",
+      "icon": "🚀",
+      "kicker": "SHORT TAG (2-3 WORDS)",
+      "headline": "Punchy visual headline (3-6 words)",
+      "bullets": ["Point 1 (4-8 words)", "Point 2 (4-8 words)", "Point 3 (4-8 words)"],
+      "statValue": "85%",
+      "statLabel": "Short metric label",
+      "chartValues": [28, 52, 76, 98],
+      "compareLeft": "Old Way / Myth",
+      "compareRight": "New Way / Fact"
+    }
+  ]
+}
+Rules:
+- Return EXACTLY ${safeChunks.length} items in "scenes" in the exact same order.
+- Rotate "layout" across consecutive scenes so the video looks dynamic and never repetitive! Allowed layouts: "heroStat", "barChart", "processFlow", "splitCompare", "quoteSpotlight", "bulletReveal".
+- Extract real numbers/dates from each segment for "statValue" whenever present; otherwise use a strong symbolic metric (e.g., "3X", "#1", "100%").
+- Keep all on-screen text super clean, concise, and readable on YouTube 16:9 screens.`
+      : `أنت مخرج موشن جرافيك عالمي متخصص في قنوات يوتيوب الموشن جرافيك الكبرى (بمستوى Kurzgesagt و Vox و Apple Keynote).
+سأعطيك ${safeChunks.length} فقرات متتالية من اسكربت يوتيوب حقيقي كتبه المستخدم.
+صمّم لكل فقرة مشهداً بصرياً احترافياً ومتنوعاً للغاية يحوّل الكلام إلى رسوم متحركة وإنفوجرافيك يشد المشاهد طوال الفيديو.
+ستايل القناة: ${channelStyle || "kurzgesagt"}
+
+فقرات الاسكربت:
+${numberedInput}
+
+أرجع JSON فقط بهذا الشكل الدقيق:
+{
+  "scenes": [
+    {
+      "layout": "heroStat",
+      "icon": "🚀",
+      "kicker": "وسم قصير (كلمتين)",
+      "headline": "عنوان بصري خاطف (3 إلى 6 كلمات)",
+      "bullets": ["نقطة بصرية 1 (4-8 كلمات)", "نقطة بصرية 2 (4-8 كلمات)", "نقطة بصرية 3 (4-8 كلمات)"],
+      "statValue": "85%",
+      "statLabel": "وصف قصير للرقم",
+      "chartValues": [30, 54, 78, 96],
+      "compareLeft": "الطريقة القديمة / الخطأ",
+      "compareRight": "الطريقة الصحيحة / الحل"
+    }
+  ]
+}
+القواعد:
+- أرجع ${safeChunks.length} عناصر بالضبط داخل "scenes" بنفس الترتيب.
+- نوّع قيمة "layout" بين المشاهد المتتالية حتى لا يتكرر الشكل أبداً! القيم المسموحة فقط: "heroStat", "barChart", "processFlow", "splitCompare", "quoteSpotlight", "bulletReveal".
+- استخرج أي أرقام أو تواريخ حقيقية من الفقرة في "statValue"، وإن لم يوجد رقم استخدم رمزاً قوياً مناسباً (مثل "3X" أو "#1" أو "100%").
+- اكتب النصوص باللغة العربية الواضحة المختصرة المناسبة لشاشة يوتيوب.`;
+
+    const res = await model.generateContent(prompt);
+    const raw = res.response
+      .text()
+      .trim()
+      .replace(/^```json\s*/i, "")
+      .replace(/```$/i, "")
+      .trim();
+    return NextResponse.json(JSON.parse(raw));
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Script-to-motion failed" },
+      { status: 500 }
+    );
+  }
+}

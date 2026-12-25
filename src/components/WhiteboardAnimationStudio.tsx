@@ -36,8 +36,16 @@ import {
   drawStyledSubtitlesV51,
 } from "../lib/cinemaUpgradesV51";
 import { consumePendingStudioScript, loadBrandBrain } from "../lib/brandBrain";
+import {
+  BoardLayoutKey,
+  BOARD_LAYOUT_CYCLE,
+  drawUltraStudioAtmosphere,
+  drawAiArtWithPenReveal,
+  drawSceneNumberStamp,
+  drawSpecialWhiteboardLayoutV56,
+} from "../lib/whiteboardUltraFxV56";
 
-type BoardThemeKey = "whiteboard" | "notebook" | "chalkboard" | "blueprint";
+type BoardThemeKey = "whiteboard" | "notebook" | "chalkboard" | "blueprint" | "kraftPaper" | "neonGlass";
 
 type BoardTheme = {
   ar: string;
@@ -114,6 +122,36 @@ const BOARD_THEMES: Record<BoardThemeKey, BoardTheme> = {
     lineColor: "rgba(186, 230, 253, 0.14)",
     stickyBg: "#38bdf8",
     stickyText: "#082f49",
+    isDark: true,
+  },
+  kraftPaper: {
+    ar: "ورق كرافت (After Skool)",
+    en: "Kraft Paper",
+    badge: "📜",
+    bg1: "#f3e5c8",
+    bg2: "#e2cca2",
+    ink: "#26170c",
+    inkSub: "#5c4028",
+    accent: "#b91c1c",
+    highlight: "rgba(245, 158, 11, 0.36)",
+    lineColor: "rgba(120, 82, 42, 0.14)",
+    stickyBg: "#fef08a",
+    stickyText: "#26170c",
+    isDark: false,
+  },
+  neonGlass: {
+    ar: "زجاج نيون (TED Lightboard)",
+    en: "Neon Lightboard",
+    badge: "🌌",
+    bg1: "#070b1a",
+    bg2: "#03050d",
+    ink: "#f8fafc",
+    inkSub: "#94a3b8",
+    accent: "#38bdf8",
+    highlight: "rgba(56, 189, 248, 0.28)",
+    lineColor: "rgba(56, 189, 248, 0.12)",
+    stickyBg: "#22d3ee",
+    stickyText: "#020617",
     isDark: true,
   },
 };
@@ -358,6 +396,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
   const [subtitlesOn, setSubtitlesOn] = useState(true);
   const [transitionStyle, setTransitionStyle] = useState<TransitionStyleKey>("auto");
   const [captionStyle, setCaptionStyle] = useState<CaptionStyleKey>("hormozi");
+  const [boardLayout, setBoardLayout] = useState<BoardLayoutKey>("auto");
   const [showTalkingAvatar, setShowTalkingAvatar] = useState(true);
   const [showChapterBar, setShowChapterBar] = useState(true);
   const [generatingSceneArt, setGeneratingSceneArt] = useState(false);
@@ -754,8 +793,18 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       ctx.moveTo(mx, 0);
       ctx.lineTo(mx, H);
       ctx.stroke();
-    } else if (boardKey === "blueprint" || boardKey === "whiteboard") {
-      const step = boardKey === "blueprint" ? 48 : 72;
+    } else if (boardKey === "kraftPaper") {
+      // Subtle warm vintage dot-grid for After Skool craft feel
+      ctx.fillStyle = th.lineColor;
+      for (let x = 36; x < W; x += 56) {
+        for (let y = 36; y < H; y += 56) {
+          ctx.beginPath();
+          ctx.arc(x, y, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (boardKey === "blueprint" || boardKey === "whiteboard" || boardKey === "neonGlass") {
+      const step = boardKey === "blueprint" ? 48 : boardKey === "neonGlass" ? 56 : 72;
       for (let x = 0; x < W; x += step) {
         ctx.beginPath();
         ctx.moveTo(x, 0);
@@ -770,10 +819,11 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       }
     }
 
-    // Subtle wooden/metal whiteboard outer border frame
+    // Subtle wooden/metal whiteboard outer border frame + V56 Studio Desk-Lamp & Living Ink Sparks
     ctx.strokeStyle = th.isDark ? "rgba(255,255,255,0.12)" : "rgba(15,23,42,0.12)";
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, W - 10, H - 10);
+    drawUltraStudioAtmosphere(ctx, W, H, globalSec, moodAccent, th.isDark, boardKey === "neonGlass");
 
     // 2. Top Progress Bar + Channel Handle (Reels 9:16 Safe-Zone Margins!)
     const padX = Math.round(W * (isWide ? 0.05 : 0.075));
@@ -799,6 +849,39 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     applyCinemaCamera(ctx, W, H, localT, sDur, sIdx);
     applyCinematicTransition(ctx, W, H, localT, sIdx, transitionStyle, moodAccent);
 
+    // V56: Kinetic Scene Number Stamp (01, 02, 03...) + 6 Dynamic Whiteboard Layouts
+    drawSceneNumberStamp(ctx, W, H, sIdx, localT, moodAccent, th.isDark);
+    const activeLayout: BoardLayoutKey =
+      boardLayout === "auto"
+        ? BOARD_LAYOUT_CYCLE[sIdx % BOARD_LAYOUT_CYCLE.length]
+        : boardLayout;
+    const pinnedImgPre = getCachedImg(sc.photoDataUrl);
+    const hasPinnedImg = Boolean(
+      pinnedImgPre && pinnedImgPre.complete && pinnedImgPre.naturalWidth > 0
+    );
+    const useSpecialLayout =
+      activeLayout !== "classic" && (!hasPinnedImg || boardLayout !== "auto");
+    const handledSpecial = useSpecialLayout
+      ? drawSpecialWhiteboardLayoutV56(
+          ctx,
+          W,
+          H,
+          activeLayout,
+          sc.title || "",
+          sc.points || [],
+          sc.callout || "",
+          localT,
+          globalSec,
+          moodAccent,
+          th.ink,
+          th.inkSub,
+          th.highlight,
+          th.isDark,
+          boardKey === "neonGlass"
+        )
+      : false;
+
+    if (!handledSpecial) {
     // 3. Animated Drawing Phases inside Scene
     // Phase A (0.0 -> 2.1s): Progressive Hand-Drawn Doodle
     // Phase B (1.6 -> 3.0s): Highlighter Sweep + Hand-Written Title
@@ -834,27 +917,24 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       isWide
     );
 
-    // Optional Pinned Polaroid Photo if uploaded for this scene, otherwise Progressive Hand-Drawn Doodle!
-    const pinnedImg = getCachedImg(sc.photoDataUrl);
+    // Optional AI Art / Pinned Polaroid Photo with V56 Progressive Pen-Reveal + Watercolor Wash!
+    const pinnedImg = pinnedImgPre;
     if (pinnedImg && pinnedImg.complete && pinnedImg.naturalWidth > 0) {
-      const pw = doodleSize * 1.05;
-      const ph = doodleSize * 0.92;
-      const px = doodleCx - pw / 2;
-      const py = doodleCy - ph / 2;
-      ctx.save();
-      ctx.translate(doodleCx, doodleCy);
-      ctx.rotate(-0.04);
-      ctx.scale(0.85 + 0.15 * doodleP, 0.85 + 0.15 * doodleP);
-      ctx.shadowColor = "rgba(0,0,0,0.25)";
-      ctx.shadowBlur = 22;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(-pw / 2, -ph / 2, pw, ph + 28);
-      ctx.shadowColor = "transparent";
-      ctx.drawImage(pinnedImg, -pw / 2 + 12, -ph / 2 + 12, pw - 24, ph - 16);
-      // Masking tape strip on top
-      ctx.fillStyle = "rgba(253, 224, 71, 0.78)";
-      ctx.fillRect(-38, -ph / 2 - 10, 76, 20);
-      ctx.restore();
+      const artRes = drawAiArtWithPenReveal(
+        ctx,
+        pinnedImg,
+        doodleCx,
+        doodleCy,
+        doodleSize,
+        doodleP,
+        moodAccent,
+        globalSec
+      );
+      if (artRes.active) {
+        handX = artRes.handX;
+        handY = artRes.handY;
+        handActive = true;
+      }
     } else {
       const dRes = drawProgressiveDoodle(
         ctx,
@@ -1001,6 +1081,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     if (showHand && handActive) {
       drawMarkerHand(ctx, handX, handY, Math.min(W, H) / 760, moodAccent, globalSec);
     }
+    } // end if (!handledSpecial)
 
     ctx.restore(); // end exitAlpha
 
@@ -1527,7 +1608,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
 
       {/* 4 BOARD SURFACES + SCENE EDITOR */}
       <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {(Object.keys(BOARD_THEMES) as BoardThemeKey[]).map((k) => (
             <button
               key={k}
@@ -1710,7 +1791,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
         <div className="rounded-2xl bg-gradient-to-br from-fuchsia-950/40 via-slate-900/60 to-sky-950/40 border border-fuchsia-400/25 p-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-black text-fuchsia-200">
-              {isEn ? "✨ V51 Cinema Pro Controls" : "✨ تطويرات V51 السينمائية"}
+              {isEn ? "✨ V56 Ultra Animation Master" : "✨ محرك V56 للانيميشن المبهر"}
             </span>
             <button
               type="button"
@@ -1723,6 +1804,33 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
                 : (isEn ? "🎨 AI Draw All Scenes" : "🎨 ارسم المشاهد بالـ AI")}
             </button>
           </div>
+          <select
+            value={boardLayout}
+            onChange={(e) => setBoardLayout(e.target.value as BoardLayoutKey)}
+            className="w-full rounded-lg bg-black/45 border border-fuchsia-400/35 px-2.5 py-1.5 text-[11px] font-black text-fuchsia-100"
+          >
+            <option value="auto" className="bg-slate-900">
+              {isEn ? "🎬 Smart Auto-Cycle (All 6 Pro Layouts)" : "🎬 تبديل ذكي تلقائي (كل الـ 6 قوالب المبهرة)"}
+            </option>
+            <option value="classic" className="bg-slate-900">
+              {isEn ? "🖍️ Classic Sketch + Hand Drawing" : "🖍️ سبورة كلاسيك + يد ترسم"}
+            </option>
+            <option value="mindMap" className="bg-slate-900">
+              {isEn ? "🧠 Mind Map (Radial Branches)" : "🧠 خريطة ذهنية متفرعة (Mind Map)"}
+            </option>
+            <option value="splitVs" className="bg-slate-900">
+              {isEn ? "⚔️ Split VS Comparison (Wrong vs Right)" : "⚔️ مقارنة شاشة مقسومة (غلط ❌ vs صح ✅)"}
+            </option>
+            <option value="stepsLadder" className="bg-slate-900">
+              {isEn ? "🪜 3D Escalating Steps Ladder" : "🪜 سلم خطوات تصاعدي 3D"}
+            </option>
+            <option value="spotlightNum" className="bg-slate-900">
+              {isEn ? "💥 Viral Spotlight Stat / Number" : "💥 رقم أو إحصائية عملاقة (Viral Stat)"}
+            </option>
+            <option value="bigQuote" className="bg-slate-900">
+              {isEn ? "💬 Cinema Quote Card" : "💬 كارت مقولة سينمائية فخمة"}
+            </option>
+          </select>
           <div className="grid grid-cols-2 gap-1.5">
             <select
               value={transitionStyle}

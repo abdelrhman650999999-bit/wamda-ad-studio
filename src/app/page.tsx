@@ -463,6 +463,50 @@ export default function Home() {
   const [offersLoading, setOffersLoading] = useState(false);
   const [commentMagnet, setCommentMagnet] = useState<{ pinned: string[]; replies: Array<{ comment: string; reply: string }> } | null>(null);
   const [commentLoading, setCommentLoading] = useState(false);
+  const [showProTools, setShowProTools] = useState(false);
+
+  const applyMasterRecipe = (recipe: "tiktok" | "app3d" | "luxury") => {
+    if (recipe === "tiktok") {
+      setVideoAspect("9:16");
+      setVideoMode("cinema");
+      setEditorPreset("capcut");
+      setSfxPack("hollywood");
+      setCaptionStyle("hormozi");
+      setCaptionPos("bottom");
+      setTheme("neon");
+      setShowScarcityTimer(true);
+      setIntroSlam(true);
+      setMotionStickers(true);
+      setKaraokeEnabled(true);
+      setShowWaveform(true);
+    } else if (recipe === "app3d") {
+      setVideoAspect("9:16");
+      setVideoMode("phoneShowcase");
+      setEditorPreset("apple");
+      setSfxPack("apple");
+      setCaptionStyle("glass");
+      setCaptionPos("bottom");
+      setTheme("clean");
+      setShowScarcityTimer(false);
+      setIntroSlam(true);
+      setMotionStickers(true);
+      setKaraokeEnabled(true);
+      setShowWaveform(true);
+    } else {
+      setVideoAspect("9:16");
+      setVideoMode("cinema");
+      setEditorPreset("cinema");
+      setSfxPack("hollywood");
+      setCaptionStyle("glass");
+      setCaptionPos("bottom");
+      setTheme("gold");
+      setShowScarcityTimer(false);
+      setIntroSlam(true);
+      setMotionStickers(false);
+      setKaraokeEnabled(true);
+      setShowWaveform(true);
+    }
+  };
 
   const switchAppLang = (lang: AdLang) => {
     setAdLang(lang);
@@ -5873,6 +5917,150 @@ export default function Home() {
               {/* RESULT TAB 3: VIDEO STUDIO + HUMAN VOICEOVER + SMART SCREEN-RECORDING AUDIO MIXER */}
               {resultTab === "video" && (
               <div className="space-y-4">
+                {/* V26 PRO STUDIO OS: 1-TAP MASTER RECIPES + LIVE REAL-TIME INTERACTIVE PREVIEW STAGE */}
+                <div className="glass-card rounded-3xl p-3.5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-white">
+                      {isEn ? "⚡ Live Studio Preview & 1-Tap Recipes" : "⚡ معاينة حية فورية وقوالب جاهزة بضغطة"}
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-400/30">
+                      {videoAspect} • MP4
+                    </span>
+                  </div>
+
+                  {/* 3 One-Tap Master Recipes */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => applyMasterRecipe("tiktok")}
+                      className="py-2 px-1.5 rounded-xl bg-gradient-to-r from-fuchsia-600/30 to-amber-500/25 border border-fuchsia-400/40 text-[10.5px] font-extrabold text-white active:scale-95 transition"
+                    >
+                      {isEn ? "🔥 Viral TikTok" : "🔥 فيرال تيك توك"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyMasterRecipe("app3d")}
+                      className="py-2 px-1.5 rounded-xl bg-gradient-to-r from-cyan-500/25 to-blue-600/25 border border-cyan-400/40 text-[10.5px] font-extrabold text-white active:scale-95 transition"
+                    >
+                      {isEn ? "📱 3D App Ad" : "📱 إعلان تطبيق 3D"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyMasterRecipe("luxury")}
+                      className="py-2 px-1.5 rounded-xl bg-gradient-to-r from-amber-500/25 to-yellow-600/25 border border-amber-400/40 text-[10.5px] font-extrabold text-white active:scale-95 transition"
+                    >
+                      {isEn ? "🎬 Luxury Film" : "🎬 فيلم براند فخم"}
+                    </button>
+                  </div>
+
+                  {/* Live Real-Time Stage Reflecting Every Setting Instantly */}
+                  <div className="flex justify-center">
+                    <div
+                      className={`relative overflow-hidden rounded-2xl border border-white/15 shadow-2xl transition-all duration-300 ${
+                        videoAspect === "16:9"
+                          ? "w-full aspect-video"
+                          : videoAspect === "1:1"
+                          ? "w-56 aspect-square"
+                          : "w-44 aspect-[9/16]"
+                      }`}
+                      style={{
+                        background: `linear-gradient(160deg, ${THEMES[theme].bg1}, ${THEMES[theme].bg2})`,
+                      }}
+                    >
+                      {/* Background Clip Preview */}
+                      {clips[0]?.type === "image" && (
+                        <img
+                          src={clips[0].url}
+                          alt=""
+                          className={`absolute inset-0 w-full h-full object-cover ${
+                            videoMode === "phoneShowcase" ? "blur-md opacity-40 scale-110" : "opacity-75"
+                          }`}
+                        />
+                      )}
+                      {videoMode === "phoneShowcase" && (
+                        <div className="absolute inset-x-6 inset-y-8 rounded-[18px] border-2 border-white/40 bg-black/75 shadow-xl flex items-center justify-center overflow-hidden">
+                          {clips[0]?.type === "image" ? (
+                            <img src={clips[0].url} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-[10px] text-white/60 font-bold">📱 3D Phone</span>
+                          )}
+                        </div>
+                      )}
+                      {/* Cinema Letterbox */}
+                      {editorPreset === "cinema" && (
+                        <>
+                          <div className="absolute top-0 inset-x-0 h-2.5 bg-black/90" />
+                          <div className="absolute bottom-0 inset-x-0 h-2.5 bg-black/90" />
+                        </>
+                      )}
+                      {/* Reels Progress Bar */}
+                      <div className="absolute top-2 inset-x-2 flex gap-1">
+                        <div className="h-0.5 flex-1 bg-white rounded-full" />
+                        <div className="h-0.5 flex-1 bg-white/35 rounded-full" />
+                        <div className="h-0.5 flex-1 bg-white/35 rounded-full" />
+                      </div>
+                      {/* Offer Ribbon */}
+                      <div
+                        className="absolute top-4 inset-x-4 py-0.5 px-2 rounded-full text-[8px] font-black text-white text-center truncate shadow"
+                        style={{ backgroundColor: brandColor || THEMES[theme].accent }}
+                      >
+                        {(offer || productName).slice(0, 26)}
+                      </div>
+                      {/* Live Scarcity Timer Preview */}
+                      {showScarcityTimer && (
+                        <div className="absolute top-10 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-rose-600/90 border border-amber-300/80 text-[7px] font-black text-white whitespace-nowrap">
+                          {isEn ? "⏳ ENDS 04:59" : "⏳ ينتهي 04:59"}
+                        </div>
+                      )}
+                      {/* Presenter Bubble / Split Indicator */}
+                      {presenterUrl && (
+                        <div
+                          className={
+                            presenterLayout === "split"
+                              ? "absolute top-0 inset-x-0 h-[36%] bg-cyan-500/30 border-b-2 border-cyan-300 flex items-center justify-center text-[9px] font-black"
+                              : "absolute top-14 left-2 w-9 h-9 rounded-full border-2 border-amber-300 bg-black/70 flex items-center justify-center text-[10px] shadow-lg"
+                          }
+                        >
+                          👤
+                        </div>
+                      )}
+                      {/* Live Synced Caption Preview */}
+                      <div
+                        className={`absolute inset-x-2 px-2 py-1.5 rounded-xl text-center transition-all ${
+                          captionPos === "top"
+                            ? "top-16"
+                            : captionPos === "middle"
+                            ? "top-1/2 -translate-y-1/2"
+                            : "bottom-6"
+                        } ${
+                          captionStyle === "glass"
+                            ? "bg-black/70 border border-white/25 backdrop-blur"
+                            : captionStyle === "neon"
+                            ? "bg-black/65 border border-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.6)]"
+                            : ""
+                        }`}
+                      >
+                        <p
+                          className={`text-[9px] font-black leading-tight line-clamp-2 ${
+                            captionStyle === "hormozi"
+                              ? "text-amber-300 drop-shadow-[0_2px_2px_rgba(0,0,0,1)]"
+                              : captionStyle === "neon"
+                              ? "text-cyan-200"
+                              : "text-white"
+                          }`}
+                        >
+                          {(voiceScript || activeVariant?.title || "").slice(0, 48)}
+                        </p>
+                      </div>
+                      {/* Watermark Preview */}
+                      {watermarkHandle.trim() && (
+                        <div className="absolute bottom-1.5 inset-x-0 text-center text-[7px] text-white/70 font-bold">
+                          {watermarkHandle.trim()}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
               {/* V10 HUMAN AI VOICEOVER + CINEMA AUTO-MONTAGE */}
               <div className="rounded-2xl bg-gradient-to-b from-purple-950/40 to-black border border-purple-500/30 p-4 space-y-3.5">
                 <div className="flex items-center justify-between">
@@ -6155,6 +6343,22 @@ export default function Home() {
                   </p>
                 )}
 
+                {/* V26 CLEAN COLLAPSIBLE PRO POWER DRAWER — ZERO CLUTTER */}
+                <button
+                  type="button"
+                  onClick={() => setShowProTools((p) => !p)}
+                  className="w-full py-2.5 px-3.5 rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 flex items-center justify-between text-xs font-extrabold text-purple-200 transition"
+                >
+                  <span>
+                    {isEn
+                      ? "🛠️ Pro Agency Power Tools (Face-Cam, Podcast, 5 Platforms, AI Director)"
+                      : "🛠️ أدوات المحترفين والوكالة (ظهور أشخاص، حوار مذيعين، 5 منصات، مخرج ذكي)"}
+                  </span>
+                  <span className="text-sm">{showProTools ? "▲" : "▼"}</span>
+                </button>
+
+                {showProTools && (
+                <div className="space-y-3">
                 {/* V25 SINGULARITY: LIVE SCARCITY TIMER + 5-PLATFORM PACK + OFFER ARCHITECT + COMMENT MAGNET */}
                 <div className="space-y-2.5 rounded-2xl bg-gradient-to-br from-rose-950/40 via-purple-950/40 to-amber-950/30 p-3 border border-rose-400/25">
                   <div className="flex items-center justify-between gap-2">
@@ -6547,6 +6751,9 @@ export default function Home() {
                     )}
                   </div>
                 </div>
+
+                </div>
+                )}
 
                 {/* V22 PRO EDITOR PRESET & DISTINCTIVE SOUND DESIGN PACKS (ZERO MUSIC) */}
                 <div className="space-y-2 pt-1">

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { getRotatingGeminiAI, pickGeminiApiKey } from "@/lib/geminiKeyPool";
 
 const ALLOWED_ANGLES = [
   "عرض لا يُفوّت",
@@ -36,7 +36,7 @@ function stripHtmlToText(html: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = pickGeminiApiKey();
     if (!apiKey) {
       return NextResponse.json(
         { error: "مفتاح GEMINI_API_KEY غير مضبوط على السيرفر" },
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
       clearTimeout(timer);
     }
 
-    const genAI = new GoogleGenerativeAI(apiKey);
+    const genAI = getRotatingGeminiAI();
     const model = genAI.getGenerativeModel({
       model: "gemini-3.5-flash-lite",
       generationConfig: { responseMimeType: "application/json" },

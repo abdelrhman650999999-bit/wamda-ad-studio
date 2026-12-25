@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { getRotatingGeminiAI, pickGeminiApiKey } from "@/lib/geminiKeyPool";
 
 export async function POST(req: NextRequest) {
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = pickGeminiApiKey();
     if (!apiKey) {
       return NextResponse.json({ error: "GEMINI_API_KEY missing" }, { status: 500 });
     }
@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing source script" }, { status: 400 });
     }
     const isEn = adLang === "en";
-    const genAI = new GoogleGenerativeAI(apiKey);
+    const genAI = getRotatingGeminiAI();
     const model = genAI.getGenerativeModel({
       model: "gemini-3.5-flash-lite",
       generationConfig: { responseMimeType: "application/json" },

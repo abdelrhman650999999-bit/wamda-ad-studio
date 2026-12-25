@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { getRotatingGeminiAI, pickGeminiApiKey } from "@/lib/geminiKeyPool";
 
 export async function POST(req: NextRequest) {
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = pickGeminiApiKey();
     if (!apiKey) {
       return NextResponse.json({ error: "GEMINI_API_KEY missing" }, { status: 500 });
     }
@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
     const chapterCount = mins <= 1 ? 5 : mins <= 3 ? 7 : mins <= 5 ? 9 : 12;
     const wordsPerChapter = mins <= 1 ? "25-35" : mins <= 3 ? "40-55" : "55-75";
 
-    const genAI = new GoogleGenerativeAI(apiKey);
+    const genAI = getRotatingGeminiAI();
     const model = genAI.getGenerativeModel({
       model: "gemini-3.5-flash-lite",
       generationConfig: { responseMimeType: "application/json" },

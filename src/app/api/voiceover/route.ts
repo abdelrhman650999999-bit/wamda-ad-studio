@@ -1,3 +1,4 @@
+import { getGeminiApiKeys } from "@/lib/geminiKeyPool";
 import { NextRequest, NextResponse } from "next/server";
 import { synthesizeEdgeNeuralMp3 } from "@/lib/edgeNeuralTts";
 
@@ -184,7 +185,7 @@ export async function POST(req: NextRequest) {
     }
 
     // TIER 2: Multi-Key Gemini 2.5 Studio Neural TTS (Flash + Pro pools)
-    const keys = collectGeminiKeys();
+    const keys = getGeminiApiKeys();
     const models = ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"];
     let lastErr = "تم استهلاك حصة صوت Gemini اليومية";
 

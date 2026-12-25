@@ -525,355 +525,6 @@ export default function Home() {
     return () => window.clearInterval(id);
   }, [previewPlaying]);
 
-  const extractBrandDnaColor = () => {
-    const imgUrl = brandLogo || clips.find((c) => c.type === "image")?.url || "";
-    if (!imgUrl) {
-      setBrandDnaMsg(adLang === "en" ? "Upload a logo or photo first" : "ارفع لوجو أو صورة منتج الأول");
-      return;
-    }
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      try {
-        const c = document.createElement("canvas");
-        c.width = 24;
-        c.height = 24;
-        const cx = c.getContext("2d");
-        if (!cx) return;
-        cx.drawImage(img, 0, 0, 24, 24);
-        const data = cx.getImageData(0, 0, 24, 24).data;
-        let bestScore = -1;
-        let bestHex = "#a855f7";
-        for (let i = 0; i < data.length; i += 4) {
-          const r = data[i];
-          const g = data[i + 1];
-          const b = data[i + 2];
-          const a = data[i + 3];
-          if (a < 180) continue;
-          const max = Math.max(r, g, b);
-          const min = Math.min(r, g, b);
-          const lum = (max + min) / 2;
-          if (lum < 45 || lum > 225) continue;
-          const sat = max - min;
-          const score = sat * 1.6 + (140 - Math.abs(135 - lum));
-          if (score > bestScore) {
-            bestScore = score;
-            const toHex = (n: number) => n.toString(16).padStart(2, "0");
-            bestHex = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-          }
-        }
-        setBrandColor(bestHex);
-        setBrandDnaMsg(
-          adLang === "en"
-            ? `🎨 Brand DNA color extracted: ${bestHex}`
-            : `🎨 تم استخراج لون البراند تلقائياً: ${bestHex}`
-        );
-      } catch {
-        setBrandDnaMsg(adLang === "en" ? "Could not sample image" : "تعذر قراءة ألوان الصورة");
-      }
-    };
-    img.src = imgUrl;
-  };
-
-  const copyViralSocialPack = async () => {
-    const title = activeVariant?.title || productName;
-    const body = activeVariant?.body || voiceScript || offer;
-    const cta = activeVariant?.cta || (adLang === "en" ? "Tap the link in bio now!" : "اضغط على الرابط في البايو الآن!");
-    const tags =
-      adLang === "en"
-        ? "#viral #fyp #tiktokmademebuyit #musthave #specialoffer"
-        : "#اكسبلور #تيك_توك #عرض_خاص #مصر #تسوق";
-    const pack = `${title}
-
-${body}
-
-${cta}${productLink ? `
-🔗 ${productLink}` : ""}
-
-${tags}`;
-    try {
-      await navigator.clipboard.writeText(pack);
-      setSocialPackCopied(true);
-      window.setTimeout(() => setSocialPackCopied(false), 2200);
-    } catch {}
-  };
-
-  const runLaunchKit = async () => {
-    if (!productName.trim()) return;
-    setLaunchKitLoading(true);
-    try {
-      const res = await fetch("/api/launch-kit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Launch kit failed");
-      if (data.audience) setLaunchKit(data);
-    } catch {
-      // silent UI fallback
-    } finally {
-      setLaunchKitLoading(false);
-    }
-  };
-
-  const exportLaunchKitHtml = () => {
-    if (!launchKit) return;
-    const dir = adLang === "en" ? "ltr" : "rtl";
-    const esc = (s: string) =>
-      String(s || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-    const html = `<!doctype html><html lang="${adLang}" dir="${dir}"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${esc(productName)} — Launch Blueprint</title><style>body{font-family:system-ui,sans-serif;background:#070512;color:#f8fafc;margin:0;padding:28px;line-height:1.65}.wrap{max-width:780px;margin:auto}.card{background:#120e24;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px 20px;margin-bottom:16px}h1{color:#fde047;margin:0 0 6px}h2{color:#38bdf8;font-size:17px;margin:0 0 10px}ul{margin:6px 0;padding-inline-start:20px}.badge{display:inline-block;background:#7c3aed;color:#fff;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700}</style></head><body><div class="wrap"><div class="card"><span class="badge">Wamda Studio PRO — V29 Launch Blueprint</span><h1>${esc(productName)}</h1><p>${esc(offer)}</p></div><div class="card"><h2>🎯 Audience & Timing</h2><p><strong>${esc(launchKit.audience.ageAndProfile)}</strong></p><ul>${launchKit.audience.topPainPoints.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>⏰ ${esc(launchKit.audience.bestPostingTimes)}</p></div><div class="card"><h2>📊 Paid Ads Media Buying</h2><p>${esc(launchKit.mediaBuying.dailyBudgetPlan)}</p><p><strong>Interests:</strong> ${esc(launchKit.mediaBuying.targetingInterests.join(" • "))}</p><p>⚡ ${esc(launchKit.mediaBuying.killOrScaleRule)}</p></div><div class="card"><h2>🖥️ Landing Page Copy</h2><h3>${esc(launchKit.landingPage.headline)}</h3><p>${esc(launchKit.landingPage.subheadline)}</p><ul>${launchKit.landingPage.bullets.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>🛡️ ${esc(launchKit.landingPage.guaranteeBadge)}</p></div><div class="card"><h2>💬 DM / WhatsApp Closer Scripts</h2>${launchKit.dmCloser.map((d) => `<p><strong>${esc(d.step)}:</strong><br/>${esc(d.message)}</p>`).join("")}</div></div></body></html>`;
-    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "wamda-launch-blueprint.html";
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-  };
-
-  const runProfitAdvisor = async () => {
-    setProfitLoading(true);
-    try {
-      const res = await fetch("/api/profit-advisor", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          productName,
-          price: calcPrice,
-          cost: calcCost,
-          dailyBudget: calcAdBudget,
-          adLang,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Profit advisor failed");
-      if (data.verdict) setProfitAdvice(data);
-    } catch {
-      // silent UI fallback
-    } finally {
-      setProfitLoading(false);
-    }
-  };
-
-  const moveClip = (idx: number, delta: number) => {
-    setClips((prev) => {
-      const target = idx + delta;
-      if (target < 0 || target >= prev.length) return prev;
-      const next = prev.slice();
-      const tmp = next[idx];
-      next[idx] = next[target];
-      next[target] = tmp;
-      return next;
-    });
-  };
-
-  const runSceneDirector = async () => {
-    if (!productName.trim()) return;
-    setStoryboardLoading(true);
-    try {
-      const res = await fetch("/api/scene-director", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Scene director failed");
-      if (Array.isArray(data.scenes)) {
-        setStoryboard(data);
-      }
-    } catch {
-      // silent UI fallback
-    } finally {
-      setStoryboardLoading(false);
-    }
-  };
-
-  const runMagicAutoDirector = async () => {
-    if (!productName.trim()) return;
-    setMagicDirecting(true);
-    setMagicDirectorMsg(
-      adLang === "en"
-        ? "🎬 AI Director is crafting 4 high-retention scenes..."
-        : "🎬 المخرج الذكي بيكتب سيناريو 4 مشاهد عالية التحويل..."
-    );
-    setVoiceError("");
-    try {
-      const res = await fetch("/api/scene-director", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Director failed");
-      if (Array.isArray(data.scenes)) {
-        setStoryboard(data);
-      }
-      const scriptText = String(data.fullVoiceover || "").trim();
-      if (scriptText) {
-        setVoiceScript(scriptText);
-        setVoiceEnabled(true);
-        setVoiceAudioUrl("");
-        voiceBytesRef.current = null;
-        if (data.recommendedRecipe === "app3d" || data.recommendedRecipe === "luxury" || data.recommendedRecipe === "tiktok") {
-          applyMasterRecipe(data.recommendedRecipe);
-        } else {
-          applyMasterRecipe("tiktok");
-        }
-        setMagicDirectorMsg(
-          adLang === "en"
-            ? "🎙️ Recording studio broadcast voiceover..."
-            : "🎙️ جاري تسجيل صوت المذيع الاحترافي تلقائياً..."
-        );
-        await fetchVoiceoverBytes(scriptText);
-        setMagicDirectorMsg(
-          adLang === "en"
-            ? "✅ 4-Scene Script + Studio Voice Ready! Tap Start Montage below."
-            : "✅ تم تجهيز 4 مشاهد + صوت المذيع الاحترافي! اضغط ابدأ المونتاج بالأسفل."
-        );
-      }
-    } catch (err: unknown) {
-      setMagicDirectorMsg(
-        err instanceof Error ? `⚠️ ${err.message}` : "⚠️ تعذر تشغيل المخرج التلقائي"
-      );
-    } finally {
-      setMagicDirecting(false);
-    }
-  };
-
-  const runViralRemixer = async () => {
-    if (!remixSource.trim() || !productName.trim()) return;
-    setRemixLoading(true);
-    try {
-      const res = await fetch("/api/viral-remixer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sourceScript: remixSource,
-          productName,
-          offer,
-          dialect,
-          adLang,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Remixer failed");
-      if (Array.isArray(data.remixes)) {
-        setRemixResult(data);
-      }
-    } catch {
-      // silent UI fallback
-    } finally {
-      setRemixLoading(false);
-    }
-  };
-
-  const applyMasterRecipe = (recipe: "tiktok" | "app3d" | "luxury") => {
-    if (recipe === "tiktok") {
-      setVideoAspect("9:16");
-      setVideoMode("cinema");
-      setEditorPreset("capcut");
-      setSfxPack("hollywood");
-      setCaptionStyle("hormozi");
-      setCaptionPos("bottom");
-      setTheme("neon");
-      setShowScarcityTimer(true);
-      setIntroSlam(true);
-      setMotionStickers(true);
-      setKaraokeEnabled(true);
-      setShowWaveform(true);
-    } else if (recipe === "app3d") {
-      setVideoAspect("9:16");
-      setVideoMode("phoneShowcase");
-      setEditorPreset("apple");
-      setSfxPack("apple");
-      setCaptionStyle("glass");
-      setCaptionPos("bottom");
-      setTheme("clean");
-      setShowScarcityTimer(false);
-      setIntroSlam(true);
-      setMotionStickers(true);
-      setKaraokeEnabled(true);
-      setShowWaveform(true);
-    } else {
-      setVideoAspect("9:16");
-      setVideoMode("cinema");
-      setEditorPreset("cinema");
-      setSfxPack("hollywood");
-      setCaptionStyle("glass");
-      setCaptionPos("bottom");
-      setTheme("gold");
-      setShowScarcityTimer(false);
-      setIntroSlam(true);
-      setMotionStickers(false);
-      setKaraokeEnabled(true);
-      setShowWaveform(true);
-    }
-  };
-
-  // V27 OMEGA: Built-in Studio Microphone Voiceover Recorder (Record your own real voice!)
-  const toggleMicRecording = async () => {
-    if (micRecording && micRecRef.current) {
-      try { micRecRef.current.stop(); } catch {}
-      setMicRecording(false);
-      return;
-    }
-    setVoiceError("");
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rec = new MediaRecorder(stream);
-      micChunksRef.current = [];
-      rec.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) micChunksRef.current.push(e.data);
-      };
-      rec.onstop = async () => {
-        stream.getTracks().forEach((tr) => tr.stop());
-        const blob = new Blob(micChunksRef.current, { type: rec.mimeType || "audio/webm" });
-        const arr = await blob.arrayBuffer();
-        const spoken = stripForSpeech(voiceScript) || activeVariant?.title || productName;
-        const selectedVoice = VOICES.find((v) => v.id === voiceId) || VOICES[0];
-        voiceBytesRef.current = { key: `${selectedVoice.id}::${spoken}`, bytes: arr.slice(0) };
-        setVoiceAudioUrl(URL.createObjectURL(blob));
-      };
-      micRecRef.current = rec;
-      rec.start();
-      setMicRecording(true);
-    } catch {
-      setVoiceError(isEn ? "Microphone permission denied" : "يرجى السماح بصلاحية الميكروفون للتسجيل بصوتك");
-    }
-  };
-
-  // V27 OMEGA: Export Pro .SRT Subtitles File (Ready for YouTube / CapCut / Premiere)
-  const exportSrtSubtitles = () => {
-    const spoken = stripForSpeech(voiceScript) || activeVariant?.body || productName;
-    const words = spoken.split(/\s+/).filter(Boolean);
-    if (words.length === 0) return;
-    const fmt = (sec: number) => {
-      const h = String(Math.floor(sec / 3600)).padStart(2, "0");
-      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
-      const s = String(Math.floor(sec % 60)).padStart(2, "0");
-      const ms = String(Math.floor((sec % 1) * 1000)).padStart(3, "0");
-      return `${h}:${m}:${s},${ms}`;
-    };
-    const chunkSize = 5;
-    const chunks: string[] = [];
-    for (let i = 0; i < words.length; i += chunkSize) {
-      chunks.push(words.slice(i, i + chunkSize).join(" "));
-    }
-    const perChunk = 2.1;
-    const srt = chunks
-      .map((line, idx) => `${idx + 1}\n${fmt(idx * perChunk)} --> ${fmt((idx + 1) * perChunk)}\n${line}\n`)
-      .join("\n");
-    const blob = new Blob([srt], { type: "text/plain;charset=utf-8" });
-    const a = document.createElement("a");
-    a.download = `wamda-subtitles-${Date.now()}.srt`;
-    a.href = URL.createObjectURL(blob);
-    a.click();
-  };
-
   const switchAppLang = (lang: AdLang) => {
     setAdLang(lang);
     try {
@@ -2887,6 +2538,345 @@ ${tags}`;
 
   const activeVariant = result?.variants?.[selectedIdx];
   const cleanLink = sanitizeUrl(productLink);
+
+  const applyMasterRecipe = (recipe: "tiktok" | "app3d" | "luxury") => {
+    if (recipe === "tiktok") {
+      setVideoAspect("9:16");
+      setVideoMode("cinema");
+      setEditorPreset("capcut");
+      setSfxPack("hollywood");
+      setCaptionStyle("hormozi");
+      setCaptionPos("bottom");
+      setTheme("neon");
+      setShowScarcityTimer(true);
+      setIntroSlam(true);
+      setMotionStickers(true);
+      setKaraokeEnabled(true);
+      setShowWaveform(true);
+    } else if (recipe === "app3d") {
+      setVideoAspect("9:16");
+      setVideoMode("phoneShowcase");
+      setEditorPreset("apple");
+      setSfxPack("apple");
+      setCaptionStyle("glass");
+      setCaptionPos("bottom");
+      setTheme("clean");
+      setShowScarcityTimer(false);
+      setIntroSlam(true);
+      setMotionStickers(true);
+      setKaraokeEnabled(true);
+      setShowWaveform(true);
+    } else {
+      setVideoAspect("9:16");
+      setVideoMode("cinema");
+      setEditorPreset("cinema");
+      setSfxPack("hollywood");
+      setCaptionStyle("glass");
+      setCaptionPos("bottom");
+      setTheme("gold");
+      setShowScarcityTimer(false);
+      setIntroSlam(true);
+      setMotionStickers(false);
+      setKaraokeEnabled(true);
+      setShowWaveform(true);
+    }
+  };
+
+
+  const extractBrandDnaColor = () => {
+    const imgUrl = brandLogo || clips.find((c) => c.type === "image")?.url || "";
+    if (!imgUrl) {
+      setBrandDnaMsg(adLang === "en" ? "Upload a logo or photo first" : "ارفع لوجو أو صورة منتج الأول");
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = 24;
+        c.height = 24;
+        const cx = c.getContext("2d");
+        if (!cx) return;
+        cx.drawImage(img, 0, 0, 24, 24);
+        const data = cx.getImageData(0, 0, 24, 24).data;
+        let bestScore = -1;
+        let bestHex = "#a855f7";
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const a = data[i + 3];
+          if (a < 180) continue;
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          const lum = (max + min) / 2;
+          if (lum < 45 || lum > 225) continue;
+          const sat = max - min;
+          const score = sat * 1.6 + (140 - Math.abs(135 - lum));
+          if (score > bestScore) {
+            bestScore = score;
+            const toHex = (n: number) => n.toString(16).padStart(2, "0");
+            bestHex = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+          }
+        }
+        setBrandColor(bestHex);
+        setBrandDnaMsg(
+          adLang === "en"
+            ? `🎨 Brand DNA color extracted: ${bestHex}`
+            : `🎨 تم استخراج لون البراند تلقائياً: ${bestHex}`
+        );
+      } catch {
+        setBrandDnaMsg(adLang === "en" ? "Could not sample image" : "تعذر قراءة ألوان الصورة");
+      }
+    };
+    img.src = imgUrl;
+  };
+
+  const copyViralSocialPack = async () => {
+    const title = activeVariant?.title || productName;
+    const body = activeVariant?.body || voiceScript || offer;
+    const cta = activeVariant?.cta || (adLang === "en" ? "Tap the link in bio now!" : "اضغط على الرابط في البايو الآن!");
+    const tags =
+      adLang === "en"
+        ? "#viral #fyp #tiktokmademebuyit #musthave #specialoffer"
+        : "#اكسبلور #تيك_توك #عرض_خاص #مصر #تسوق";
+    const pack = `${title}
+
+${body}
+
+${cta}${productLink ? `
+🔗 ${productLink}` : ""}
+
+${tags}`;
+    try {
+      await navigator.clipboard.writeText(pack);
+      setSocialPackCopied(true);
+      window.setTimeout(() => setSocialPackCopied(false), 2200);
+    } catch {}
+  };
+
+  const runLaunchKit = async () => {
+    if (!productName.trim()) return;
+    setLaunchKitLoading(true);
+    try {
+      const res = await fetch("/api/launch-kit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Launch kit failed");
+      if (data.audience) setLaunchKit(data);
+    } catch {
+      // silent UI fallback
+    } finally {
+      setLaunchKitLoading(false);
+    }
+  };
+
+  const exportLaunchKitHtml = () => {
+    if (!launchKit) return;
+    const dir = adLang === "en" ? "ltr" : "rtl";
+    const esc = (s: string) =>
+      String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    const html = `<!doctype html><html lang="${adLang}" dir="${dir}"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${esc(productName)} — Launch Blueprint</title><style>body{font-family:system-ui,sans-serif;background:#070512;color:#f8fafc;margin:0;padding:28px;line-height:1.65}.wrap{max-width:780px;margin:auto}.card{background:#120e24;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px 20px;margin-bottom:16px}h1{color:#fde047;margin:0 0 6px}h2{color:#38bdf8;font-size:17px;margin:0 0 10px}ul{margin:6px 0;padding-inline-start:20px}.badge{display:inline-block;background:#7c3aed;color:#fff;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700}</style></head><body><div class="wrap"><div class="card"><span class="badge">Wamda Studio PRO — V29 Launch Blueprint</span><h1>${esc(productName)}</h1><p>${esc(offer)}</p></div><div class="card"><h2>🎯 Audience & Timing</h2><p><strong>${esc(launchKit.audience.ageAndProfile)}</strong></p><ul>${launchKit.audience.topPainPoints.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>⏰ ${esc(launchKit.audience.bestPostingTimes)}</p></div><div class="card"><h2>📊 Paid Ads Media Buying</h2><p>${esc(launchKit.mediaBuying.dailyBudgetPlan)}</p><p><strong>Interests:</strong> ${esc(launchKit.mediaBuying.targetingInterests.join(" • "))}</p><p>⚡ ${esc(launchKit.mediaBuying.killOrScaleRule)}</p></div><div class="card"><h2>🖥️ Landing Page Copy</h2><h3>${esc(launchKit.landingPage.headline)}</h3><p>${esc(launchKit.landingPage.subheadline)}</p><ul>${launchKit.landingPage.bullets.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>🛡️ ${esc(launchKit.landingPage.guaranteeBadge)}</p></div><div class="card"><h2>💬 DM / WhatsApp Closer Scripts</h2>${launchKit.dmCloser.map((d) => `<p><strong>${esc(d.step)}:</strong><br/>${esc(d.message)}</p>`).join("")}</div></div></body></html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "wamda-launch-blueprint.html";
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const runProfitAdvisor = async () => {
+    setProfitLoading(true);
+    try {
+      const res = await fetch("/api/profit-advisor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productName,
+          price: calcPrice,
+          cost: calcCost,
+          dailyBudget: calcAdBudget,
+          adLang,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Profit advisor failed");
+      if (data.verdict) setProfitAdvice(data);
+    } catch {
+      // silent UI fallback
+    } finally {
+      setProfitLoading(false);
+    }
+  };
+
+  const runSceneDirector = async () => {
+    if (!productName.trim()) return;
+    setStoryboardLoading(true);
+    try {
+      const res = await fetch("/api/scene-director", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Scene director failed");
+      if (Array.isArray(data.scenes)) {
+        setStoryboard(data);
+      }
+    } catch {
+      // silent UI fallback
+    } finally {
+      setStoryboardLoading(false);
+    }
+  };
+
+  const runMagicAutoDirector = async () => {
+    if (!productName.trim()) return;
+    setMagicDirecting(true);
+    setMagicDirectorMsg(
+      adLang === "en"
+        ? "🎬 AI Director is crafting 4 high-retention scenes..."
+        : "🎬 المخرج الذكي بيكتب سيناريو 4 مشاهد عالية التحويل..."
+    );
+    setVoiceError("");
+    try {
+      const res = await fetch("/api/scene-director", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Director failed");
+      if (Array.isArray(data.scenes)) {
+        setStoryboard(data);
+      }
+      const scriptText = String(data.fullVoiceover || "").trim();
+      if (scriptText) {
+        setVoiceScript(scriptText);
+        setVoiceEnabled(true);
+        setVoiceAudioUrl("");
+        voiceBytesRef.current = null;
+        if (data.recommendedRecipe === "app3d" || data.recommendedRecipe === "luxury" || data.recommendedRecipe === "tiktok") {
+          applyMasterRecipe(data.recommendedRecipe);
+        } else {
+          applyMasterRecipe("tiktok");
+        }
+        setMagicDirectorMsg(
+          adLang === "en"
+            ? "🎙️ Recording studio broadcast voiceover..."
+            : "🎙️ جاري تسجيل صوت المذيع الاحترافي تلقائياً..."
+        );
+        await fetchVoiceoverBytes(scriptText);
+        setMagicDirectorMsg(
+          adLang === "en"
+            ? "✅ 4-Scene Script + Studio Voice Ready! Tap Start Montage below."
+            : "✅ تم تجهيز 4 مشاهد + صوت المذيع الاحترافي! اضغط ابدأ المونتاج بالأسفل."
+        );
+      }
+    } catch (err: unknown) {
+      setMagicDirectorMsg(
+        err instanceof Error ? `⚠️ ${err.message}` : "⚠️ تعذر تشغيل المخرج التلقائي"
+      );
+    } finally {
+      setMagicDirecting(false);
+    }
+  };
+
+  const runViralRemixer = async () => {
+    if (!remixSource.trim() || !productName.trim()) return;
+    setRemixLoading(true);
+    try {
+      const res = await fetch("/api/viral-remixer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceScript: remixSource,
+          productName,
+          offer,
+          dialect,
+          adLang,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Remixer failed");
+      if (Array.isArray(data.remixes)) {
+        setRemixResult(data);
+      }
+    } catch {
+      // silent UI fallback
+    } finally {
+      setRemixLoading(false);
+    }
+  };
+
+  // V27 OMEGA: Built-in Studio Microphone Voiceover Recorder (Record your own real voice!)
+  const toggleMicRecording = async () => {
+    if (micRecording && micRecRef.current) {
+      try { micRecRef.current.stop(); } catch {}
+      setMicRecording(false);
+      return;
+    }
+    setVoiceError("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      micChunksRef.current = [];
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) micChunksRef.current.push(e.data);
+      };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        const blob = new Blob(micChunksRef.current, { type: rec.mimeType || "audio/webm" });
+        const arr = await blob.arrayBuffer();
+        const spoken = stripForSpeech(voiceScript) || activeVariant?.title || productName;
+        const selectedVoice = VOICES.find((v) => v.id === voiceId) || VOICES[0];
+        voiceBytesRef.current = { key: `${selectedVoice.id}::${spoken}`, bytes: arr.slice(0) };
+        setVoiceAudioUrl(URL.createObjectURL(blob));
+      };
+      micRecRef.current = rec;
+      rec.start();
+      setMicRecording(true);
+    } catch {
+      setVoiceError(isEn ? "Microphone permission denied" : "يرجى السماح بصلاحية الميكروفون للتسجيل بصوتك");
+    }
+  };
+
+  // V27 OMEGA: Export Pro .SRT Subtitles File (Ready for YouTube / CapCut / Premiere)
+  const exportSrtSubtitles = () => {
+    const spoken = stripForSpeech(voiceScript) || activeVariant?.body || productName;
+    const words = spoken.split(/\s+/).filter(Boolean);
+    if (words.length === 0) return;
+    const fmt = (sec: number) => {
+      const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+      const s = String(Math.floor(sec % 60)).padStart(2, "0");
+      const ms = String(Math.floor((sec % 1) * 1000)).padStart(3, "0");
+      return `${h}:${m}:${s},${ms}`;
+    };
+    const chunkSize = 5;
+    const chunks: string[] = [];
+    for (let i = 0; i < words.length; i += chunkSize) {
+      chunks.push(words.slice(i, i + chunkSize).join(" "));
+    }
+    const perChunk = 2.1;
+    const srt = chunks
+      .map((line, idx) => `${idx + 1}\n${fmt(idx * perChunk)} --> ${fmt((idx + 1) * perChunk)}\n${line}\n`)
+      .join("\n");
+    const blob = new Blob([srt], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.download = `wamda-subtitles-${Date.now()}.srt`;
+    a.href = URL.createObjectURL(blob);
+    a.click();
+  };
+
 
   const copyTextHelper = (text: string, tag: string) => {
     navigator.clipboard.writeText(text);
@@ -6766,7 +6756,7 @@ ${tags}`;
                               ) : (
                                 <span className="text-lg">🎬</span>
                               )}
-                              <span className="absolute top-1 left-1 px-1.5 py-0.2 rounded bg-black/80 text-[9px] font-black text-amber-300">
+                              <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-black text-amber-300">
                                 #{ci + 1}
                               </span>
                             </div>

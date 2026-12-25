@@ -40,6 +40,7 @@ import {
   drawStyledSubtitlesV51,
   drawExtraMotionLayoutV51,
 } from "../lib/cinemaUpgradesV51";
+import { consumePendingStudioScript, loadBrandBrain } from "../lib/brandBrain";
 
 type ChannelThemeKey =
   | "kurzgesagt"
@@ -442,6 +443,16 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
   const [themeKey, setThemeKey] = useState<ChannelThemeKey>("kurzgesagt");
   const [ratio, setRatio] = useState<"16:9" | "9:16">("16:9");
   const [channelHandle, setChannelHandle] = useState("@MyMotionChannel");
+
+  useEffect(() => {
+    const brain = loadBrandBrain();
+    if (brain.handle) setChannelHandle(brain.handle);
+    const pending = consumePendingStudioScript();
+    if (pending) {
+      setScriptText(pending.script);
+      if (pending.handle) setChannelHandle(pending.handle);
+    }
+  }, []);
   const [subtitlesOn, setSubtitlesOn] = useState(true);
   const [transitionStyle, setTransitionStyle] = useState<TransitionStyleKey>("auto");
   const [captionStyle, setCaptionStyle] = useState<CaptionStyleKey>("hormozi");

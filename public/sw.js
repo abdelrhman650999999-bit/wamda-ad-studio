@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v53-verified-cinema-pro";
+const CACHE_NAME = "wamda-pro-v54-autopilot-brand-brain-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -35,6 +35,7 @@ import {
   drawTalkingCharacterV51,
   drawStyledSubtitlesV51,
 } from "../lib/cinemaUpgradesV51";
+import { consumePendingStudioScript, loadBrandBrain } from "../lib/brandBrain";
 
 type BoardThemeKey = "whiteboard" | "notebook" | "chalkboard" | "blueprint";
 
@@ -402,6 +403,16 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     );
   };
   const [channelHandle, setChannelHandle] = useState("@WamdaWai");
+
+  useEffect(() => {
+    const brain = loadBrandBrain();
+    if (brain.handle) setChannelHandle(brain.handle);
+    const pending = consumePendingStudioScript();
+    if (pending) {
+      setScriptText(pending.script);
+      if (pending.handle) setChannelHandle(pending.handle);
+    }
+  }, []);
 
   const [scenes, setScenes] = useState<WhiteboardScene[]>(() => {
     const init = chunkScript(

@@ -8,6 +8,7 @@ import LongFormVideoStudio from "../components/LongFormVideoStudio";
 import ScriptToMotionStudio from "../components/ScriptToMotionStudio";
 import VideoCoverTitleStudio from "../components/VideoCoverTitleStudio";
 import WhiteboardAnimationStudio from "../components/WhiteboardAnimationStudio";
+import AutoPilotEpisodeStudio from "../components/AutoPilotEpisodeStudio";
 
 type Variant = {
   title: string;
@@ -537,7 +538,7 @@ export default function Home() {
 
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
-  const [photoStudioTab, setPhotoStudioTab] = useState<"whiteboard" | "videocover" | "scriptmotion" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("whiteboard");
+  const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "whiteboard" | "videocover" | "scriptmotion" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("autopilot");
   const [socialProofPopups, setSocialProofPopups] = useState(true);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewTick, setPreviewTick] = useState(0);
@@ -4755,6 +4756,19 @@ ${tags}`;
         <section className="max-w-xl mx-auto p-4 space-y-4">
           {/* V37 AI VIDEO COVER & TITLE + YOUTUBE SCRIPT-TO-MOTION + FULL PRO LAB HUB */}
           <div className="p-1.5 rounded-2xl bg-white/[0.05] border border-white/15 space-y-1.5">
+            <button
+              type="button"
+              onClick={() => setPhotoStudioTab("autopilot")}
+              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black transition active:scale-[0.98] ${
+                photoStudioTab === "autopilot"
+                  ? "bg-gradient-to-r from-violet-600 via-fuchsia-600 to-amber-500 text-white shadow-xl"
+                  : "bg-gradient-to-r from-violet-950/70 to-amber-950/50 border border-violet-400/30 text-violet-100 hover:text-white"
+              }`}
+            >
+              {isEn
+                ? "🚀 1-Click Episode Factory • Brand Brain & Projects"
+                : "🚀 مصنع الحلقات بضغطة واحدة • ذاكرة القناة ومشاريعي"}
+            </button>
             <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
@@ -4860,6 +4874,16 @@ ${tags}`;
           </div>
 
           </div>
+
+          {photoStudioTab === "autopilot" && (
+            <StudioErrorBoundary>
+              <AutoPilotEpisodeStudio
+                isEn={isEn}
+                onOpenWhiteboard={() => setPhotoStudioTab("whiteboard")}
+                onOpenMotion={() => setPhotoStudioTab("scriptmotion")}
+              />
+            </StudioErrorBoundary>
+          )}
 
           {photoStudioTab === "whiteboard" && (
             <StudioErrorBoundary>

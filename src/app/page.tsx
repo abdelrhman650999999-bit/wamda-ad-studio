@@ -2610,8 +2610,14 @@ export default function Home() {
         if (e.data && e.data.size > 0) chunks.push(e.data);
       };
       const recordedDone = new Promise<Blob>((resolve) => {
-        recorder.onstop = () =>
+        let resolved = false;
+        const done = () => {
+          if (resolved) return;
+          resolved = true;
           resolve(new Blob(chunks, { type: mimeType || (isMp4 ? "video/mp4" : "video/webm") }));
+        };
+        recorder.onstop = done;
+        recorder.onerror = done;
       });
 
       const t = THEMES[theme];
@@ -2625,11 +2631,29 @@ export default function Home() {
         triggerPopSfx(startAudioAt + 0.35);
         triggerPopSfx(startAudioAt + Math.max(1.2, mainSec * 0.55));
       }
-      const captions = [
-        activeVariant.title,
-        ...(result?.videoScript?.map((s) => s.text) || [activeVariant.body]),
-        activeVariant.cta,
-      ].filter(Boolean);
+      const spokenText = stripForSpeech(voiceScript);
+      const buildExactCaptions = (text: string): string[] => {
+        const allWords = text.split(/\s+/).filter(Boolean);
+        if (allWords.length === 0) return [];
+        const chunks: string[] = [];
+        const chunkSize = 5;
+        for (let i = 0; i < allWords.length; i += chunkSize) {
+          chunks.push(allWords.slice(i, i + chunkSize).join(" "));
+        }
+        return chunks;
+      };
+      const exactVoiceCaptions =
+        useVoiceNow && spokenText ? buildExactCaptions(spokenText) : [];
+      const captions =
+        exactVoiceCaptions.length > 0
+          ? exactVoiceCaptions
+          : [
+              activeVariant.title,
+              ...(result?.videoScript?.map((s) => s.text) || [activeVariant.body]),
+              activeVariant.cta,
+            ].filter(Boolean);
+      const captionTotalSec =
+        exactVoiceCaptions.length > 0 && voiceDur > 0.5 ? voiceDur : mainSec;
 
       const bokeh = Array.from({ length: 18 }, (_, i) => ({
         x: (i * 137) % W,
@@ -2728,9 +2752,21 @@ export default function Home() {
       const t0 = performance.now();
 
       await new Promise<void>((resolve) => {
+        let finished = false;
+        const finishNow = () => {
+          if (finished) return;
+          finished = true;
+          try {
+            if (recorder.state !== "inactive") recorder.stop();
+          } catch {}
+          resolve();
+        };
+        const safetyTimer = window.setTimeout(finishNow, Math.ceil((totalSec + 3) * 1000));
         const tick = () => {
-          const elapsed = (performance.now() - t0) / 1000;
-          setRenderProgress(Math.min(99, 25 + Math.round((elapsed / totalSec) * 74)));
+          if (finished) return;
+          const elapsed = Math.max(0, (performance.now() - t0) / 1000);
+          setRenderProgress(Math.min(99, 25 + Math.round((elapsed / Math.max(1, totalSec)) * 74)));
+          try {
 
           const bg = ctx.createLinearGradient(0, 0, W, H);
           bg.addColorStop(0, t.bg1);
@@ -2739,7 +2775,7 @@ export default function Home() {
           ctx.fillRect(0, 0, W, H);
 
           // Real-time Smart Audio Mixer for uploaded screen recordings!
-          const activeSceneIdx = Math.min(sceneCount - 1, Math.floor(elapsed / sceneSec));
+          const activeSceneIdx = Math.max(0, Math.min(sceneCount - 1, Math.floor(elapsed / Math.max(0.2, sceneSec))));
           const activeAssetIdx = assets.length > 0 ? activeSceneIdx % assets.length : -1;
           const envIdx = Math.floor(elapsed * 10);
           const narratorSpeaking =
@@ -3035,7 +3071,7 @@ export default function Home() {
               ctx.beginPath();
               ctx.roundRect(sx, 18, segW, 5, 3);
               ctx.fill();
-              const fillRatio = sgIdx < sIdx ? 1 : sgIdx === sIdx ? Math.min(1, localT / sceneSec) : 0;
+              const fillRatio = sgIdx < sIdx ? 1 : sgIdx === sIdx ? Math.max(0, Math.min(1, localT)) : 0;
               if (fillRatio > 0) {
                 ctx.fillStyle = "#ffffff";
                 ctx.beginPath();
@@ -3081,17 +3117,20 @@ export default function Home() {
             ctx.font = "bold 25px sans-serif";
             ctx.fillText((offer || productName).slice(0, 34), W / 2, 92);
 
+            const capProgress = Math.min(0.999, Math.max(0, elapsed / Math.max(0.5, captionTotalSec)));
             const capIdx = Math.min(
               captions.length - 1,
-              Math.floor((elapsed / mainSec) * captions.length)
+              Math.floor(capProgress * captions.length)
             );
-            const capText = stripForSpeech(captions[capIdx] || activeVariant.title);
+            const afterVoiceFinished = exactVoiceCaptions.length > 0 && elapsed > voiceDur + 0.25;
+            const capText = afterVoiceFinished
+              ? stripForSpeech(activeVariant.cta || offer || productName)
+              : stripForSpeech(captions[capIdx] || activeVariant.title);
             const words = capText.split(/\s+/).filter(Boolean);
-            const sceneLocalProg = ((elapsed / mainSec) * captions.length) % 1;
-            const visibleCount = Math.max(
-              1,
-              Math.ceil(words.length * Math.min(1, sceneLocalProg * 1.45))
-            );
+            const sceneLocalProg = afterVoiceFinished ? 1 : (capProgress * captions.length) % 1;
+            const visibleCount = afterVoiceFinished
+              ? words.length
+              : Math.max(1, Math.ceil(words.length * Math.min(1, sceneLocalProg * 1.25)));
             const shownText = words.slice(0, visibleCount).join(" ");
 
             // Live 18-Bar Neon Audio Spectrum Visualizer (dances with voiceover & recording audio!)
@@ -3225,14 +3264,18 @@ export default function Home() {
             ctx.restore();
           }
 
-          if (elapsed < totalSec) {
-            requestAnimationFrame(tick);
+          } catch (frameErr) {
+            console.error("Frame render warning:", frameErr);
+          }
+
+          if (elapsed < totalSec && !finished) {
+            window.setTimeout(tick, 33);
           } else {
-            recorder.stop();
-            resolve();
+            window.clearTimeout(safetyTimer);
+            finishNow();
           }
         };
-        requestAnimationFrame(tick);
+        tick();
       });
 
       const blob = await recordedDone;

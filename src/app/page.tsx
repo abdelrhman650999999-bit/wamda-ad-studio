@@ -31,6 +31,7 @@ type MockupKey = "tiktok" | "instagram" | "facebook";
 type AdLang = "ar" | "en";
 type VideoMode = "cinema" | "beforeAfter";
 type AudioMixMode = "ducking" | "sequential" | "clipOnly";
+type ResultTabKey = "ad" | "design" | "video" | "growth";
 type SavedBrand = { id: string; name: string; logo: string; color: string; link: string };
 
 const SEASONS = [
@@ -418,6 +419,8 @@ export default function Home() {
   const [includeQr, setIncludeQr] = useState(true);
   const [savedBrands, setSavedBrands] = useState<SavedBrand[]>([]);
   const [activeSeason, setActiveSeason] = useState("");
+  const [resultTab, setResultTab] = useState<ResultTabKey>("ad");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
   const [followError, setFollowError] = useState("");
   const [followMsgs, setFollowMsgs] = useState<FollowUpMsg[]>([]);
@@ -2895,10 +2898,11 @@ export default function Home() {
   };
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#070510] text-white font-sans pb-16">
-      <header className="sticky top-0 z-20 backdrop-blur-md bg-[#070510]/90 border-b border-white/10">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+    <main dir="rtl" className="min-h-screen text-white font-sans pb-28">
+      {/* LUXURY MINIMALIST TOP HEADER */}
+      <header className="sticky top-0 z-30 backdrop-blur-xl bg-[#06050d]/80 border-b border-white/[0.08]">
+        <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <div
               onClick={() => {
                 const next = logoTaps + 1;
@@ -2910,17 +2914,22 @@ export default function Home() {
                   setLogoTaps(next);
                 }
               }}
-              className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 flex items-center justify-center text-lg font-bold select-none cursor-pointer"
+              className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 flex items-center justify-center text-lg font-black shadow-lg shadow-purple-600/30 ring-1 ring-white/20 select-none cursor-pointer active:scale-95 transition"
             >
               ✦
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V18 AUDIO 👑</h1>
-              <p className="text-xs text-white/60">
+              <div className="flex items-center gap-1.5">
+                <h1 className="font-extrabold text-[15px] tracking-tight">ومضة ستوديو</h1>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gradient-to-r from-amber-400 to-yellow-300 text-black font-black">
+                  PRO
+                </span>
+              </div>
+              <p className="text-[11px] text-white/55 mt-0.5">
                 {activePlan && isPro
                   ? activePlan.remaining === null
-                    ? `باقة ${activePlan.name} 👑 (مدى الحياة)`
-                    : `باقة ${activePlan.name} • متبقي ${activePlan.remaining} حملة${
+                    ? `${activePlan.name} 👑`
+                    : `${activePlan.name} • متبقي ${activePlan.remaining} حملة${
                         activePlan.expiresAt
                           ? ` (${Math.max(
                               1,
@@ -2932,32 +2941,21 @@ export default function Home() {
               </p>
             </div>
           </div>
-          <span className="text-[10px] px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/30">
-            وكالة AI متكاملة
-          </span>
-        </div>
 
-        <nav className="max-w-2xl mx-auto px-2 pb-2.5 grid grid-cols-5 gap-1">
-          {[
-            { id: "studio", label: "⚡ الاستوديو" },
-            { id: "photoshoot", label: "📸 تصوير" },
-            { id: "cracker", label: "🕵️ المنافسين" },
-            { id: "vault", label: `📚 حملاتي (${vault.length})` },
-            { id: "pricing", label: "👑 الباقات" },
-          ].map((item) => (
+          {!isPro ? (
             <button
-              key={item.id}
-              onClick={() => setTab(item.id as TabKey)}
-              className={`py-2 px-1 rounded-xl text-[10px] font-bold transition truncate ${
-                tab === item.id
-                  ? "bg-purple-600 text-white"
-                  : "bg-white/5 text-white/70 border border-white/10"
-              }`}
+              type="button"
+              onClick={() => setTab("pricing")}
+              className="px-3 py-1.5 rounded-full bg-white text-black text-[11px] font-extrabold shadow-sm active:scale-95 transition"
             >
-              {item.label}
+              ترقية 👑
             </button>
-          ))}
-        </nav>
+          ) : (
+            <span className="text-[10px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/25">
+              حساب مفعّل ✓
+            </span>
+          )}
+        </div>
       </header>
 
       {/* TAB 4: AGENCY ANALYTICS DASHBOARD + CAMPAIGN VAULT (V16 TITAN) */}
@@ -2979,7 +2977,7 @@ export default function Home() {
           return matchesPlat && matchesQ;
         });
         return (
-        <section className="max-w-2xl mx-auto p-4 space-y-4">
+        <section className="max-w-xl mx-auto p-4 space-y-4">
           <div className="grid grid-cols-3 gap-2">
             <div className="rounded-2xl bg-purple-950/40 border border-purple-500/30 p-3 text-center">
               <p className="text-[10px] text-white/60">إجمالي الحملات</p>
@@ -3069,7 +3067,7 @@ export default function Home() {
 
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
-        <section className="max-w-2xl mx-auto p-4 space-y-4">
+        <section className="max-w-xl mx-auto p-4 space-y-4">
           <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3.5">
             <h2 className="font-bold text-base">📸 استوديو تصوير المنتجات الفاخر</h2>
             <p className="text-xs text-white/65">
@@ -3174,7 +3172,7 @@ export default function Home() {
 
       {/* TAB 3: COMPETITOR AD CRACKER */}
       {tab === "cracker" && (
-        <section className="max-w-2xl mx-auto p-4 space-y-4">
+        <section className="max-w-xl mx-auto p-4 space-y-4">
           <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3.5">
             <h2 className="font-bold text-base">🕵️ كاشف إعلانات المنافسين</h2>
             <p className="text-xs text-white/65">
@@ -3283,7 +3281,7 @@ export default function Home() {
 
       {/* TAB 5: PRICING + CHECKOUT + SECRET ADMIN PANEL */}
       {tab === "pricing" && (
-        <section className="max-w-2xl mx-auto p-4 space-y-4">
+        <section className="max-w-xl mx-auto p-4 space-y-4">
           <div className="flex items-center justify-between bg-white/5 rounded-2xl p-3 border border-white/10">
             <span className="text-xs font-bold">العملة:</span>
             <div className="flex gap-1.5">
@@ -3580,7 +3578,7 @@ export default function Home() {
 
       {/* TAB 1: MAIN AD STUDIO */}
       {tab === "studio" && (
-        <section className="max-w-2xl mx-auto p-4 space-y-5">
+        <section className="max-w-xl mx-auto p-4 space-y-5">
           {/* V15 VIRAL GROWTH & TRUST BAR */}
           <div className="rounded-2xl bg-gradient-to-r from-purple-900/40 via-fuchsia-900/30 to-indigo-900/40 border border-purple-400/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div className="text-[11px] leading-snug">
@@ -3598,68 +3596,31 @@ export default function Home() {
             )}
           </div>
           <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
-            <div className="space-y-1.5 pb-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-white/70">🛍️ اختر مجالك (ضبط تلقائي):</span>
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setAdLang("ar")}
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
-                      adLang === "ar" ? "bg-purple-600 text-white" : "bg-white/10 text-white/65"
-                    }`}
-                  >
-                    🇪🇬 عربي
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAdLang("en")}
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
-                      adLang === "en" ? "bg-cyan-500 text-black" : "bg-white/10 text-white/65"
-                    }`}
-                  >
-                    🇺🇸 English
-                  </button>
-                </div>
-              </div>
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
-                {NICHE_PRESETS.map((np) => (
-                  <button
-                    key={np.id}
-                    type="button"
-                    onClick={() => applyNichePreset(np)}
-                    className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold shrink-0 border ${
-                      activeNiche === np.id
-                        ? "bg-purple-600 border-purple-400 text-white"
-                        : "bg-white/5 border-white/10 text-white/75"
-                    }`}
-                  >
-                    {np.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex gap-1.5 overflow-x-auto pb-1">
-              {SEASONS.map((s) => (
+            <div className="flex items-center justify-between">
+              <h2 className="font-extrabold text-sm text-white/95">
+                ✨ بيانات المنتج والميديا
+              </h2>
+              <div className="flex gap-1 bg-black/40 p-0.5 rounded-xl border border-white/10">
                 <button
-                  key={s.label}
                   type="button"
-                  onClick={() => applySeason(s.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 border ${
-                    activeSeason === s.id
-                      ? "bg-amber-400 border-amber-300 text-black"
-                      : "bg-white/5 border-white/10 text-white/65"
+                  onClick={() => setAdLang("ar")}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition ${
+                    adLang === "ar" ? "bg-purple-600 text-white" : "text-white/60"
                   }`}
                 >
-                  {s.label}
+                  🇪🇬 عربي
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setAdLang("en")}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition ${
+                    adLang === "en" ? "bg-cyan-500 text-black" : "text-white/60"
+                  }`}
+                >
+                  🇺🇸 EN
+                </button>
+              </div>
             </div>
-
-            <h2 className="font-bold text-base">
-              1. ارفع صور وفيديوهات المنتج (لحد 6 مشاهد)
-            </h2>
             <label className="block w-full text-center py-2.5 rounded-xl border border-dashed border-purple-400/50 bg-purple-500/10 text-xs font-bold cursor-pointer">
               📤 أضف صور أو فيديوهات ({clips.length} / 6)
               <input
@@ -3907,24 +3868,77 @@ export default function Home() {
               </select>
             </div>
 
-            <div className="space-y-1">
-              <p className="text-[11px] font-bold text-white/65">🌍 لهجة الإعلان والجمهور المستهدف:</p>
-              <div className="grid grid-cols-4 gap-1.5">
-                {DIALECTS.map((d) => (
-                  <button
-                    type="button"
-                    key={d.id}
-                    onClick={() => setDialect(d.id)}
-                    className={`py-2 px-1 rounded-xl text-[10px] font-bold border truncate ${
-                      dialect === d.id
-                        ? "bg-purple-600 border-purple-400 text-white"
-                        : "bg-white/5 border-white/10 text-white/70"
-                    }`}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
+            {/* COLLAPSIBLE ADVANCED SETTINGS (Niche + Seasons + Dialect) */}
+            <div className="rounded-xl bg-black/35 border border-white/10 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setAdvancedOpen((v) => !v)}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-bold text-white/85"
+              >
+                <span>⚙️ خيارات متقدمة (اللهجة، المجال، المواسم)</span>
+                <span className="text-white/50">{advancedOpen ? "▲" : "▼"}</span>
+              </button>
+              {advancedOpen && (
+                <div className="px-3.5 pb-3.5 pt-2 space-y-3 border-t border-white/10">
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-bold text-white/60">🌍 لهجة الإعلان:</p>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {DIALECTS.map((d) => (
+                        <button
+                          type="button"
+                          key={d.id}
+                          onClick={() => setDialect(d.id)}
+                          className={`py-1.5 px-1 rounded-xl text-[10px] font-bold border truncate ${
+                            dialect === d.id
+                              ? "bg-purple-600 border-purple-400 text-white"
+                              : "bg-white/5 border-white/10 text-white/70"
+                          }`}
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-bold text-white/60">🛍️ قوالب حسب المجال:</p>
+                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                      {NICHE_PRESETS.map((np) => (
+                        <button
+                          key={np.id}
+                          type="button"
+                          onClick={() => applyNichePreset(np)}
+                          className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold shrink-0 border ${
+                            activeNiche === np.id
+                              ? "bg-purple-600 border-purple-400 text-white"
+                              : "bg-white/5 border-white/10 text-white/75"
+                          }`}
+                        >
+                          {np.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-bold text-white/60">🌙 تحويل لموسم بيعي:</p>
+                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                      {SEASONS.map((s) => (
+                        <button
+                          key={s.label}
+                          type="button"
+                          onClick={() => applySeason(s.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 border ${
+                            activeSeason === s.id
+                              ? "bg-amber-400 border-amber-300 text-black"
+                              : "bg-white/5 border-white/10 text-white/65"
+                          }`}
+                        >
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {error && <p className="text-xs text-rose-400">{error}</p>}
@@ -3954,6 +3968,34 @@ export default function Home() {
 
           {result && activeVariant && (
             <div className="space-y-4">
+              {/* V19 LUXURY 4-TAB RESULTS HUB — ZERO CLUTTER */}
+              <div className="sticky top-[65px] z-20 p-1 rounded-2xl bg-[#0e0b1d]/95 backdrop-blur-xl border border-white/10 shadow-xl grid grid-cols-4 gap-1">
+                {(
+                  [
+                    { id: "ad", label: "✨ الإعلان" },
+                    { id: "design", label: "🎨 التصميم" },
+                    { id: "video", label: "🎬 الفيديو" },
+                    { id: "growth", label: "📈 الخطة" },
+                  ] as Array<{ id: ResultTabKey; label: string }>
+                ).map((rt) => (
+                  <button
+                    key={rt.id}
+                    type="button"
+                    onClick={() => setResultTab(rt.id)}
+                    className={`py-2.5 px-1 rounded-xl text-[11px] font-extrabold transition ${
+                      resultTab === rt.id
+                        ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-md shadow-purple-600/25"
+                        : "text-white/65 hover:text-white"
+                    }`}
+                  >
+                    {rt.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* RESULT TAB 1: AD COPY + LIVE MOCKUP + A/B BATTLE + AD DOCTOR */}
+              {resultTab === "ad" && (
+              <div className="space-y-4">
               <div className="space-y-2">
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   {result.variants.map((v, i) => (
@@ -4177,74 +4219,132 @@ export default function Home() {
                     </a>
                   )}
                 </div>
-                <div className="space-y-2 pt-1">
+                <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     onClick={copyAdText}
-                    className="w-full py-2.5 rounded-xl bg-white/10 text-xs font-bold"
+                    className="py-2.5 rounded-xl bg-white text-black text-xs font-extrabold"
                   >
-                    {copied ? "✅ تم النسخ بالرابط!" : "📋 نسخ النص الإعلاني + الرابط"}
+                    {copied ? "✅ تم النسخ بالرابط!" : "📋 نسخ الإعلان + الرابط"}
                   </button>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <button
-                      onClick={() => downloadPoster("story")}
-                      className="py-2 rounded-xl bg-purple-600/30 border border-purple-400/30 text-[11px] font-bold"
-                    >
-                      📱 ستوري 9:16
-                    </button>
-                    <button
-                      onClick={() => downloadPoster("post")}
-                      className="py-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold"
-                    >
-                      🟦 بوست 4:5
-                    </button>
-                    <button
-                      onClick={() => downloadPoster("square")}
-                      className="py-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold"
-                    >
-                      ⬜ مربع 1:1
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={downloadComparisonPoster}
-                      className="py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold"
-                    >
-                      ⚔️ بوستر مقارنة (إحنا vs غيرنا)
-                    </button>
-                    <label className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-white/5 border border-white/10 text-[11px] font-bold cursor-pointer">
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `${activeVariant.title}\n\n${activeVariant.body}\n\n${activeVariant.cta}${
+                        cleanLink ? `\n👇 ${cleanLink}` : ""
+                      }`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-center py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold"
+                  >
+                    📲 مشاركة واتساب
+                  </a>
+                </div>
+              </div>
+              </div>
+              )}
+
+              {/* RESULT TAB 2: DESIGN STUDIO (3-FORMAT POSTERS + COMPARISON + QR + CAROUSEL + LANDING PAGE + PDF REPORT) */}
+              {resultTab === "design" && (
+              <div className="space-y-4">
+                <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-extrabold text-sm">🖼️ محرك البوسترات الاحترافي</h3>
+                    <label className="flex items-center gap-1.5 text-[11px] font-bold text-cyan-200 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={includeQr}
                         onChange={(e) => setIncludeQr(e.target.checked)}
                         className="accent-cyan-400 w-3.5 h-3.5"
                       />
-                      📱 QR Code على البوستر
+                      📱 QR Code
                     </label>
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      onClick={() => downloadPoster("story")}
+                      className="py-2.5 rounded-xl bg-purple-600/30 border border-purple-400/35 text-[11px] font-bold"
+                    >
+                      📱 ستوري 9:16
+                    </button>
+                    <button
+                      onClick={() => downloadPoster("post")}
+                      className="py-2.5 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold"
+                    >
+                      🟦 بوست 4:5
+                    </button>
+                    <button
+                      onClick={() => downloadPoster("square")}
+                      className="py-2.5 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold"
+                    >
+                      ⬜ مربع 1:1
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={downloadComparisonPoster}
+                    className="w-full py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold"
+                  >
+                    ⚔️ تحميل بوستر المقارنة (منتجنا ✅ vs البدائل ❌)
+                  </button>
+                  <div className="grid grid-cols-2 gap-2 pt-1">
                     <button
                       onClick={downloadLandingPage}
                       className="py-2.5 rounded-xl bg-gradient-to-r from-amber-500/30 to-orange-500/30 border border-amber-400/40 text-amber-200 text-[11px] font-bold"
                     >
-                      {landingReadyMsg || "🌐 صفحة هبوط جاهزة HTML"}
+                      {landingReadyMsg || "🌐 صفحة هبوط HTML"}
                     </button>
-                    <a
-                      href={`https://wa.me/?text=${encodeURIComponent(
-                        `${activeVariant.title}\n\n${activeVariant.body}\n\n${activeVariant.cta}${
-                          cleanLink ? `\n👇 ${cleanLink}` : ""
-                        }`
-                      )}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-center py-2.5 rounded-xl bg-emerald-600/30 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold"
+                    <button
+                      type="button"
+                      onClick={exportClientReport}
+                      className="py-2.5 rounded-xl bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[11px] font-bold"
                     >
-                      📲 مشاركة على واتساب
-                    </a>
+                      {reportSavedMsg || "📄 تقرير العميل PDF"}
+                    </button>
                   </div>
                 </div>
-              </div>
 
+                {/* V14 ULTRA: 5-SLIDE VISUAL CAROUSEL ENGINE (MOVED INTO DESIGN TAB) */}
+                <div className="rounded-2xl bg-gradient-to-b from-fuchsia-950/35 to-black border border-fuchsia-500/30 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-sm">🎠 مصنع الكاروسيل (5 شرائح جاهزة)</h3>
+                    <button
+                      onClick={generateCarouselSlides}
+                      disabled={carouselLoading}
+                      className="px-3 py-1.5 rounded-xl bg-fuchsia-600 text-xs font-bold shrink-0 disabled:opacity-50"
+                    >
+                      {carouselLoading ? "⏳ جاري التصميم..." : "✨ صمّم 5 شرائح PNG"}
+                    </button>
+                  </div>
+                  {carouselSlides.length > 0 && (
+                    <div className="flex gap-2.5 overflow-x-auto pb-2">
+                      {carouselSlides.map((slideUrl, idx) => (
+                        <div
+                          key={idx}
+                          className="w-44 shrink-0 space-y-1.5 bg-black/50 p-2 rounded-xl border border-white/10"
+                        >
+                          <img
+                            src={slideUrl}
+                            alt={`Slide ${idx + 1}`}
+                            className="w-full rounded-lg border border-white/10"
+                          />
+                          <a
+                            href={slideUrl}
+                            download={`wamda-carousel-${idx + 1}.png`}
+                            className="block w-full text-center py-1.5 rounded-lg bg-white text-black font-bold text-[10px]"
+                          >
+                            ⬇️ تحميل شريحة {idx + 1}
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              )}
+
+              {/* RESULT TAB 4: GROWTH, HOOKS, TARGETING, 7-DAY CALENDAR, UGC & SALES CLOSING */}
+              {resultTab === "growth" && (
+              <div className="space-y-4">
               {/* V13 VIRAL HOOKS FACTORY (10 SCROLL-STOPPING HOOKS) */}
               <div className="rounded-2xl bg-gradient-to-b from-rose-950/35 to-black border border-rose-500/30 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -4283,42 +4383,7 @@ export default function Home() {
                 )}
               </div>
 
-              {/* V14 ULTRA: 5-SLIDE VISUAL CAROUSEL ENGINE */}
-              <div className="rounded-2xl bg-gradient-to-b from-fuchsia-950/35 to-black border border-fuchsia-500/30 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-bold text-sm">🎠 مصنع الكاروسيل (5 شرائح جاهزة)</h3>
-                  <button
-                    onClick={generateCarouselSlides}
-                    disabled={carouselLoading}
-                    className="px-3 py-1.5 rounded-xl bg-fuchsia-600 text-xs font-bold shrink-0 disabled:opacity-50"
-                  >
-                    {carouselLoading ? "⏳ جاري التصميم..." : "✨ صمّم 5 شرائح PNG"}
-                  </button>
-                </div>
-                {carouselSlides.length > 0 && (
-                  <div className="flex gap-2.5 overflow-x-auto pb-2">
-                    {carouselSlides.map((slideUrl, idx) => (
-                      <div
-                        key={idx}
-                        className="w-44 shrink-0 space-y-1.5 bg-black/50 p-2 rounded-xl border border-white/10"
-                      >
-                        <img
-                          src={slideUrl}
-                          alt={`Slide ${idx + 1}`}
-                          className="w-full rounded-lg border border-white/10"
-                        />
-                        <a
-                          href={slideUrl}
-                          download={`wamda-carousel-${idx + 1}.png`}
-                          className="block w-full text-center py-1.5 rounded-lg bg-white text-black font-bold text-[10px]"
-                        >
-                          ⬇️ تحميل شريحة {idx + 1}
-                        </a>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+
 
               {/* V14 ULTRA: 7-DAY CONTENT CALENDAR */}
               <div className="rounded-2xl bg-gradient-to-b from-cyan-950/35 to-black border border-cyan-500/30 p-4 space-y-3">
@@ -4624,14 +4689,7 @@ export default function Home() {
                 )}
               </div>
 
-              {/* V16 TITAN: AGENCY CLIENT REPORT PDF EXPORT */}
-              <button
-                type="button"
-                onClick={exportClientReport}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-fuchsia-600 font-extrabold text-xs shadow-lg shadow-indigo-500/20"
-              >
-                {reportSavedMsg || "📄 تصدير تقرير الوكالة الكامل للعميل (جاهز للطباعة PDF)"}
-              </button>
+
 
               {/* V10 CAMPAIGN STRATEGIST */}
               <div className="rounded-2xl bg-gradient-to-b from-indigo-950/40 to-black border border-indigo-500/30 p-4 space-y-3">
@@ -4726,6 +4784,12 @@ export default function Home() {
                 )}
               </div>
 
+              </div>
+              )}
+
+              {/* RESULT TAB 3: VIDEO STUDIO + HUMAN VOICEOVER + SMART SCREEN-RECORDING AUDIO MIXER */}
+              {resultTab === "video" && (
+              <div className="space-y-4">
               {/* V10 HUMAN AI VOICEOVER + CINEMA AUTO-MONTAGE */}
               <div className="rounded-2xl bg-gradient-to-b from-purple-950/40 to-black border border-purple-500/30 p-4 space-y-3.5">
                 <div className="flex items-center justify-between">
@@ -4946,10 +5010,42 @@ export default function Home() {
                   </div>
                 )}
               </div>
+              </div>
+              )}
             </div>
           )}
         </section>
       )}
+
+      {/* NATIVE-STYLE FLOATING LUXURY BOTTOM NAVIGATION BAR */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-xl bg-[#080612]/92 border-t border-white/10 px-2 py-2">
+        <div className="max-w-xl mx-auto grid grid-cols-5 gap-1">
+          {[
+            { id: "studio", icon: "⚡", label: "الاستوديو" },
+            { id: "photoshoot", icon: "📸", label: "تصوير 3D" },
+            { id: "cracker", icon: "🕵️", label: "المنافسين" },
+            { id: "vault", icon: "📊", label: `حملاتي (${vault.length})` },
+            { id: "pricing", icon: "👑", label: "الباقات" },
+          ].map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id as TabKey)}
+                className={`py-1.5 px-1 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition active:scale-95 ${
+                  active
+                    ? "bg-purple-600/25 text-purple-200 border border-purple-400/40"
+                    : "text-white/55 hover:text-white/80"
+                }`}
+              >
+                <span className="text-base leading-none">{item.icon}</span>
+                <span className="text-[10px] font-bold truncate max-w-full">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </main>
   );
 }

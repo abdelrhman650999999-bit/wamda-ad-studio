@@ -29,7 +29,16 @@ type WeekDayPlan = {
 type CloseReply = { friendlyReply: string; urgentReply: string };
 type MockupKey = "tiktok" | "instagram" | "facebook";
 type AdLang = "ar" | "en";
-type VideoMode = "cinema" | "beforeAfter";
+type VideoMode = "cinema" | "phoneShowcase" | "beforeAfter";
+type ColorGrade = "vivid" | "cinema" | "golden" | "moody";
+type VideoPace = "fast" | "normal" | "smooth";
+
+const COLOR_GRADES: Array<{ id: ColorGrade; label: string; filter: string }> = [
+  { id: "vivid", label: "✨ ناصع", filter: "contrast(1.1) saturate(1.22) brightness(1.04)" },
+  { id: "cinema", label: "🎬 سينما", filter: "contrast(1.18) saturate(0.92) brightness(0.98)" },
+  { id: "golden", label: "☀️ ذهبي", filter: "contrast(1.08) saturate(1.18) sepia(0.16)" },
+  { id: "moody", label: "🖤 فخم", filter: "contrast(1.22) saturate(0.82) brightness(0.92)" },
+];
 type AudioMixMode = "ducking" | "sequential" | "clipOnly";
 type ResultTabKey = "ad" | "design" | "video" | "growth";
 type SavedBrand = { id: string; name: string; logo: string; color: string; link: string };
@@ -408,6 +417,9 @@ export default function Home() {
   const [activeNiche, setActiveNiche] = useState("");
   const [videoMode, setVideoMode] = useState<VideoMode>("cinema");
   const [karaokeEnabled, setKaraokeEnabled] = useState(true);
+  const [colorGrade, setColorGrade] = useState<ColorGrade>("vivid");
+  const [videoPace, setVideoPace] = useState<VideoPace>("fast");
+  const [showWaveform, setShowWaveform] = useState(true);
 
   // V18: Smart Screen-Recording Audio Mixer (ZERO MUSIC!)
   const [keepClipAudio, setKeepClipAudio] = useState(true);
@@ -2397,13 +2409,17 @@ export default function Home() {
             : 2.8
           : 0;
 
-      const outroSec = 1.6;
-      const sceneCount = Math.max(3, assets.length);
+      const outroSec = 1.8;
+      const paceUnit = videoPace === "fast" ? 1.85 : videoPace === "smooth" ? 3.4 : 2.6;
+      const minScenes = videoPace === "fast" ? 5 : 3;
+      const sceneCount = Math.max(minScenes, assets.length);
       const mainSec = useVoiceNow
         ? Math.max(6.0, voiceDur + 0.35 + extraClipShowcaseSec)
-        : Math.max(8.4, sceneCount * 2.8);
+        : Math.max(7.4, sceneCount * paceUnit);
       const totalSec = mainSec + outroSec;
       const sceneSec = mainSec / sceneCount;
+      const activeGradeFilter =
+        (COLOR_GRADES.find((g) => g.id === colorGrade) || COLOR_GRADES[0]).filter;
 
       // Pre-compute 10Hz voice activity envelope for smooth real-time Auto-Ducking!
       const voiceEnv: number[] = [];
@@ -2499,7 +2515,82 @@ export default function Home() {
         const scale = Math.max(W / iw, H / ih) * zoom;
         const dw = iw * scale;
         const dh = ih * scale;
+        ctx.save();
+        ctx.filter = activeGradeFilter;
         ctx.drawImage(asset.el, (W - dw) / 2 + ox, (H - dh) / 2 + oy, dw, dh);
+        ctx.restore();
+      };
+
+      const drawPhoneShowcase3D = (asset: LoadedAsset, elapsedSec: number, punchZoom: number) => {
+        // Blurred ambient background from the clip itself
+        ctx.save();
+        ctx.filter = "blur(26px) brightness(0.42) saturate(1.4)";
+        const iw = asset.kind === "image" ? asset.el.naturalWidth : asset.el.videoWidth;
+        const ih = asset.kind === "image" ? asset.el.naturalHeight : asset.el.videoHeight;
+        if (iw && ih) {
+          const bsc = Math.max(W / iw, H / ih) * 1.15;
+          ctx.drawImage(asset.el, (W - iw * bsc) / 2, (H - ih * bsc) / 2, iw * bsc, ih * bsc);
+        }
+        ctx.restore();
+
+        // Floating 3D Titanium Smartphone Frame
+        const pw = 420;
+        const ph = 770;
+        const floatY = Math.sin(elapsedSec * 2.2) * 10;
+        const tilt = Math.sin(elapsedSec * 1.5) * 0.025;
+        ctx.save();
+        ctx.translate(W / 2, 540 + floatY);
+        ctx.rotate(tilt);
+        ctx.scale(punchZoom, punchZoom);
+
+        // Soft studio drop shadow
+        ctx.shadowColor = "rgba(0,0,0,0.75)";
+        ctx.shadowBlur = 55;
+        ctx.shadowOffsetY = 28;
+        ctx.fillStyle = "#18181b";
+        ctx.beginPath();
+        ctx.roundRect(-pw / 2 - 14, -ph / 2 - 14, pw + 28, ph + 28, 56);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        // Titanium metallic outer rim
+        ctx.strokeStyle = "rgba(255,255,255,0.38)";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Clip inner screen & draw crisp app recording / photo
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 44);
+        ctx.clip();
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+        if (iw && ih) {
+          const sc = Math.max(pw / iw, ph / ih);
+          const dw = iw * sc;
+          const dh = ih * sc;
+          ctx.filter = activeGradeFilter;
+          ctx.drawImage(asset.el, -dw / 2, -dh / 2, dw, dh);
+          ctx.filter = "none";
+        }
+        // Dynamic glass reflection sweep across screen
+        const glareX = ((elapsedSec * 260) % (pw * 2.4)) - pw * 1.2;
+        const glare = ctx.createLinearGradient(glareX, -ph / 2, glareX + 180, ph / 2);
+        glare.addColorStop(0, "rgba(255,255,255,0)");
+        glare.addColorStop(0.5, "rgba(255,255,255,0.16)");
+        glare.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = glare;
+        ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
+        ctx.restore();
+
+        // Dynamic Island notch
+        ctx.fillStyle = "#09090b";
+        ctx.beginPath();
+        ctx.roundRect(-56, -ph / 2 + 14, 112, 26, 13);
+        ctx.fill();
+
+        ctx.restore();
       };
 
       setRenderStatus("✨ جاري إخراج المونتاج السينمائي...");
@@ -2575,14 +2666,23 @@ export default function Home() {
                 ctx.fillText(adLang === "en" ? "AFTER ✓" : "بعد ✅", 93, 188);
                 ctx.fillStyle = "#fb7185";
                 ctx.fillText(adLang === "en" ? "BEFORE ✕" : "قبل ❌", W - 93, 188);
+              } else if (videoMode === "phoneShowcase") {
+                const curAsset = assets[sIdx % assets.length];
+                const punch = localT < 0.2 ? 1.09 - (localT / 0.2) * 0.09 : 1.0;
+                drawPhoneShowcase3D(curAsset, elapsed, punch);
               } else {
                 const curAsset = assets[sIdx % assets.length];
                 const prevAsset = assets[(sIdx - 1 + assets.length) % assets.length];
-                const transType = sIdx % 4;
+                const transType = sIdx % 6;
+                // Impact micro-shake on first 0.22s of every cut (synced with sub-bass drop!)
+                const shakeAmp = localT < 0.22 ? (1 - localT / 0.22) * 7 : 0;
+                const shakeX = shakeAmp ? Math.sin(elapsed * 95) * shakeAmp : 0;
+                const shakeY = shakeAmp ? Math.cos(elapsed * 85) * shakeAmp : 0;
+                const punchZoom = localT < 0.24 ? 1.24 - easeOut * 0.18 : 1.06 + localT * 0.12;
 
-                if (sIdx > 0 && localT < 0.22) {
-                  const p = localT / 0.22;
-                  drawMediaCover(prevAsset, 1.08 + p * 0.12);
+                if (sIdx > 0 && localT < 0.24) {
+                  const p = localT / 0.24;
+                  drawMediaCover(prevAsset, 1.08 + p * 0.16);
                   ctx.save();
                   if (transType === 0) {
                     ctx.translate((1 - easeOut) * W, 0);
@@ -2598,15 +2698,30 @@ export default function Home() {
                     ctx.lineTo(0, H);
                     ctx.closePath();
                     ctx.clip();
+                  } else if (transType === 3) {
+                    // Split shutter open from center
+                    const halfH = (H / 2) * easeOut;
+                    ctx.beginPath();
+                    ctx.rect(0, H / 2 - halfH, W, halfH * 2);
+                    ctx.clip();
+                  } else if (transType === 4) {
+                    // Vertical whip up
+                    ctx.translate(0, (1 - easeOut) * H * 0.55);
+                    ctx.globalAlpha = easeOut;
                   } else {
                     ctx.globalAlpha = easeOut;
                   }
-                  drawMediaCover(curAsset, 1.18 - easeOut * 0.12);
+                  drawMediaCover(curAsset, punchZoom, shakeX, shakeY);
                   ctx.restore();
+
+                  // Cinema Flash-Cut Glow
+                  if (p < 0.45) {
+                    ctx.fillStyle = `rgba(255,255,255,${((1 - p / 0.45) * 0.34).toFixed(3)})`;
+                    ctx.fillRect(0, 0, W, H);
+                  }
                 } else {
-                  const zoom = 1.04 + localT * 0.12;
-                  const panX = (sIdx % 2 === 0 ? 1 : -1) * (localT - 0.5) * 28;
-                  drawMediaCover(curAsset, zoom, panX, 0);
+                  const panX = (sIdx % 2 === 0 ? 1 : -1) * (localT - 0.5) * 34;
+                  drawMediaCover(curAsset, punchZoom, panX + shakeX, shakeY);
                 }
               }
             }
@@ -2662,7 +2777,32 @@ export default function Home() {
             );
             const shownText = words.slice(0, visibleCount).join(" ");
 
-            ctx.fillStyle = "rgba(0,0,0,0.52)";
+            // Live 18-Bar Neon Audio Spectrum Visualizer (dances with voiceover & recording audio!)
+            if (showWaveform) {
+              const barCount = 18;
+              const barW = 10;
+              const gap = 8;
+              const totalW = barCount * (barW + gap) - gap;
+              const startX = (W - totalW) / 2;
+              const baseLineY = H - 382;
+              const voiceAmp = narratorSpeaking ? Math.min(1, (voiceEnv[envIdx] || 0.05) * 6.5) : hasVideoWithAudio && keepClipAudio ? 0.52 : 0.16;
+              for (let bi = 0; bi < barCount; bi++) {
+                const wave = 0.35 + 0.65 * Math.abs(Math.sin(elapsed * 11 + bi * 0.72));
+                const bh = Math.max(8, Math.round(10 + wave * voiceAmp * 54));
+                ctx.fillStyle = bi % 2 === 0 ? videoAccent : "#fde047";
+                ctx.beginPath();
+                ctx.roundRect(startX + bi * (barW + gap), baseLineY - bh, barW, bh, 5);
+                ctx.fill();
+              }
+            }
+
+            // Kinetic spring pop-in caption card
+            const wordPop = 1 + Math.max(0, 1 - ((sceneLocalProg * words.length) % 1) * 3.5) * 0.035;
+            ctx.save();
+            ctx.translate(W / 2, H - 255);
+            ctx.scale(wordPop, wordPop);
+            ctx.translate(-W / 2, -(H - 255));
+            ctx.fillStyle = "rgba(6,5,14,0.68)";
             ctx.beginPath();
             ctx.roundRect(42, H - 360, W - 84, 210, 28);
             ctx.fill();
@@ -2681,9 +2821,13 @@ export default function Home() {
               } else {
                 ctx.fillStyle = "#ffffff";
               }
+              ctx.shadowColor = "rgba(0,0,0,0.85)";
+              ctx.shadowBlur = 10;
               ctx.fillText(ln, W / 2, ty);
+              ctx.shadowBlur = 0;
               ty += 52;
             });
+            ctx.restore();
 
             if (hasVideoWithAudio && !narratorSpeaking && keepClipAudio) {
               ctx.save();
@@ -4849,29 +4993,83 @@ export default function Home() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setVideoMode("cinema")}
-                    className={`py-2 rounded-xl text-[11px] font-bold border ${
-                      videoMode === "cinema"
-                        ? "bg-purple-600 border-purple-400 text-white"
-                        : "bg-white/5 border-white/10 text-white/70"
-                    }`}
-                  >
-                    🎬 مونتاج سينمائي
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setVideoMode("beforeAfter")}
-                    className={`py-2 rounded-xl text-[11px] font-bold border ${
-                      videoMode === "beforeAfter"
-                        ? "bg-amber-400 border-amber-300 text-black font-extrabold"
-                        : "bg-white/5 border-white/10 text-white/70"
-                    }`}
-                  >
-                    ⚡ قبل وبعد (صورتين+)
-                  </button>
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold text-white/65">🎞️ ستايل المونتاج السينمائي:</p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setVideoMode("cinema")}
+                      className={`py-2 px-1 rounded-xl text-[10px] font-bold border ${
+                        videoMode === "cinema"
+                          ? "bg-purple-600 border-purple-400 text-white"
+                          : "bg-white/5 border-white/10 text-white/70"
+                      }`}
+                    >
+                      🎬 سينمائي خارق
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVideoMode("phoneShowcase")}
+                      className={`py-2 px-1 rounded-xl text-[10px] font-bold border ${
+                        videoMode === "phoneShowcase"
+                          ? "bg-cyan-500 border-cyan-300 text-black font-extrabold"
+                          : "bg-white/5 border-white/10 text-white/70"
+                      }`}
+                    >
+                      📱 إطار موبايل 3D
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVideoMode("beforeAfter")}
+                      className={`py-2 px-1 rounded-xl text-[10px] font-bold border ${
+                        videoMode === "beforeAfter"
+                          ? "bg-amber-400 border-amber-300 text-black font-extrabold"
+                          : "bg-white/5 border-white/10 text-white/70"
+                      }`}
+                    >
+                      ⚡ قبل وبعد
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "fast", label: "🔥 إيقاع تيك توك سريع" },
+                        { id: "normal", label: "🎬 إيقاع متوازن" },
+                        { id: "smooth", label: "💎 هادئ فاخر" },
+                      ] as Array<{ id: VideoPace; label: string }>
+                    ).map((vp) => (
+                      <button
+                        key={vp.id}
+                        type="button"
+                        onClick={() => setVideoPace(vp.id)}
+                        className={`py-1.5 px-1 rounded-lg text-[10px] font-bold border ${
+                          videoPace === vp.id
+                            ? "bg-white/20 border-white text-white"
+                            : "bg-white/5 border-white/10 text-white/60"
+                        }`}
+                      >
+                        {vp.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {COLOR_GRADES.map((cg) => (
+                      <button
+                        key={cg.id}
+                        type="button"
+                        onClick={() => setColorGrade(cg.id)}
+                        className={`py-1.5 rounded-lg text-[10px] font-bold border ${
+                          colorGrade === cg.id
+                            ? "bg-fuchsia-600/40 border-fuchsia-400 text-white"
+                            : "bg-white/5 border-white/10 text-white/65"
+                        }`}
+                      >
+                        {cg.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {/* V18 SMART SCREEN-RECORDING AUDIO MIXER */}
@@ -4950,15 +5148,26 @@ export default function Home() {
                   )}
                 </div>
 
-                <label className="flex items-center justify-between bg-black/40 px-3 py-2 rounded-xl border border-white/10 text-xs font-bold cursor-pointer">
-                  <span>✨ كابشن كاريوكي أصفر (ستايل ترند تيك توك)</span>
-                  <input
-                    type="checkbox"
-                    checked={karaokeEnabled}
-                    onChange={(e) => setKaraokeEnabled(e.target.checked)}
-                    className="accent-amber-400 w-4 h-4"
-                  />
-                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <label className="flex items-center justify-between bg-black/40 px-2.5 py-2 rounded-xl border border-white/10 text-[11px] font-bold cursor-pointer">
+                    <span>✨ كاريوكي أصفر</span>
+                    <input
+                      type="checkbox"
+                      checked={karaokeEnabled}
+                      onChange={(e) => setKaraokeEnabled(e.target.checked)}
+                      className="accent-amber-400 w-3.5 h-3.5"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between bg-black/40 px-2.5 py-2 rounded-xl border border-white/10 text-[11px] font-bold cursor-pointer">
+                    <span>〰️ موجات صوتية</span>
+                    <input
+                      type="checkbox"
+                      checked={showWaveform}
+                      onChange={(e) => setShowWaveform(e.target.checked)}
+                      className="accent-cyan-400 w-3.5 h-3.5"
+                    />
+                  </label>
+                </div>
 
                 <div className="grid grid-cols-4 gap-1.5">
                   {(Object.keys(THEMES) as ThemeKey[]).map((k) => (

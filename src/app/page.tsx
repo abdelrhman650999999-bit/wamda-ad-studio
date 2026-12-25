@@ -347,8 +347,8 @@ function sanitizeUrl(raw: string): string {
   return s;
 }
 
-function stripForSpeech(raw: string): string {
-  return raw
+function stripForSpeech(raw?: string | null): string {
+  return String(raw || "")
     .replace(/https?:\/\/\S+/gi, "")
     .replace(/[#*_~`>|]/g, " ")
     .replace(/\s+/g, " ")
@@ -371,6 +371,39 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
   }
   if (cur) lines.push(cur);
   return lines;
+}
+
+class StudioErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: "" };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || "Unexpected error" };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="rounded-2xl bg-rose-950/60 border border-rose-400/40 p-4 text-center space-y-2.5">
+          <p className="text-sm font-black text-rose-200">⚠️ حدث خطأ مؤقت في عرض استوديو الفيديو</p>
+          <p className="text-[11px] text-white/75 font-mono break-all bg-black/50 p-2 rounded-xl">
+            {this.state.message}
+          </p>
+          <button
+            type="button"
+            onClick={() => this.setState({ hasError: false, message: "" })}
+            className="px-4 py-2 rounded-xl bg-rose-500 text-white text-xs font-black"
+          >
+            🔄 إعادة تحميل الاستوديو
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export default function Home() {
@@ -1059,10 +1092,10 @@ export default function Home() {
   };
 
   const loadFromVault = (item: SavedCampaign) => {
-    setProductName(item.productName);
-    setOffer(item.offer);
-    setProductLink(item.productLink);
-    setPlatform(item.platform);
+    setProductName(String(item.productName || ""));
+    setOffer(String(item.offer || ""));
+    setProductLink(String(item.productLink || ""));
+    setPlatform(String(item.platform || "TikTok"));
     setResult(item.result);
     setSelectedIdx(0);
     setCampaignPlan(null);
@@ -6432,6 +6465,7 @@ ${tags}`;
 
               {/* RESULT TAB 3: VIDEO STUDIO + HUMAN VOICEOVER + SMART SCREEN-RECORDING AUDIO MIXER */}
               {resultTab === "video" && (
+              <StudioErrorBoundary>
               <div className="space-y-4">
                 {/* V28 INFINITY TITANIUM: 1-TAP AI MAGIC DIRECTOR + LIVE STAGE + VISUAL TIMELINE */}
                 <div className="glass-card rounded-3xl p-3.5 space-y-3">
@@ -6454,7 +6488,7 @@ ${tags}`;
                           : isEn ? "▶️ Play Live" : "▶️ تشغيل حي"}
                       </button>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-amber-200 font-bold border border-white/15">
-                        {videoQuality.toUpperCase()}
+                        {String(videoQuality || "720p").toUpperCase()}
                       </span>
                     </div>
                   </div>
@@ -6516,12 +6550,12 @@ ${tags}`;
                           : "w-44 aspect-[9/16]"
                       }`}
                       style={{
-                        background: `linear-gradient(160deg, ${THEMES[theme].bg1}, ${THEMES[theme].bg2})`,
+                        background: `linear-gradient(160deg, ${(THEMES[theme] || THEMES.neon).bg1}, ${(THEMES[theme] || THEMES.neon).bg2})`,
                       }}
                     >
                       {/* Background Clip Preview (Animated cycling when Play Live is active!) */}
                       {(() => {
-                        const imgClips = clips.filter((c) => c.type === "image");
+                        const imgClips = (Array.isArray(clips) ? clips : []).filter((c) => c.type === "image");
                         const activePreviewClip =
                           imgClips.length > 0
                             ? imgClips[previewPlaying ? Math.floor(previewTick / 18) % imgClips.length : 0]
@@ -6569,9 +6603,9 @@ ${tags}`;
                       {/* Offer Ribbon */}
                       <div
                         className="absolute top-4 inset-x-4 py-0.5 px-2 rounded-full text-[8px] font-black text-white text-center truncate shadow"
-                        style={{ backgroundColor: brandColor || THEMES[theme].accent }}
+                        style={{ backgroundColor: brandColor || (THEMES[theme] || THEMES.neon).accent }}
                       >
-                        {(offer || productName).slice(0, 26)}
+                        {String(offer || productName || "").slice(0, 26)}
                       </div>
                       {/* Live Scarcity Timer Preview (Ticks live when playing!) */}
                       {showScarcityTimer && (
@@ -6651,9 +6685,9 @@ ${tags}`;
                         </div>
                       )}
                       {/* Watermark Preview */}
-                      {watermarkHandle.trim() && (
+                      {String(watermarkHandle || "").trim() && (
                         <div className="absolute bottom-1 inset-x-0 text-center text-[7px] text-white/70 font-bold">
-                          {watermarkHandle.trim()}
+                          {String(watermarkHandle || "").trim()}
                         </div>
                       )}
                     </div>
@@ -7816,6 +7850,7 @@ ${tags}`;
                 )}
               </div>
               </div>
+              </StudioErrorBoundary>
               )}
             </div>
           )}

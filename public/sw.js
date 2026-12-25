@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v21";
+const CACHE_NAME = "wamda-pro-v29-stable";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -16,7 +16,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith("/api/")) return;
+  // Never serve stale Next.js bundles or API responses from cache
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/")) return;
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
   );

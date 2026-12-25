@@ -30,6 +30,17 @@ type CloseReply = { friendlyReply: string; urgentReply: string };
 type MockupKey = "tiktok" | "instagram" | "facebook";
 type AdLang = "ar" | "en";
 type VideoMode = "cinema" | "beforeAfter";
+type AudioMixMode = "ducking" | "sequential" | "clipOnly";
+type SavedBrand = { id: string; name: string; logo: string; color: string; link: string };
+
+const SEASONS = [
+  { id: "", label: "⚡ عادي" },
+  { id: "عرض رمضان الكريم", label: "🌙 رمضان" },
+  { id: "عرض العيد الخاص", label: "🎉 العيد" },
+  { id: "خصم الجمعة البيضاء", label: "🖤 الجمعة البيضاء" },
+  { id: "عروض الصيف القوية", label: "☀️ الصيف" },
+  { id: "عرض العودة للمدارس", label: "🎒 المدارس" },
+];
 type FollowUpMsg = { timing: string; goal: string; text: string };
 
 const NICHE_PRESETS: Array<{
@@ -396,6 +407,17 @@ export default function Home() {
   const [activeNiche, setActiveNiche] = useState("");
   const [videoMode, setVideoMode] = useState<VideoMode>("cinema");
   const [karaokeEnabled, setKaraokeEnabled] = useState(true);
+
+  // V18: Smart Screen-Recording Audio Mixer (ZERO MUSIC!)
+  const [keepClipAudio, setKeepClipAudio] = useState(true);
+  const [audioMixMode, setAudioMixMode] = useState<AudioMixMode>("ducking");
+  const [clipVolume, setClipVolume] = useState(85);
+  const [voiceVolume, setVoiceVolume] = useState(95);
+
+  // V18: QR Code on Posters, Multi-Brand Agency Switcher, Seasonal Booster
+  const [includeQr, setIncludeQr] = useState(true);
+  const [savedBrands, setSavedBrands] = useState<SavedBrand[]>([]);
+  const [activeSeason, setActiveSeason] = useState("");
   const [followLoading, setFollowLoading] = useState(false);
   const [followError, setFollowError] = useState("");
   const [followMsgs, setFollowMsgs] = useState<FollowUpMsg[]>([]);
@@ -550,6 +572,8 @@ export default function Home() {
       const savedColor = localStorage.getItem("wamda_brand_color") || "";
       if (savedColor) setBrandColor(savedColor);
       setRefClaimed(localStorage.getItem("wamda_ref_claimed") === "1");
+      const sb = JSON.parse(localStorage.getItem("wamda_brands_v18") || "[]");
+      if (Array.isArray(sb)) setSavedBrands(sb);
     } catch {}
   }, []);
 
@@ -613,6 +637,204 @@ export default function Home() {
     };
     reader.readAsDataURL(f);
     e.target.value = "";
+  };
+
+  const saveCurrentBrandProfile = () => {
+    const label = productName.trim().slice(0, 28) || "براند جديد";
+    const entry: SavedBrand = {
+      id: `br-${Date.now()}`,
+      name: label,
+      logo: brandLogo,
+      color: brandColor,
+      link: productLink,
+    };
+    setSavedBrands((prev) => {
+      const next = [entry, ...prev.filter((b) => b.name !== label)].slice(0, 10);
+      try {
+        localStorage.setItem("wamda_brands_v18", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const loadBrandProfile = (b: SavedBrand) => {
+    setProductName(b.name);
+    setBrandLogo(b.logo);
+    setBrandColor(b.color);
+    if (b.link) setProductLink(b.link);
+    try {
+      if (b.logo) localStorage.setItem("wamda_brand_logo", b.logo);
+      if (b.color) localStorage.setItem("wamda_brand_color", b.color);
+    } catch {}
+  };
+
+  const deleteBrandProfile = (id: string) => {
+    setSavedBrands((prev) => {
+      const next = prev.filter((b) => b.id !== id);
+      try {
+        localStorage.setItem("wamda_brands_v18", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const applySeason = (seasonId: string) => {
+    setActiveSeason(seasonId);
+    if (seasonId && !offer.includes(seasonId)) {
+      setOffer((prev) => (prev.trim() ? `${seasonId} — ${prev.trim()}` : `${seasonId} — خصم لفترة محدودة`));
+    }
+  };
+
+  const loadQrImage = async (targetUrl: string): Promise<HTMLImageElement | null> => {
+    if (!includeQr || !targetUrl) return null;
+    return await new Promise<HTMLImageElement | null>((resolve) => {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      const timer = setTimeout(() => resolve(null), 3500);
+      im.onload = () => {
+        clearTimeout(timer);
+        resolve(im);
+      };
+      im.onerror = () => {
+        clearTimeout(timer);
+        resolve(null);
+      };
+      im.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=${encodeURIComponent(
+        targetUrl
+      )}`;
+    });
+  };
+
+  const downloadComparisonPoster = async () => {
+    if (!activeVariant) return;
+    const t = THEMES[theme];
+    const accent = brandColor || t.accent;
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, t.bg1);
+    g.addColorStop(1, t.bg2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    const logoImg = await loadBrandLogoImage();
+    if (logoImg) drawLogoBadge(ctx, logoImg, 54, 48, 108);
+
+    ctx.direction = adLang === "en" ? "ltr" : "rtl";
+    ctx.textAlign = "center";
+    ctx.fillStyle = t.text;
+    ctx.font = "bold 52px sans-serif";
+    ctx.fillText(
+      adLang === "en" ? "Why Choose Us?" : "ليه تختار منتجنا عن غيره؟",
+      W / 2,
+      145
+    );
+    ctx.fillStyle = t.badge;
+    ctx.font = "bold 34px sans-serif";
+    ctx.fillText(productName.slice(0, 36), W / 2, 205);
+
+    // Two columns: Our Product (Right in RTL) vs Others (Left in RTL)
+    // Right Card (Winner)
+    ctx.fillStyle = "rgba(16, 185, 129, 0.16)";
+    ctx.beginPath();
+    ctx.roundRect(560, 260, 460, 740, 32);
+    ctx.fill();
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Left Card (Others)
+    ctx.fillStyle = "rgba(244, 63, 94, 0.12)";
+    ctx.beginPath();
+    ctx.roundRect(60, 260, 460, 740, 32);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(251, 113, 133, 0.5)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.font = "bold 36px sans-serif";
+    ctx.fillStyle = "#4ade80";
+    ctx.fillText(adLang === "en" ? "✅ OUR PRODUCT" : "✅ منتجنا", 790, 335);
+    ctx.fillStyle = "#fb7185";
+    ctx.fillText(adLang === "en" ? "❌ OTHERS" : "❌ البدائل العادية", 290, 335);
+
+    const pros = adLang === "en"
+      ? [
+          "Instant real results",
+          offer.slice(0, 28) || "Best value offer",
+          "Premium quality & support",
+          "Fast & easy experience",
+        ]
+      : [
+          "نتائج سريعة ومضمونة",
+          offer.slice(0, 28) || "أقوى قيمة مقابل السعر",
+          "جودة عالية وتجربة سهلة",
+          "دعم فوري وثقة كاملة",
+        ];
+    const cons = adLang === "en"
+      ? [
+          "Slow or unclear results",
+          "Overpriced with hidden fees",
+          "Complicated & frustrating",
+          "No real guarantee",
+        ]
+      : [
+          "نتائج بطيئة وغير مضمونة",
+          "أسعار عالية بدون قيمة",
+          "تجربة معقدة ومضيعة للوقت",
+          "بدون دعم أو متابعة",
+        ];
+
+    ctx.font = "bold 28px sans-serif";
+    pros.forEach((txt, i) => {
+      const yPos = 450 + i * 135;
+      ctx.fillStyle = "#ecfdf5";
+      wrapLines(ctx, `✓ ${txt}`, 400).slice(0, 2).forEach((ln, li) => {
+        ctx.fillText(ln, 790, yPos + li * 38);
+      });
+    });
+    cons.forEach((txt, i) => {
+      const yPos = 450 + i * 135;
+      ctx.fillStyle = "rgba(255,228,230,0.8)";
+      wrapLines(ctx, `✕ ${txt}`, 400).slice(0, 2).forEach((ln, li) => {
+        ctx.fillText(ln, 290, yPos + li * 38);
+      });
+    });
+
+    // CTA
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.roundRect(190, 1065, 700, 96, 48);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 40px sans-serif";
+    ctx.fillText(activeVariant.cta.slice(0, 28), W / 2, 1127);
+
+    if (cleanLink) {
+      ctx.fillStyle = t.badge;
+      ctx.font = "bold 26px sans-serif";
+      ctx.fillText(cleanLink.replace(/^https?:\/\//, "").slice(0, 48), W / 2, 1230);
+    }
+
+    const qrImg = await loadQrImage(cleanLink);
+    if (qrImg) {
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(54, 1170, 130, 130, 18);
+      ctx.fill();
+      ctx.drawImage(qrImg, 62, 1178, 114, 114);
+    }
+
+    const a = document.createElement("a");
+    a.download = `wamda-compare-${Date.now()}.png`;
+    a.href = canvas.toDataURL("image/png");
+    a.click();
   };
 
   const clearBrandLogo = () => {
@@ -2001,6 +2223,18 @@ export default function Home() {
       ctx.fillText(cleanLink.replace(/^https?:\/\//, "").slice(0, 52), W / 2, H - 62);
     }
 
+    const qrImg = await loadQrImage(cleanLink);
+    if (qrImg) {
+      const qrSize = format === "square" ? 116 : 136;
+      const qx = 46;
+      const qy = H - qrSize - 42;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(qx - 8, qy - 8, qrSize + 16, qrSize + 16, 18);
+      ctx.fill();
+      ctx.drawImage(qrImg, qx, qy, qrSize, qrSize);
+    }
+
     const a = document.createElement("a");
     a.download = `wamda-${format}-${Date.now()}.png`;
     a.href = canvas.toDataURL("image/png");
@@ -2101,8 +2335,9 @@ export default function Home() {
       setRenderStatus("🎬 جاري تجهيز المشاهد والمونتاج...");
       type LoadedAsset =
         | { kind: "image"; el: HTMLImageElement }
-        | { kind: "video"; el: HTMLVideoElement };
+        | { kind: "video"; el: HTMLVideoElement; gainNode: GainNode | null };
       const assets: LoadedAsset[] = [];
+      let hasVideoWithAudio = false;
 
       for (let i = 0; i < clips.length; i++) {
         const clip = clips[i];
@@ -2119,7 +2354,8 @@ export default function Home() {
           const vid = await new Promise<HTMLVideoElement | null>((resolve) => {
             const v = document.createElement("video");
             v.crossOrigin = "anonymous";
-            v.muted = true;
+            v.muted = !keepClipAudio;
+            v.volume = keepClipAudio ? 1 : 0;
             v.playsInline = true;
             v.loop = true;
             v.onloadeddata = () => resolve(v);
@@ -2128,19 +2364,56 @@ export default function Home() {
             v.load();
           });
           if (vid) {
+            let gainNode: GainNode | null = null;
+            if (keepClipAudio) {
+              try {
+                const mediaSrc = audioCtx.createMediaElementSource(vid);
+                gainNode = audioCtx.createGain();
+                gainNode.gain.value = 0;
+                mediaSrc.connect(gainNode);
+                gainNode.connect(dest);
+                hasVideoWithAudio = true;
+              } catch {
+                vid.muted = true;
+              }
+            }
+            vid.currentTime = 0;
             vid.play().catch(() => {});
-            assets.push({ kind: "video", el: vid });
+            assets.push({ kind: "video", el: vid, gainNode });
           }
         }
       }
 
+      const useVoiceNow = Boolean(voiceBuffer && audioMixMode !== "clipOnly");
+      const voiceDur = useVoiceNow && voiceBuffer ? voiceBuffer.duration : 0;
+      // Add extra solo showcase seconds for screen-recording audio when video clip is present!
+      const extraClipShowcaseSec =
+        hasVideoWithAudio && useVoiceNow
+          ? audioMixMode === "sequential"
+            ? 4.2
+            : 2.8
+          : 0;
+
       const outroSec = 1.6;
       const sceneCount = Math.max(3, assets.length);
-      const mainSec = voiceBuffer
-        ? Math.max(5.5, voiceBuffer.duration + 0.3)
+      const mainSec = useVoiceNow
+        ? Math.max(6.0, voiceDur + 0.35 + extraClipShowcaseSec)
         : Math.max(8.4, sceneCount * 2.8);
       const totalSec = mainSec + outroSec;
       const sceneSec = mainSec / sceneCount;
+
+      // Pre-compute 10Hz voice activity envelope for smooth real-time Auto-Ducking!
+      const voiceEnv: number[] = [];
+      if (useVoiceNow && voiceBuffer) {
+        const ch0 = voiceBuffer.getChannelData(0);
+        const step = Math.max(1, Math.floor(voiceBuffer.sampleRate / 10));
+        for (let p = 0; p < ch0.length; p += step) {
+          let sumSq = 0;
+          const end = Math.min(ch0.length, p + step);
+          for (let j = p; j < end; j++) sumSq += ch0[j] * ch0[j];
+          voiceEnv.push(Math.sqrt(sumSq / Math.max(1, end - p)));
+        }
+      }
 
       const W = 720;
       const H = 1280;
@@ -2153,14 +2426,14 @@ export default function Home() {
       if (audioCtx.state === "suspended") await audioCtx.resume();
       const startAudioAt = audioCtx.currentTime + 0.08;
 
-      if (voiceBuffer) {
+      if (useVoiceNow && voiceBuffer) {
         const voiceSrc = audioCtx.createBufferSource();
         voiceSrc.buffer = voiceBuffer;
         const comp = audioCtx.createDynamicsCompressor();
         comp.threshold.value = -16;
         comp.ratio.value = 3.5;
         const vGain = audioCtx.createGain();
-        vGain.gain.value = 1.2;
+        vGain.gain.value = Math.max(0.05, (voiceVolume / 100) * 1.25);
         voiceSrc.connect(comp);
         comp.connect(vGain);
         vGain.connect(dest);
@@ -2241,8 +2514,35 @@ export default function Home() {
           ctx.fillStyle = bg;
           ctx.fillRect(0, 0, W, H);
 
+          // Real-time Smart Audio Mixer for uploaded screen recordings!
+          const activeSceneIdx = Math.min(sceneCount - 1, Math.floor(elapsed / sceneSec));
+          const activeAssetIdx = assets.length > 0 ? activeSceneIdx % assets.length : -1;
+          const envIdx = Math.floor(elapsed * 10);
+          const narratorSpeaking =
+            useVoiceNow && elapsed < voiceDur && (voiceEnv[envIdx] || 0) > 0.022;
+          const targetClipBase = Math.max(0, clipVolume / 100);
+          let desiredClipGain = targetClipBase;
+          if (elapsed >= mainSec) {
+            desiredClipGain = 0;
+          } else if (useVoiceNow) {
+            if (audioMixMode === "sequential") {
+              desiredClipGain = elapsed < voiceDur ? targetClipBase * 0.28 : targetClipBase * 1.08;
+            } else {
+              // Smart Auto-Ducking: clearly audible under narrator (55%), jumps to 105% in pauses & after narrator!
+              desiredClipGain = narratorSpeaking ? targetClipBase * 0.55 : targetClipBase * 1.05;
+            }
+          }
+          assets.forEach((a, ai) => {
+            if (a.kind === "video" && a.gainNode) {
+              const isVisible =
+                ai === activeAssetIdx || (videoMode === "beforeAfter" && (ai === 0 || ai === 1));
+              const gVal = isVisible ? desiredClipGain : 0;
+              a.gainNode.gain.setTargetAtTime(gVal, audioCtx.currentTime, 0.08);
+            }
+          });
+
           if (elapsed < mainSec) {
-            const sIdx = Math.min(sceneCount - 1, Math.floor(elapsed / sceneSec));
+            const sIdx = activeSceneIdx;
             const localT = (elapsed - sIdx * sceneSec) / sceneSec;
             const easeOut = 1 - Math.pow(1 - Math.min(1, localT * 3), 3);
 
@@ -2381,6 +2681,20 @@ export default function Home() {
               ctx.fillText(ln, W / 2, ty);
               ty += 52;
             });
+
+            if (hasVideoWithAudio && !narratorSpeaking && keepClipAudio) {
+              ctx.save();
+              ctx.direction = "rtl";
+              ctx.fillStyle = "rgba(16, 185, 129, 0.88)";
+              ctx.beginPath();
+              ctx.roundRect(W - 245, 145, 215, 42, 21);
+              ctx.fill();
+              ctx.fillStyle = "#042f2e";
+              ctx.font = "bold 20px sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText("🔊 صوت التسجيل مباشر", W - 137, 173);
+              ctx.restore();
+            }
 
             ctx.fillStyle = "rgba(255,255,255,0.2)";
             ctx.fillRect(0, H - 10, W, 10);
@@ -2601,7 +2915,7 @@ export default function Home() {
               ✦
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V17 INFINITY ∞</h1>
+              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V18 AUDIO 👑</h1>
               <p className="text-xs text-white/60">
                 {activePlan && isPro
                   ? activePlan.remaining === null
@@ -3326,6 +3640,23 @@ export default function Home() {
               </div>
             </div>
 
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {SEASONS.map((s) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  onClick={() => applySeason(s.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0 border ${
+                    activeSeason === s.id
+                      ? "bg-amber-400 border-amber-300 text-black"
+                      : "bg-white/5 border-white/10 text-white/65"
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
             <h2 className="font-bold text-base">
               1. ارفع صور وفيديوهات المنتج (لحد 6 مشاهد)
             </h2>
@@ -3506,6 +3837,45 @@ export default function Home() {
                         </button>
                       ))}
                     </div>
+                  </div>
+                  <div className="space-y-2 pt-2 border-t border-white/10">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-cyan-200">
+                        🏪 تبديل براندات العملاء ({savedBrands.length}/10):
+                      </span>
+                      <button
+                        type="button"
+                        onClick={saveCurrentBrandProfile}
+                        className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold"
+                      >
+                        💾 احفظ البراند الحالي
+                      </button>
+                    </div>
+                    {savedBrands.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {savedBrands.map((b) => (
+                          <div
+                            key={b.id}
+                            className="flex items-center gap-1 bg-white/5 border border-white/15 rounded-lg px-2 py-1 text-[10px]"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => loadBrandProfile(b)}
+                              className="font-bold text-white/90"
+                            >
+                              {b.name}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteBrandProfile(b.id)}
+                              className="text-rose-400 font-bold px-0.5"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <p className="text-[10px] text-white/50">
                     يتحفظ تلقائياً ويتطبع أوتوماتيك على كل البوسترات وصور الاستوديو والفيديو!
@@ -3833,6 +4203,24 @@ export default function Home() {
                     >
                       ⬜ مربع 1:1
                     </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={downloadComparisonPoster}
+                      className="py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold"
+                    >
+                      ⚔️ بوستر مقارنة (إحنا vs غيرنا)
+                    </button>
+                    <label className="flex items-center justify-center gap-1.5 py-2 rounded-xl bg-white/5 border border-white/10 text-[11px] font-bold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includeQr}
+                        onChange={(e) => setIncludeQr(e.target.checked)}
+                        className="accent-cyan-400 w-3.5 h-3.5"
+                      />
+                      📱 QR Code على البوستر
+                    </label>
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
@@ -4420,6 +4808,82 @@ export default function Home() {
                   >
                     ⚡ قبل وبعد (صورتين+)
                   </button>
+                </div>
+
+                {/* V18 SMART SCREEN-RECORDING AUDIO MIXER */}
+                <div className="rounded-xl bg-emerald-950/30 border border-emerald-400/35 p-3 space-y-2.5">
+                  <label className="flex items-center justify-between text-xs font-extrabold text-emerald-200 cursor-pointer">
+                    <span>🔊 الحفاظ على صوت تسجيل الشاشة وتنسيقه مع المذيع</span>
+                    <input
+                      type="checkbox"
+                      checked={keepClipAudio}
+                      onChange={(e) => setKeepClipAudio(e.target.checked)}
+                      className="accent-emerald-400 w-4 h-4"
+                    />
+                  </label>
+                  {keepClipAudio && (
+                    <div className="space-y-2.5 pt-1">
+                      <div className="grid grid-cols-3 gap-1">
+                        {(
+                          [
+                            { id: "ducking", label: "🎛️ دمج ذكي" },
+                            { id: "sequential", label: "🎙️ مذيع ← تسجيل" },
+                            { id: "clipOnly", label: "🔊 تسجيل فقط" },
+                          ] as Array<{ id: AudioMixMode; label: string }>
+                        ).map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setAudioMixMode(m.id)}
+                            className={`py-1.5 px-1 rounded-lg text-[10px] font-bold border ${
+                              audioMixMode === m.id
+                                ? "bg-emerald-500 text-black border-emerald-300"
+                                : "bg-black/40 text-white/75 border-white/10"
+                            }`}
+                          >
+                            {m.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[10px]">
+                        <label className="space-y-1">
+                          <span className="flex justify-between text-white/75 font-bold">
+                            <span>🔊 صوت التسجيل</span>
+                            <span className="text-emerald-300">{clipVolume}%</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={10}
+                            max={100}
+                            value={clipVolume}
+                            onChange={(e) => setClipVolume(Number(e.target.value))}
+                            className="w-full accent-emerald-400"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="flex justify-between text-white/75 font-bold">
+                            <span>🎙️ صوت المذيع</span>
+                            <span className="text-purple-300">{voiceVolume}%</span>
+                          </span>
+                          <input
+                            type="range"
+                            min={10}
+                            max={100}
+                            value={voiceVolume}
+                            onChange={(e) => setVoiceVolume(Number(e.target.value))}
+                            className="w-full accent-purple-400"
+                          />
+                        </label>
+                      </div>
+                      <p className="text-[10px] text-white/60 leading-snug">
+                        {audioMixMode === "ducking"
+                          ? "🎛️ الدمج الذكي: صوت التسجيل يفضل ظاهر بوضوح تحت المذيع ويرتفع تلقائياً لـ 100% في السكتات وفي آخر الفيديو!"
+                          : audioMixMode === "sequential"
+                          ? "🎙️ مذيع ← تسجيل: المذيع يقدّم الإعلان الأول، وأول ما يخلص صوت تسجيل الشاشة يظهر صافي 100% لمدة 4 ثواني!"
+                          : "🔊 تسجيل فقط: يخرج الفيديو بصوت تسجيل الشاشة الأصلي 100% بدون صوت مذيع."}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <label className="flex items-center justify-between bg-black/40 px-3 py-2 rounded-xl border border-white/10 text-xs font-bold cursor-pointer">

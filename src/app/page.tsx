@@ -4,6 +4,7 @@ import LuxuryPortraitStudio from "../components/LuxuryPortraitStudio";
 import MotionGraphicsStudio from "../components/MotionGraphicsStudio";
 import CinemaMontageStudio from "../components/CinemaMontageStudio";
 import TitanPowerSuite from "../components/TitanPowerSuite";
+import LongFormVideoStudio from "../components/LongFormVideoStudio";
 
 type Variant = {
   title: string;
@@ -533,7 +534,7 @@ export default function Home() {
 
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
-  const [photoStudioTab, setPhotoStudioTab] = useState<"titan" | "montage" | "motion" | "portrait" | "product">("titan");
+  const [photoStudioTab, setPhotoStudioTab] = useState<"longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("longvideo");
   const [socialProofPopups, setSocialProofPopups] = useState(true);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewTick, setPreviewTick] = useState(0);
@@ -4749,34 +4750,45 @@ ${tags}`;
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
         <section className="max-w-xl mx-auto p-4 space-y-4">
-          {/* V34 TITAN POWER SUITE + CINEMA MONTAGE + MOTION + PORTRAIT + 3D HUB */}
-          <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-white/[0.05] border border-white/15">
+          {/* V35 AI LONG-FORM VIDEO + TITAN + MONTAGE + MOTION + PORTRAIT + 3D PRO LAB */}
+          <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-white/[0.05] border border-white/15">
+            <button
+              type="button"
+              onClick={() => setPhotoStudioTab("longvideo")}
+              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
+                photoStudioTab === "longvideo"
+                  ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-rose-500 text-white shadow-lg"
+                  : "text-white/70 hover:text-white"
+              }`}
+            >
+              {isEn ? "📺 Long Video" : "📺 فيديو طويل"}
+            </button>
             <button
               type="button"
               onClick={() => setPhotoStudioTab("titan")}
-              className={`py-2 px-1 rounded-xl text-[10px] font-black transition active:scale-95 ${
+              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
                 photoStudioTab === "titan"
                   ? "bg-gradient-to-r from-fuchsia-500 via-purple-500 to-indigo-500 text-white shadow-lg"
                   : "text-white/70 hover:text-white"
               }`}
             >
-              {isEn ? "⚡ Titan" : "⚡ خارق"}
+              {isEn ? "⚡ 4-in-1 Pro" : "⚡ أدوات خارقة"}
             </button>
             <button
               type="button"
               onClick={() => setPhotoStudioTab("montage")}
-              className={`py-2 px-1 rounded-xl text-[10px] font-black transition active:scale-95 ${
+              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
                 photoStudioTab === "montage"
                   ? "bg-gradient-to-r from-rose-500 via-amber-500 to-orange-500 text-white shadow-lg"
                   : "text-white/70 hover:text-white"
               }`}
             >
-              {isEn ? "🎞️ Edit" : "🎞️ مونتاج"}
+              {isEn ? "🎞️ Montage" : "🎞️ مونتاج"}
             </button>
             <button
               type="button"
               onClick={() => setPhotoStudioTab("motion")}
-              className={`py-2 px-1 rounded-xl text-[10px] font-black transition active:scale-95 ${
+              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
                 photoStudioTab === "motion"
                   ? "bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-500 text-white shadow-lg"
                   : "text-white/70 hover:text-white"
@@ -4787,26 +4799,37 @@ ${tags}`;
             <button
               type="button"
               onClick={() => setPhotoStudioTab("portrait")}
-              className={`py-2 px-1 rounded-xl text-[10px] font-black transition active:scale-95 ${
+              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
                 photoStudioTab === "portrait"
                   ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-black shadow-lg"
                   : "text-white/70 hover:text-white"
               }`}
             >
-              {isEn ? "👑 Pic" : "👑 صور"}
+              {isEn ? "👑 Portrait" : "👑 صور فخمة"}
             </button>
             <button
               type="button"
               onClick={() => setPhotoStudioTab("product")}
-              className={`py-2 px-1 rounded-xl text-[10px] font-black transition active:scale-95 ${
+              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
                 photoStudioTab === "product"
                   ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg"
                   : "text-white/70 hover:text-white"
               }`}
             >
-              {isEn ? "🛍️ 3D" : "🛍️ 3D"}
+              {isEn ? "🛍️ 3D Studio" : "🛍️ منتجات 3D"}
             </button>
           </div>
+
+          {photoStudioTab === "longvideo" && (
+            <StudioErrorBoundary>
+              <LongFormVideoStudio
+                isEn={isEn}
+                adLang={adLang}
+                dialect={dialect}
+                defaultTopic={productName}
+              />
+            </StudioErrorBoundary>
+          )}
 
           {photoStudioTab === "titan" && (
             <StudioErrorBoundary>

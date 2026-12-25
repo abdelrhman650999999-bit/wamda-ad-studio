@@ -494,6 +494,171 @@ export default function Home() {
   } | null>(null);
   const [remixLoading, setRemixLoading] = useState(false);
 
+  // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
+  const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
+  const [socialProofPopups, setSocialProofPopups] = useState(true);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [previewTick, setPreviewTick] = useState(0);
+  const [brandDnaMsg, setBrandDnaMsg] = useState("");
+  const [socialPackCopied, setSocialPackCopied] = useState(false);
+  const [launchKitLoading, setLaunchKitLoading] = useState(false);
+  const [launchKit, setLaunchKit] = useState<{
+    audience: { ageAndProfile: string; topPainPoints: string[]; bestPostingTimes: string };
+    mediaBuying: { dailyBudgetPlan: string; targetingInterests: string[]; killOrScaleRule: string };
+    landingPage: { headline: string; subheadline: string; bullets: string[]; guaranteeBadge: string };
+    dmCloser: Array<{ step: string; message: string }>;
+  } | null>(null);
+  const [profitLoading, setProfitLoading] = useState(false);
+  const [profitAdvice, setProfitAdvice] = useState<{
+    verdict: string;
+    upsellIdea: string;
+    scalingLadder: string[];
+    stopLossRule: string;
+    metrics?: { price: number; cost: number; margin: number; breakEvenRoas: number; maxCpa: number; dailyBudget: number };
+  } | null>(null);
+
+  useEffect(() => {
+    if (!previewPlaying) return;
+    const id = window.setInterval(() => {
+      setPreviewTick((t) => (t + 1) % 3000);
+    }, 150);
+    return () => window.clearInterval(id);
+  }, [previewPlaying]);
+
+  const extractBrandDnaColor = () => {
+    const imgUrl = brandLogo || clips.find((c) => c.type === "image")?.url || "";
+    if (!imgUrl) {
+      setBrandDnaMsg(adLang === "en" ? "Upload a logo or photo first" : "ارفع لوجو أو صورة منتج الأول");
+      return;
+    }
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = 24;
+        c.height = 24;
+        const cx = c.getContext("2d");
+        if (!cx) return;
+        cx.drawImage(img, 0, 0, 24, 24);
+        const data = cx.getImageData(0, 0, 24, 24).data;
+        let bestScore = -1;
+        let bestHex = "#a855f7";
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const a = data[i + 3];
+          if (a < 180) continue;
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          const lum = (max + min) / 2;
+          if (lum < 45 || lum > 225) continue;
+          const sat = max - min;
+          const score = sat * 1.6 + (140 - Math.abs(135 - lum));
+          if (score > bestScore) {
+            bestScore = score;
+            const toHex = (n: number) => n.toString(16).padStart(2, "0");
+            bestHex = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+          }
+        }
+        setBrandColor(bestHex);
+        setBrandDnaMsg(
+          adLang === "en"
+            ? `🎨 Brand DNA color extracted: ${bestHex}`
+            : `🎨 تم استخراج لون البراند تلقائياً: ${bestHex}`
+        );
+      } catch {
+        setBrandDnaMsg(adLang === "en" ? "Could not sample image" : "تعذر قراءة ألوان الصورة");
+      }
+    };
+    img.src = imgUrl;
+  };
+
+  const copyViralSocialPack = async () => {
+    const title = activeVariant?.title || productName;
+    const body = activeVariant?.body || voiceScript || offer;
+    const cta = activeVariant?.cta || (adLang === "en" ? "Tap the link in bio now!" : "اضغط على الرابط في البايو الآن!");
+    const tags =
+      adLang === "en"
+        ? "#viral #fyp #tiktokmademebuyit #musthave #specialoffer"
+        : "#اكسبلور #تيك_توك #عرض_خاص #مصر #تسوق";
+    const pack = `${title}
+
+${body}
+
+${cta}${productLink ? `
+🔗 ${productLink}` : ""}
+
+${tags}`;
+    try {
+      await navigator.clipboard.writeText(pack);
+      setSocialPackCopied(true);
+      window.setTimeout(() => setSocialPackCopied(false), 2200);
+    } catch {}
+  };
+
+  const runLaunchKit = async () => {
+    if (!productName.trim()) return;
+    setLaunchKitLoading(true);
+    try {
+      const res = await fetch("/api/launch-kit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Launch kit failed");
+      if (data.audience) setLaunchKit(data);
+    } catch {
+      // silent UI fallback
+    } finally {
+      setLaunchKitLoading(false);
+    }
+  };
+
+  const exportLaunchKitHtml = () => {
+    if (!launchKit) return;
+    const dir = adLang === "en" ? "ltr" : "rtl";
+    const esc = (s: string) =>
+      String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    const html = `<!doctype html><html lang="${adLang}" dir="${dir}"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${esc(productName)} — Launch Blueprint</title><style>body{font-family:system-ui,sans-serif;background:#070512;color:#f8fafc;margin:0;padding:28px;line-height:1.65}.wrap{max-width:780px;margin:auto}.card{background:#120e24;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px 20px;margin-bottom:16px}h1{color:#fde047;margin:0 0 6px}h2{color:#38bdf8;font-size:17px;margin:0 0 10px}ul{margin:6px 0;padding-inline-start:20px}.badge{display:inline-block;background:#7c3aed;color:#fff;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700}</style></head><body><div class="wrap"><div class="card"><span class="badge">Wamda Studio PRO — V29 Launch Blueprint</span><h1>${esc(productName)}</h1><p>${esc(offer)}</p></div><div class="card"><h2>🎯 Audience & Timing</h2><p><strong>${esc(launchKit.audience.ageAndProfile)}</strong></p><ul>${launchKit.audience.topPainPoints.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>⏰ ${esc(launchKit.audience.bestPostingTimes)}</p></div><div class="card"><h2>📊 Paid Ads Media Buying</h2><p>${esc(launchKit.mediaBuying.dailyBudgetPlan)}</p><p><strong>Interests:</strong> ${esc(launchKit.mediaBuying.targetingInterests.join(" • "))}</p><p>⚡ ${esc(launchKit.mediaBuying.killOrScaleRule)}</p></div><div class="card"><h2>🖥️ Landing Page Copy</h2><h3>${esc(launchKit.landingPage.headline)}</h3><p>${esc(launchKit.landingPage.subheadline)}</p><ul>${launchKit.landingPage.bullets.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><p>🛡️ ${esc(launchKit.landingPage.guaranteeBadge)}</p></div><div class="card"><h2>💬 DM / WhatsApp Closer Scripts</h2>${launchKit.dmCloser.map((d) => `<p><strong>${esc(d.step)}:</strong><br/>${esc(d.message)}</p>`).join("")}</div></div></body></html>`;
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "wamda-launch-blueprint.html";
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const runProfitAdvisor = async () => {
+    setProfitLoading(true);
+    try {
+      const res = await fetch("/api/profit-advisor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productName,
+          price: calcPrice,
+          cost: calcCost,
+          dailyBudget: calcAdBudget,
+          adLang,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Profit advisor failed");
+      if (data.verdict) setProfitAdvice(data);
+    } catch {
+      // silent UI fallback
+    } finally {
+      setProfitLoading(false);
+    }
+  };
+
   const moveClip = (idx: number, delta: number) => {
     setClips((prev) => {
       const target = idx + delta;
@@ -3228,9 +3393,10 @@ export default function Home() {
 
       const W = videoAspect === "16:9" ? 1280 : videoAspect === "1:1" ? 900 : 720;
       const H = videoAspect === "16:9" ? 720 : videoAspect === "1:1" ? 900 : 1280;
+      const resScale = videoQuality === "1080p" ? 1.5 : 1;
       const canvas = document.createElement("canvas");
-      canvas.width = W;
-      canvas.height = H;
+      canvas.width = Math.round(W * resScale);
+      canvas.height = Math.round(H * resScale);
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
@@ -3278,7 +3444,7 @@ export default function Home() {
 
       const recorder = new MediaRecorder(
         combined,
-        mimeType ? { mimeType, videoBitsPerSecond: 4000000 } : undefined
+        mimeType ? { mimeType, videoBitsPerSecond: videoQuality === "1080p" ? 8000000 : 4200000 } : undefined
       );
       const chunks: Blob[] = [];
       recorder.ondataavailable = (e) => {
@@ -3466,6 +3632,7 @@ export default function Home() {
           const elapsed = Math.max(0, (performance.now() - t0) / 1000);
           setRenderProgress(Math.min(99, 25 + Math.round((elapsed / Math.max(1, totalSec)) * 74)));
           try {
+          ctx.setTransform(resScale, 0, 0, resScale, 0, 0);
 
           const bg = ctx.createLinearGradient(0, 0, W, H);
           bg.addColorStop(0, t.bg1);
@@ -3969,6 +4136,66 @@ export default function Home() {
               ty += captionStyle === "hormozi" ? 56 : 50;
             });
             ctx.restore();
+
+            // V29 GODMODE: LIVE SOCIAL PROOF NOTIFICATION POPUPS & VIEWER COUNTER (ZERO MUSIC)
+            if (socialProofPopups && elapsed > 1.2 && elapsed < mainSec - 2.1) {
+              // Subtle top-left live viewer badge
+              ctx.save();
+              ctx.fillStyle = "rgba(10, 8, 22, 0.72)";
+              ctx.beginPath();
+              ctx.roundRect(26, 118, 138, 34, 17);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(244, 63, 94, 0.65)";
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+              ctx.fillStyle = "#f43f5e";
+              ctx.beginPath();
+              ctx.arc(44, 135, 5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.direction = "ltr";
+              ctx.textAlign = "left";
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "800 16px sans-serif";
+              ctx.fillText("LIVE 2.4K", 56, 141);
+              ctx.restore();
+
+              // Sliding iOS-style glassmorphic purchase/activity notification toasts
+              const toast1 = elapsed >= 3.0 && elapsed <= 6.4;
+              const toast2 = elapsed >= 8.2 && elapsed <= 11.6;
+              if (toast1 || toast2) {
+                const tStart = toast1 ? 3.0 : 8.2;
+                const tLocal = elapsed - tStart;
+                const slideIn = Math.min(1, tLocal / 0.35);
+                const slideOut = tLocal > 3.0 ? Math.max(0, 1 - (tLocal - 3.0) / 0.4) : 1;
+                const tAlpha = slideIn * slideOut;
+                const tyOff = (1 - slideIn) * -40;
+                ctx.save();
+                ctx.globalAlpha = tAlpha;
+                const tw = Math.min(W - 64, 520);
+                const tx = (W - tw) / 2;
+                const tyToast = 204 + tyOff;
+                ctx.fillStyle = "rgba(15, 12, 30, 0.88)";
+                ctx.beginPath();
+                ctx.roundRect(tx, tyToast, tw, 64, 20);
+                ctx.fill();
+                ctx.strokeStyle = "rgba(52, 211, 153, 0.65)";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.direction = adLang === "en" ? "ltr" : "rtl";
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#6ee7b7";
+                ctx.font = "800 20px sans-serif";
+                const msg = toast1
+                  ? adLang === "en"
+                    ? "🔔 New customer just joined • Moments ago"
+                    : "🔔 عميل جديد اشترك الآن • منذ لحظة"
+                  : adLang === "en"
+                  ? "🔥 1,420+ active users this week"
+                  : "🔥 +1,420 مستخدم انضموا هذا الأسبوع";
+                ctx.fillText(msg, W / 2, tyToast + 40);
+                ctx.restore();
+              }
+            }
 
             // V28 INFINITY: LUXURY ANIMATED END-CARD CTA SLAM (Final 2.0 seconds)
             if (cinemaEndCard && elapsed > mainSec - 2.0 && mainSec > 4) {
@@ -6220,11 +6447,26 @@ export default function Home() {
                 <div className="glass-card rounded-3xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-white">
-                      {isEn ? "⚡ Live Studio Preview & AI Director" : "⚡ معاينة حية فورية + المخرج الذكي V28"}
+                      {isEn ? "⚡ V29 Live Motion Studio & AI Director" : "⚡ استوديو المعاينة الحية المتحركة V29"}
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-400/30">
-                      {videoAspect} • MP4
-                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewPlaying((p) => !p)}
+                        className={`text-[10px] px-2.5 py-0.5 rounded-full font-black border transition active:scale-95 ${
+                          previewPlaying
+                            ? "bg-rose-500/30 text-rose-200 border-rose-400/50 animate-pulse"
+                            : "bg-emerald-500/25 text-emerald-200 border-emerald-400/40"
+                        }`}
+                      >
+                        {previewPlaying
+                          ? isEn ? "⏸️ Pause" : "⏸️ إيقاف"
+                          : isEn ? "▶️ Play Live" : "▶️ تشغيل حي"}
+                      </button>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-amber-200 font-bold border border-white/15">
+                        {videoQuality.toUpperCase()}
+                      </span>
+                    </div>
                   </div>
 
                   {/* V28 FLAGSHIP: 1-TAP AI MAGIC DIRECTOR AUTO-PILOT */}
@@ -6287,25 +6529,40 @@ export default function Home() {
                         background: `linear-gradient(160deg, ${THEMES[theme].bg1}, ${THEMES[theme].bg2})`,
                       }}
                     >
-                      {/* Background Clip Preview */}
-                      {clips[0]?.type === "image" && (
-                        <img
-                          src={clips[0].url}
-                          alt=""
-                          className={`absolute inset-0 w-full h-full object-cover ${
-                            videoMode === "phoneShowcase" ? "blur-md opacity-40 scale-110" : "opacity-75"
-                          }`}
-                        />
-                      )}
-                      {videoMode === "phoneShowcase" && (
-                        <div className="absolute inset-x-6 inset-y-8 rounded-[18px] border-2 border-white/40 bg-black/75 shadow-xl flex items-center justify-center overflow-hidden">
-                          {clips[0]?.type === "image" ? (
-                            <img src={clips[0].url} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <span className="text-[10px] text-white/60 font-bold">📱 3D Phone</span>
-                          )}
-                        </div>
-                      )}
+                      {/* Background Clip Preview (Animated cycling when Play Live is active!) */}
+                      {(() => {
+                        const imgClips = clips.filter((c) => c.type === "image");
+                        const activePreviewClip =
+                          imgClips.length > 0
+                            ? imgClips[previewPlaying ? Math.floor(previewTick / 18) % imgClips.length : 0]
+                            : null;
+                        return (
+                          <>
+                            {activePreviewClip && (
+                              <img
+                                src={activePreviewClip.url}
+                                alt=""
+                                className={`absolute inset-0 w-full h-full object-cover transition-transform duration-500 ${
+                                  videoMode === "phoneShowcase"
+                                    ? "blur-md opacity-40 scale-110"
+                                    : previewPlaying
+                                    ? "opacity-80 scale-105"
+                                    : "opacity-75"
+                                }`}
+                              />
+                            )}
+                            {videoMode === "phoneShowcase" && (
+                              <div className="absolute inset-x-6 inset-y-8 rounded-[18px] border-2 border-white/40 bg-black/75 shadow-xl flex items-center justify-center overflow-hidden">
+                                {activePreviewClip ? (
+                                  <img src={activePreviewClip.url} alt="" className="w-full h-full object-cover" />
+                                ) : (
+                                  <span className="text-[10px] text-white/60 font-bold">📱 3D Phone</span>
+                                )}
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
                       {/* Cinema Letterbox */}
                       {editorPreset === "cinema" && (
                         <>
@@ -6326,10 +6583,21 @@ export default function Home() {
                       >
                         {(offer || productName).slice(0, 26)}
                       </div>
-                      {/* Live Scarcity Timer Preview */}
+                      {/* Live Scarcity Timer Preview (Ticks live when playing!) */}
                       {showScarcityTimer && (
                         <div className="absolute top-10 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-rose-600/90 border border-amber-300/80 text-[7px] font-black text-white whitespace-nowrap">
-                          {isEn ? "⏳ ENDS 04:59" : "⏳ ينتهي 04:59"}
+                          {(() => {
+                            const rem = Math.max(0, 299 - (previewPlaying ? Math.floor(previewTick / 6) % 299 : 0));
+                            const mm = String(Math.floor(rem / 60)).padStart(2, "0");
+                            const ss = String(rem % 60).padStart(2, "0");
+                            return isEn ? `⏳ ENDS ${mm}:${ss}` : `⏳ ينتهي ${mm}:${ss}`;
+                          })()}
+                        </div>
+                      )}
+                      {/* V29 Live Social Proof Notification Preview */}
+                      {socialProofPopups && (
+                        <div className="absolute top-16 inset-x-2.5 px-2 py-0.5 rounded-lg bg-black/80 border border-emerald-400/55 text-[6.5px] font-extrabold text-emerald-300 text-center truncate shadow">
+                          {isEn ? "🔔 New buyer just joined • LIVE 2.4K" : "🔔 عميل جديد اشترك الآن • LIVE 2.4K"}
                         </div>
                       )}
                       {/* Presenter Bubble / Split Indicator */}
@@ -6369,7 +6637,14 @@ export default function Home() {
                               : "text-white"
                           }`}
                         >
-                          {(voiceScript || activeVariant?.title || "").slice(0, 48)}
+                          {(() => {
+                            const rawCap = stripForSpeech(voiceScript || activeVariant?.title || productName);
+                            if (!previewPlaying) return rawCap.slice(0, 48);
+                            const wArr = rawCap.split(/\s+/).filter(Boolean);
+                            if (wArr.length <= 5) return rawCap;
+                            const chunkStart = (Math.floor(previewTick / 10) * 4) % wArr.length;
+                            return wArr.slice(chunkStart, chunkStart + 5).join(" ");
+                          })()}
                         </p>
                       </div>
                       {/* V28 Live Preview Sparkles */}
@@ -6394,7 +6669,7 @@ export default function Home() {
                     </div>
                   </div>
 
-                  {/* V28 Cinema Visual FX Quick Toggles */}
+                  {/* V29 GODMODE Studio Visual FX, Quality & Brand DNA Bar */}
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
@@ -6418,7 +6693,53 @@ export default function Home() {
                     >
                       {isEn ? "🏆 Luxury End-Card" : "🏆 بطاقة ختام CTA"}: {cinemaEndCard ? "ON" : "OFF"}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setSocialProofPopups((v) => !v)}
+                      className={`py-1.5 px-2 rounded-xl text-[10.5px] font-extrabold border transition active:scale-95 ${
+                        socialProofPopups
+                          ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200"
+                          : "bg-white/5 border-white/10 text-white/55"
+                      }`}
+                    >
+                      {isEn ? "🔔 Social Proof" : "🔔 إشعارات مبيعات"}: {socialProofPopups ? "ON" : "OFF"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVideoQuality((q) => (q === "720p" ? "1080p" : "720p"))}
+                      className={`py-1.5 px-2 rounded-xl text-[10.5px] font-extrabold border transition active:scale-95 ${
+                        videoQuality === "1080p"
+                          ? "bg-cyan-500/25 border-cyan-400/55 text-cyan-100"
+                          : "bg-white/10 border-white/20 text-white/80"
+                      }`}
+                    >
+                      {videoQuality === "1080p"
+                        ? isEn ? "💎 Full HD 1080p" : "💎 جودة 1080p سينمائية"
+                        : isEn ? "⚡ Fast HD 720p" : "⚡ جودة 720p فائقة السرعة"}
+                    </button>
                   </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={extractBrandDnaColor}
+                      className="py-1.5 px-2 rounded-xl bg-violet-500/20 border border-violet-400/40 text-violet-100 text-[10.5px] font-extrabold active:scale-95 transition"
+                    >
+                      {isEn ? "🎨 Auto Brand Color" : "🎨 استخراج لون البراند"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={copyViralSocialPack}
+                      className="py-1.5 px-2 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-100 text-[10.5px] font-extrabold active:scale-95 transition"
+                    >
+                      {socialPackCopied
+                        ? isEn ? "✅ Copied Post Pack!" : "✅ تم نسخ البوست والهاشتاج!"
+                        : isEn ? "📋 Copy Viral Post Pack" : "📋 نسخ بوست + هاشتاجات"}
+                    </button>
+                  </div>
+                  {brandDnaMsg && (
+                    <p className="text-[10px] text-center font-bold text-violet-200">{brandDnaMsg}</p>
+                  )}
 
                   {/* V28 INFINITY: INTERACTIVE VISUAL SCENE TIMELINE STRIP */}
                   {clips.length > 0 && (
@@ -6832,6 +7153,95 @@ export default function Home() {
 
                 {showProTools && (
                 <div className="space-y-3">
+                {/* V29 GODMODE APEX: API #23 360° LAUNCH WAR-ROOM KIT + PRINTABLE HTML BLUEPRINT & API #24 AI ROAS PROFIT ADVISOR */}
+                <div className="space-y-2.5 rounded-2xl bg-gradient-to-br from-amber-950/45 via-purple-950/45 to-emerald-950/35 p-3 border border-amber-400/35">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black text-amber-200">
+                      {isEn ? "👑 V29 War-Room: 360° Launch Kit & AI CFO (24 AI Engines)" : "👑 غرفة عمليات الإطلاق 360° + مستشار الأرباح (24 محرك AI)"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={runLaunchKit}
+                      disabled={launchKitLoading}
+                      className="py-2 px-2 rounded-xl bg-amber-400/25 border border-amber-400/50 text-amber-100 text-[10.5px] font-black disabled:opacity-50"
+                    >
+                      {launchKitLoading
+                        ? "..."
+                        : isEn ? "🚀 Build 360° Launch Kit" : "🚀 جهّز حزمة الإطلاق 360°"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={runProfitAdvisor}
+                      disabled={profitLoading}
+                      className="py-2 px-2 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-100 text-[10.5px] font-black disabled:opacity-50"
+                    >
+                      {profitLoading
+                        ? "..."
+                        : isEn ? "💰 AI ROAS & Profit Plan" : "💰 خطة الأرباح والـ ROAS"}
+                    </button>
+                  </div>
+
+                  {launchKit && (
+                    <div className="space-y-2 rounded-xl bg-black/55 border border-white/10 p-2.5 text-[10.5px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-black text-amber-300">
+                          {isEn ? "🎯 Complete Launch Blueprint Ready" : "🎯 خطة الإطلاق الشاملة جاهزة"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={exportLaunchKitHtml}
+                          className="px-2 py-1 rounded-lg bg-sky-500/30 border border-sky-400/50 text-sky-100 text-[10px] font-black"
+                        >
+                          {isEn ? "📄 Export .HTML" : "📄 تحميل ملف .HTML"}
+                        </button>
+                      </div>
+                      <p className="text-white/90"><strong>👥 {isEn ? "Audience:" : "الجمهور:"}</strong> {launchKit.audience.ageAndProfile}</p>
+                      <p className="text-cyan-200"><strong>📊 {isEn ? "Media Buying:" : "الميديا باينج:"}</strong> {launchKit.mediaBuying.dailyBudgetPlan}</p>
+                      <p className="text-amber-200"><strong>⚡ {isEn ? "Kill/Scale Rule:" : "قاعدة التوسع:"}</strong> {launchKit.mediaBuying.killOrScaleRule}</p>
+                      <p className="text-emerald-200"><strong>🖥️ {isEn ? "Landing Headline:" : "عنوان صفحة البيع:"}</strong> {launchKit.landingPage.headline}</p>
+                      <div className="space-y-1 pt-1 border-t border-white/10">
+                        {launchKit.dmCloser.map((dm, di) => (
+                          <div key={di} className="bg-white/5 rounded-lg p-1.5">
+                            <span className="font-bold text-fuchsia-300">{dm.step}: </span>
+                            <span className="text-white/85">{dm.message}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {profitAdvice && (
+                    <div className="space-y-1.5 rounded-xl bg-black/55 border border-emerald-400/30 p-2.5 text-[10.5px]">
+                      {profitAdvice.metrics && (
+                        <div className="grid grid-cols-3 gap-1 text-center">
+                          <div className="rounded-lg bg-white/5 p-1.5">
+                            <div className="text-[9px] text-white/55">{isEn ? "Net Margin" : "صافي الربح"}</div>
+                            <div className="font-black text-emerald-300">{profitAdvice.metrics.margin}</div>
+                          </div>
+                          <div className="rounded-lg bg-white/5 p-1.5">
+                            <div className="text-[9px] text-white/55">Break-Even ROAS</div>
+                            <div className="font-black text-amber-300">{profitAdvice.metrics.breakEvenRoas}x</div>
+                          </div>
+                          <div className="rounded-lg bg-white/5 p-1.5">
+                            <div className="text-[9px] text-white/55">{isEn ? "Max CPA" : "أقصى تكلفة بيع"}</div>
+                            <div className="font-black text-cyan-300">{profitAdvice.metrics.maxCpa}</div>
+                          </div>
+                        </div>
+                      )}
+                      <p className="text-white/95 font-bold">💡 {profitAdvice.verdict}</p>
+                      <p className="text-amber-200">🎁 {profitAdvice.upsellIdea}</p>
+                      <div className="space-y-0.5 text-white/85">
+                        {profitAdvice.scalingLadder.map((st, si) => (
+                          <p key={si}>📈 {st}</p>
+                        ))}
+                      </div>
+                      <p className="text-rose-300 font-bold">🛑 {profitAdvice.stopLossRule}</p>
+                    </div>
+                  )}
+                </div>
+
                 {/* V28 INFINITY TITANIUM: 4-SCENE AI COMMERCIAL STORYBOARD DIRECTOR + VIRAL AD REMIXER */}
                 <div className="space-y-2.5 rounded-2xl bg-gradient-to-br from-indigo-950/50 via-purple-950/45 to-cyan-950/40 p-3 border border-cyan-400/30">
                   <div className="flex items-center justify-between gap-2">

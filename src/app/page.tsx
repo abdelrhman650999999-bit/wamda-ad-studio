@@ -16,6 +16,14 @@ type ThemeKey = "neon" | "gold" | "fire" | "clean";
 type SceneKey = "marble" | "neon" | "nature" | "apple" | "volcano";
 type TabKey = "studio" | "photoshoot" | "cracker" | "vault" | "pricing";
 type PosterFormat = "story" | "post" | "square";
+type PlanTier = "starter" | "pro" | "agency" | "lifetime";
+type ActivePlan = {
+  tier: PlanTier;
+  name: string;
+  remaining: number | null;
+  expiresAt: number | null;
+  code: string;
+};
 
 const BRAND_COLORS = [
   { label: "تلقائي", value: "" },
@@ -182,27 +190,57 @@ const VOICES = [
   },
 ];
 
-const PLANS = [
+const PLANS: Array<{
+  id: PlanTier;
+  name: string;
+  egp: string;
+  usd: string;
+  period: string;
+  quota: number | null;
+  days: number | null;
+  badge?: string;
+  desc: string;
+}> = [
   {
     id: "starter",
     name: "البداية",
-    egp: "199 ج.م",
-    usd: "$39",
-    desc: "100 حملة إعلانية + مذيع بشري + تصوير منتجات + خطة استهداف",
+    egp: "99 ج.م",
+    usd: "$5",
+    period: "/ شهرياً",
+    quota: 100,
+    days: 30,
+    desc: "100 حملة إعلانية شهرياً + مذيع بشري + تصوير منتجات + خطة استهداف",
   },
   {
     id: "pro",
     name: "المتاجر المتوسطة",
-    egp: "499 ج.م",
-    usd: "$99",
-    desc: "400 حملة إعلانية + مونتاج سينمائي + كاشف المنافسين بلا حدود",
+    egp: "199 ج.م",
+    usd: "$12",
+    period: "/ شهرياً",
+    quota: 400,
+    days: 30,
+    desc: "400 حملة إعلانية شهرياً + مونتاج سينمائي + هوية براند + كاشف المنافسين",
   },
   {
     id: "agency",
     name: "وكالات التسويق",
-    egp: "1,499 ج.م",
-    usd: "$299",
-    desc: "2,000 حملة إعلانية + دعم أولوية + استخدام تجاري لعملائك",
+    egp: "499 ج.م",
+    usd: "$29",
+    period: "/ شهرياً",
+    quota: 2000,
+    days: 30,
+    desc: "2,000 حملة إعلانية شهرياً + دعم أولوية + استخدام تجاري لعملائك",
+  },
+  {
+    id: "lifetime",
+    name: "مدى الحياة VIP",
+    egp: "999 ج.م",
+    usd: "$59",
+    period: "دفعة واحدة مدى الحياة",
+    quota: null,
+    days: null,
+    badge: "الأكثر توفيراً 👑",
+    desc: "حملات لا محدودة مدى الحياة + بدون تجديد شهري + كل التحديثات المستقبلية مجاناً",
   },
 ];
 
@@ -314,6 +352,7 @@ export default function Home() {
   const [checkoutPlan, setCheckoutPlan] = useState<(typeof PLANS)[0] | null>(null);
   const [freeLeft, setFreeLeft] = useState(3);
   const [isPro, setIsPro] = useState(false);
+  const [activePlan, setActivePlan] = useState<ActivePlan | null>(null);
   const [promoCode, setPromoCode] = useState("");
   const [promoMsg, setPromoMsg] = useState("");
 
@@ -329,7 +368,31 @@ export default function Home() {
   const [adminSavedMsg, setAdminSavedMsg] = useState("");
 
   useEffect(() => {
-    setIsPro(localStorage.getItem("wamda_pro") === "1");
+    try {
+      const savedPlanRaw = localStorage.getItem("wamda_plan_v12");
+      if (savedPlanRaw) {
+        const parsed: ActivePlan = JSON.parse(savedPlanRaw);
+        const notExpired = !parsed.expiresAt || Date.now() < parsed.expiresAt;
+        const hasQuota = parsed.remaining === null || parsed.remaining > 0;
+        if (notExpired && hasQuota) {
+          setActivePlan(parsed);
+          setIsPro(true);
+        } else {
+          setActivePlan(parsed);
+          setIsPro(false);
+        }
+      } else if (localStorage.getItem("wamda_pro") === "1") {
+        const migrated: ActivePlan = {
+          tier: "lifetime",
+          name: "مدى الحياة VIP",
+          remaining: null,
+          expiresAt: null,
+          code: "VIP",
+        };
+        setActivePlan(migrated);
+        setIsPro(true);
+      }
+    } catch {}
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get("admin") === "2026") {
@@ -555,7 +618,18 @@ export default function Home() {
       setError("اكتب اسم المنتج أو التطبيق الأول");
       return;
     }
-    if (!isPro && freeLeft <= 0) {
+    const planExpired = Boolean(activePlan?.expiresAt && Date.now() >= activePlan.expiresAt);
+    const planOut = Boolean(activePlan && activePlan.remaining !== null && activePlan.remaining <= 0);
+    const hasActivePaidPlan = Boolean(activePlan && !planExpired && !planOut);
+
+    if (!hasActivePaidPlan && freeLeft <= 0) {
+      setError(
+        planExpired
+          ? "انتهت مدة باقتك الشهرية — جدّد اشتراكك أو فعّل باقة مدى الحياة"
+          : planOut
+          ? "استهلكت رصيد حملات باقتك — جدّد أو رقّي لباقة أعلى"
+          : "انتهى الرصيد المجاني — اختر باقتك للمتابعة"
+      );
       setTab("pricing");
       return;
     }
@@ -588,7 +662,15 @@ export default function Home() {
 
       saveCampaignToVault(productName, offer, productLink, platform, data);
 
-      if (!isPro) {
+      if (activePlan && (!activePlan.expiresAt || Date.now() < activePlan.expiresAt)) {
+        if (activePlan.remaining !== null) {
+          const nextRem = Math.max(0, activePlan.remaining - 1);
+          const updatedPlan: ActivePlan = { ...activePlan, remaining: nextRem };
+          setActivePlan(updatedPlan);
+          localStorage.setItem("wamda_plan_v12", JSON.stringify(updatedPlan));
+          if (nextRem <= 0) setIsPro(false);
+        }
+      } else {
         const nextLeft = Math.max(0, freeLeft - 1);
         setFreeLeft(nextLeft);
         localStorage.setItem("wamda_free_left", String(nextLeft));
@@ -1491,28 +1573,91 @@ export default function Home() {
 
   const activatePromo = () => {
     const code = promoCode.trim().toUpperCase();
-    const validPattern = /^WAMDA-[A-Z0-9]{4}-PRO$/;
-    if (code === "WAMDA-2026-VIP" || validPattern.test(code) || customCodes.includes(code)) {
-      localStorage.setItem("wamda_pro", "1");
-      setIsPro(true);
-      setPromoMsg("تم تفعيل باقة Pro بنجاح! استمتع بعدد لا محدود 🚀");
-    } else {
-      setPromoMsg("الكود غير صحيح، تأكد من كود التفعيل");
+    if (!code) {
+      setPromoMsg("أدخل كود التفعيل أولاً");
+      return;
     }
+
+    let usedCodes: string[] = [];
+    try {
+      const u = JSON.parse(localStorage.getItem("wamda_used_codes") || "[]");
+      if (Array.isArray(u)) usedCodes = u;
+    } catch {}
+
+    if (code !== "WAMDA-2026-VIP" && usedCodes.includes(code)) {
+      setPromoMsg("تم استخدام هذا الكود من قبل على هذا الجهاز");
+      return;
+    }
+
+    let matchedTier: PlanTier | null = null;
+    if (code === "WAMDA-2026-VIP" || /^WAMDA-LT-[A-Z0-9]{4}$/.test(code)) {
+      matchedTier = "lifetime";
+    } else if (/^WAMDA-ST-[A-Z0-9]{4}$/.test(code)) {
+      matchedTier = "starter";
+    } else if (/^WAMDA-PR-[A-Z0-9]{4}$/.test(code)) {
+      matchedTier = "pro";
+    } else if (/^WAMDA-AG-[A-Z0-9]{4}$/.test(code)) {
+      matchedTier = "agency";
+    } else if (/^WAMDA-[A-Z0-9]{4}-PRO$/.test(code) || customCodes.includes(code)) {
+      matchedTier = "lifetime";
+    }
+
+    if (!matchedTier) {
+      setPromoMsg("الكود غير صحيح، تأكد من كود التفعيل");
+      return;
+    }
+
+    const planDef = PLANS.find((p) => p.id === matchedTier) || PLANS[3];
+    const nextPlan: ActivePlan = {
+      tier: planDef.id,
+      name: planDef.name,
+      remaining: planDef.quota,
+      expiresAt: planDef.days ? Date.now() + planDef.days * 24 * 60 * 60 * 1000 : null,
+      code,
+    };
+
+    localStorage.setItem("wamda_plan_v12", JSON.stringify(nextPlan));
+    localStorage.setItem("wamda_pro", "1");
+    if (code !== "WAMDA-2026-VIP") {
+      const nextUsed = [code, ...usedCodes].slice(0, 50);
+      localStorage.setItem("wamda_used_codes", JSON.stringify(nextUsed));
+    }
+    setActivePlan(nextPlan);
+    setIsPro(true);
+    setPromoCode("");
+    setPromoMsg(
+      planDef.id === "lifetime"
+        ? "👑 تم تفعيل باقة مدى الحياة VIP بنجاح! استمتع بحملات لا محدودة للأبد 🚀"
+        : `✅ تم تفعيل باقة ${planDef.name} (${planDef.quota} حملة لمدة 30 يوم) بنجاح 🚀`
+    );
   };
 
-  const generateClientCode = () => {
+  const generateClientCode = (tier: PlanTier) => {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let rand = "";
     for (let i = 0; i < 4; i++) {
       rand += chars[Math.floor(Math.random() * chars.length)];
     }
-    const newCode = `WAMDA-${rand}-PRO`;
+    const prefixMap: Record<PlanTier, string> = {
+      starter: "ST",
+      pro: "PR",
+      agency: "AG",
+      lifetime: "LT",
+    };
+    const newCode = `WAMDA-${prefixMap[tier]}-${rand}`;
     setCustomCodes((prev) => {
-      const next = [newCode, ...prev].slice(0, 30);
+      const next = [newCode, ...prev].slice(0, 40);
       localStorage.setItem("wamda_admin_codes", JSON.stringify(next));
       return next;
     });
+  };
+
+  const getCodeTierLabel = (c: string): string => {
+    if (c.startsWith("WAMDA-LT-")) return "👑 مدى الحياة";
+    if (c.startsWith("WAMDA-AG-")) return "🏢 وكالات";
+    if (c.startsWith("WAMDA-PR-")) return "🚀 متوسطة";
+    if (c.startsWith("WAMDA-ST-")) return "🟢 بداية";
+    return "⭐ PRO";
   };
 
   const saveAdminPaymentSettings = () => {
@@ -1551,9 +1696,20 @@ export default function Home() {
               ✦
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V11</h1>
+              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V12</h1>
               <p className="text-xs text-white/60">
-                {isPro ? "باقة Pro مفعّلة 👑" : `الرصيد المجاني: ${freeLeft} / 3`}
+                {activePlan && isPro
+                  ? activePlan.remaining === null
+                    ? `باقة ${activePlan.name} 👑 (مدى الحياة)`
+                    : `باقة ${activePlan.name} • متبقي ${activePlan.remaining} حملة${
+                        activePlan.expiresAt
+                          ? ` (${Math.max(
+                              1,
+                              Math.ceil((activePlan.expiresAt - Date.now()) / 86400000)
+                            )} يوم)`
+                          : ""
+                      }`
+                  : `الرصيد المجاني: ${freeLeft} / 3`}
               </p>
             </div>
           </div>
@@ -1877,21 +2033,46 @@ export default function Home() {
           {PLANS.map((plan) => (
             <div
               key={plan.id}
-              className="rounded-2xl bg-white/5 border border-white/10 p-5 space-y-3"
+              className={`rounded-2xl p-5 space-y-3 border ${
+                plan.id === "lifetime"
+                  ? "bg-gradient-to-br from-amber-500/20 via-purple-950/60 to-black border-amber-400/60 shadow-lg shadow-amber-500/10"
+                  : "bg-white/5 border-white/10"
+              }`}
             >
-              <div className="flex items-center justify-between">
-                <h2 className="font-bold text-lg">{plan.name}</h2>
-                <span className="text-2xl font-extrabold text-indigo-400">
-                  {currency === "EGP" ? plan.egp : plan.usd}
-                  <span className="text-xs text-white/60"> / شهرياً</span>
-                </span>
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1">
+                  <h2 className="font-bold text-lg flex items-center gap-2">
+                    <span>{plan.name}</span>
+                    {plan.badge && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400 text-black font-extrabold">
+                        {plan.badge}
+                      </span>
+                    )}
+                  </h2>
+                </div>
+                <div className="text-left shrink-0">
+                  <span
+                    className={`text-2xl font-extrabold block leading-none ${
+                      plan.id === "lifetime" ? "text-amber-300" : "text-indigo-400"
+                    }`}
+                  >
+                    {currency === "EGP" ? plan.egp : plan.usd}
+                  </span>
+                  <span className="text-[11px] text-white/60">{plan.period}</span>
+                </div>
               </div>
-              <p className="text-sm text-white/70">{plan.desc}</p>
+              <p className="text-sm text-white/75">{plan.desc}</p>
               <button
                 onClick={() => setCheckoutPlan(plan)}
-                className="w-full py-2.5 rounded-xl bg-white text-black font-bold text-sm"
+                className={`w-full py-2.5 rounded-xl font-extrabold text-sm ${
+                  plan.id === "lifetime"
+                    ? "bg-gradient-to-r from-amber-400 to-yellow-300 text-black"
+                    : "bg-white text-black"
+                }`}
               >
-                اشترك الآن (إنستاباي / فودافون كاش)
+                {plan.id === "lifetime"
+                  ? "👑 امتلك باقة مدى الحياة الآن (دفعة واحدة)"
+                  : "اشترك الآن (إنستاباي / فودافون كاش)"}
               </button>
             </div>
           ))}
@@ -2026,29 +2207,54 @@ export default function Home() {
                   )}
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-white/10">
+                <div className="space-y-2.5 pt-2 border-t border-white/10">
                   <p className="text-xs font-bold text-white/80">
-                    2. مولّد أكواد التفعيل الفورية للعملاء:
+                    2. مولّد أكواد التفعيل المخصصة لكل باقة:
                   </p>
-                  <button
-                    onClick={generateClientCode}
-                    className="w-full py-2.5 rounded-xl bg-purple-600 font-bold text-xs"
-                  >
-                    🔑 ولّد كود تفعيل Pro جديد للعميل
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => generateClientCode("starter")}
+                      className="py-2.5 px-2 rounded-xl bg-emerald-600/30 border border-emerald-400/40 font-bold text-[11px]"
+                    >
+                      🟢 البداية (100 / شهر)
+                    </button>
+                    <button
+                      onClick={() => generateClientCode("pro")}
+                      className="py-2.5 px-2 rounded-xl bg-sky-600/30 border border-sky-400/40 font-bold text-[11px]"
+                    >
+                      🚀 المتوسطة (400 / شهر)
+                    </button>
+                    <button
+                      onClick={() => generateClientCode("agency")}
+                      className="py-2.5 px-2 rounded-xl bg-purple-600/35 border border-purple-400/40 font-bold text-[11px]"
+                    >
+                      🏢 الوكالات (2,000 / شهر)
+                    </button>
+                    <button
+                      onClick={() => generateClientCode("lifetime")}
+                      className="py-2.5 px-2 rounded-xl bg-amber-400 text-black font-extrabold text-[11px]"
+                    >
+                      👑 مدى الحياة VIP
+                    </button>
+                  </div>
                   {customCodes.length > 0 && (
-                    <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                    <div className="space-y-1.5 max-h-48 overflow-y-auto">
                       {customCodes.map((c) => (
                         <div
                           key={c}
-                          className="flex items-center justify-between bg-black/50 px-3 py-2 rounded-xl border border-white/10 text-xs"
+                          className="flex items-center justify-between gap-2 bg-black/50 px-3 py-2 rounded-xl border border-white/10 text-xs"
                         >
-                          <span dir="ltr" className="font-mono font-bold text-cyan-300">
-                            {c}
-                          </span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 shrink-0">
+                              {getCodeTierLabel(c)}
+                            </span>
+                            <span dir="ltr" className="font-mono font-bold text-cyan-300 truncate">
+                              {c}
+                            </span>
+                          </div>
                           <button
                             onClick={() => copyTextHelper(c, c)}
-                            className="px-2.5 py-1 rounded-lg bg-white/10 text-[10px] font-bold"
+                            className="px-2.5 py-1 rounded-lg bg-white/10 text-[10px] font-bold shrink-0"
                           >
                             {copiedTag === c ? "✅ اتنسخ" : "نسخ"}
                           </button>

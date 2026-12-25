@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { synthesizeEdgeNeuralMp3 } from "@/lib/edgeNeuralTts";
 
 export const maxDuration = 30;
 
@@ -45,7 +46,20 @@ function ensureWav(raw: Uint8Array): Uint8Array {
   return out;
 }
 
-// Split Arabic/English text cleanly into <= 170-char chunks at punctuation or word boundaries
+// Organize Arabic & English narration for natural human pacing, breath pauses, and clear diction
+function organizeSpeechText(rawText: string): string {
+  return rawText
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/[#*_~`>|•✦★☆🔥⚡🎬🎙️✅❌⚠️]/g, " ")
+    .replace(/\s*[-–—]\s*/g, "، ")
+    .replace(/\n+/g, ". ")
+    .replace(/\s+([.,،!؟?])/g, "$1")
+    .replace(/([.,،!؟?])([^\s.,،!؟?])/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 700);
+}
+
 function splitForFallbackTts(text: string, maxLen = 170): string[] {
   const chunks: string[] = [];
   let rest = text.trim();
@@ -62,9 +76,7 @@ function splitForFallbackTts(text: string, maxLen = 170): string[] {
       slice.lastIndexOf("؟"),
       slice.lastIndexOf("?")
     );
-    if (cut < maxLen * 0.4) {
-      cut = slice.lastIndexOf(" ");
-    }
+    if (cut < maxLen * 0.4) cut = slice.lastIndexOf(" ");
     if (cut <= 0) cut = maxLen;
     chunks.push(rest.slice(0, cut + 1).trim());
     rest = rest.slice(cut + 1).trim();
@@ -72,7 +84,6 @@ function splitForFallbackTts(text: string, maxLen = 170): string[] {
   return chunks.filter((c) => c.length > 0);
 }
 
-// Unlimited 24/7 Free Fallback TTS (Chunked Google TTS MP3 — zero API key, zero daily cap!)
 async function fetchUnlimitedFallbackMp3(text: string): Promise<Uint8Array | null> {
   const isArabic = /[\u0600-\u06FF]/.test(text);
   const lang = isArabic ? "ar" : "en";
@@ -104,7 +115,7 @@ async function fetchUnlimitedFallbackMp3(text: string): Promise<Uint8Array | nul
           }
         }
       } catch {
-        // try alternate endpoint
+        // try next
       }
     }
     if (!got) return null;
@@ -124,33 +135,57 @@ async function fetchUnlimitedFallbackMp3(text: string): Promise<Uint8Array | nul
   return merged;
 }
 
+function collectGeminiKeys(): string[] {
+  const keys: string[] = [];
+  const pushUnique = (k?: string) => {
+    const clean = (k || "").trim();
+    if (clean && keys.indexOf(clean) === -1) keys.push(clean);
+  };
+  pushUnique(process.env.GEMINI_API_KEY);
+  pushUnique(process.env.GEMINI_API_KEY_2);
+  pushUnique(process.env.GEMINI_API_KEY_3);
+  pushUnique(process.env.GEMINI_API_KEY_4);
+  pushUnique(process.env.GEMINI_API_KEY_5);
+  pushUnique(process.env.GEMINI_API_KEY_BACKUP);
+  if (process.env.GEMINI_API_KEYS) {
+    const list = process.env.GEMINI_API_KEYS.split(",");
+    for (let i = 0; i < list.length; i++) pushUnique(list[i]);
+  }
+  return keys;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const rawText = String(body.text || "");
     const voice = String(body.voice || "Charon");
 
-    const cleanText = rawText
-      .replace(/https?:\/\/\S+/gi, "")
-      .replace(/[#*_~`>|]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 650);
-
+    const cleanText = organizeSpeechText(rawText);
     if (!cleanText) {
       return NextResponse.json({ error: "اكتب نص المشهد أولاً" }, { status: 400 });
     }
 
-    const keys: string[] = [];
-    if (process.env.GEMINI_API_KEY) keys.push(process.env.GEMINI_API_KEY);
-    if (process.env.GEMINI_API_KEY_BACKUP) keys.push(process.env.GEMINI_API_KEY_BACKUP);
+    // TIER 1 (PRIMARY): Microsoft Edge Neural Human Voices (ar-EG-ShakirNeural / SalmaNeural / HamedNeural / en-US-Andrew)
+    // 100% REAL HUMAN NEURAL VOICE — COMPLETELY FREE, UNLIMITED, ZERO DAILY QUOTA!
+    try {
+      const neuralMp3 = await synthesizeEdgeNeuralMp3(cleanText, voice, 6500);
+      if (neuralMp3 && neuralMp3.length > 300) {
+        return new Response(neuralMp3.buffer as ArrayBuffer, {
+          status: 200,
+          headers: {
+            "Content-Type": "audio/mpeg",
+            "Cache-Control": "no-store",
+            "X-Voice-Engine": "edge-neural-unlimited",
+          },
+        });
+      }
+    } catch {
+      // fall through seamlessly to Tier 2
+    }
 
-    // Tier 1 & 2: Gemini Studio Neural TTS (both Flash & Pro have separate daily quotas!)
-    const models = [
-      "gemini-2.5-flash-preview-tts",
-      "gemini-2.5-pro-preview-tts",
-    ];
-
+    // TIER 2: Multi-Key Gemini 2.5 Studio Neural TTS (Flash + Pro pools)
+    const keys = collectGeminiKeys();
+    const models = ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"];
     let lastErr = "تم استهلاك حصة صوت Gemini اليومية";
 
     for (let k = 0; k < keys.length; k++) {
@@ -177,7 +212,7 @@ export async function POST(req: NextRequest) {
 
           if (res.status === 429 || res.status === 503) {
             lastErr = `${modelName} quota (${res.status})`;
-            await sleep(450);
+            await sleep(400);
             continue;
           }
 
@@ -215,7 +250,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Tier 3: Unlimited 24/7 Fallback TTS (Guaranteed Audio even when Gemini TTS daily quota is exhausted!)
+    // TIER 3: 24/7 Unlimited Fallback TTS (Safety Net)
     const fallbackMp3 = await fetchUnlimitedFallbackMp3(cleanText);
     if (fallbackMp3) {
       return new Response(fallbackMp3.buffer as ArrayBuffer, {

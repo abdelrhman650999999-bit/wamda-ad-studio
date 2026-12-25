@@ -248,24 +248,40 @@ const SCENES: Record<
 
 const VOICES = [
   {
+    id: "Fenrir",
+    label: "🔥 شاب حماسي (إعلانات قوية)",
+    enLabel: "🔥 Hype Male (Ads)",
+    style: "energetic, punchy commercial delivery",
+  },
+  {
     id: "Puck",
-    label: "🎙️ شاب حماسي (إعلانات)",
-    style: "energetic, charismatic Arabic commercial announcer, warm and persuasive",
+    label: "🎙️ شاب شبابي (تيك توك)",
+    enLabel: "🎙️ Upbeat Male (TikTok)",
+    style: "upbeat, lively, friendly delivery",
   },
   {
     id: "Charon",
     label: "🎬 رجل فخم (براند عالمي)",
-    style: "deep, authoritative, luxurious brand narrator, confident and smooth",
+    enLabel: "🎬 Deep Male (Luxury)",
+    style: "calm, deep, authoritative luxury delivery",
+  },
+  {
+    id: "Zephyr",
+    label: "✨ بنت حماسية (ريلز)",
+    enLabel: "✨ Bright Female (Reels)",
+    style: "bright, cheerful, fast-paced social delivery",
+  },
+  {
+    id: "Sulafat",
+    label: "💎 بنت ناعمة (عطور وفخامة)",
+    enLabel: "💎 Warm Female (Luxury)",
+    style: "warm, smooth, elegant delivery",
   },
   {
     id: "Kore",
-    label: "✨ بنت حماسية (تيك توك)",
-    style: "bright, friendly, enthusiastic female presenter, clear and persuasive",
-  },
-  {
-    id: "Aoede",
-    label: "💎 بنت ناعمة (راقي)",
-    style: "warm, elegant, soothing luxury female commercial narrator, crisp and clear",
+    label: "💼 بنت واثقة (رسمي)",
+    enLabel: "💼 Firm Female (Pro)",
+    style: "clear, confident, professional delivery",
   },
 ];
 
@@ -2976,8 +2992,8 @@ export default function Home() {
             }
 
             // V22 PRO EDITOR VISUAL FX: RGB Chromatic Split Flash (CapCut Pro) + Glass Sheen (Apple) + Anamorphic Flare (Cinema)
-            if (editorPreset === "capcut" && transT < 0.22) {
-              const gAlpha = (1 - transT / 0.22) * 0.26;
+            if (editorPreset === "capcut" && localT < 0.22) {
+              const gAlpha = (1 - localT / 0.22) * 0.26;
               ctx.save();
               ctx.globalCompositeOperation = "screen";
               ctx.fillStyle = `rgba(0, 240, 255, ${gAlpha})`;
@@ -3031,10 +3047,10 @@ export default function Home() {
             // V22 BILINGUAL PRO LOWER-THIRD MOTION RIBBON
             if (elapsed > 1.1 && elapsed < mainSec - 0.6) {
               const ltEase = Math.min(1, (elapsed - 1.1) / 0.35);
-              const easeOut = 1 - Math.pow(1 - ltEase, 3);
+              const ltEaseOut = 1 - Math.pow(1 - ltEase, 3);
               ctx.save();
-              ctx.globalAlpha = easeOut;
-              const slideOff = (1 - easeOut) * (adLang === "en" ? -140 : 140);
+              ctx.globalAlpha = ltEaseOut;
+              const slideOff = (1 - ltEaseOut) * (adLang === "en" ? -140 : 140);
               ctx.translate(slideOff, 0);
               ctx.fillStyle = "rgba(8, 6, 18, 0.78)";
               ctx.beginPath();
@@ -5305,14 +5321,21 @@ export default function Home() {
                       {VOICES.map((v) => (
                         <button
                           key={v.id}
-                          onClick={() => setVoiceId(v.id)}
-                          className={`p-2 rounded-xl text-xs font-bold border text-right ${
+                          type="button"
+                          onClick={() => {
+                            setVoiceId(v.id);
+                            setVoiceAudioUrl("");
+                            voiceBytesRef.current = null;
+                          }}
+                          className={`p-2 rounded-xl text-[11px] font-bold border transition ${
+                            isEn ? "text-left" : "text-right"
+                          } ${
                             voiceId === v.id
-                              ? "bg-purple-600/40 border-purple-400 text-white"
-                              : "bg-white/5 border-white/10 text-white/70"
+                              ? "bg-purple-600/45 border-purple-400 text-white shadow"
+                              : "bg-white/5 border-white/10 text-white/70 hover:text-white"
                           }`}
                         >
-                          {v.label}
+                          {isEn ? v.enLabel : v.label}
                         </button>
                       ))}
                     </div>

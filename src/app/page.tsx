@@ -28,6 +28,14 @@ type WeekDayPlan = {
 };
 type CloseReply = { friendlyReply: string; urgentReply: string };
 type MockupKey = "tiktok" | "instagram" | "facebook";
+type UgcScene = { time: string; camera: string; spoken: string; onScreen: string };
+type UgcPlan = { title: string; scenes: UgcScene[] };
+type AbWinner = {
+  winnerIndex: number;
+  winProbability: string;
+  whyItWins: string;
+  budgetSplit: string;
+};
 type AdDoctorReport = {
   scores: { hook: number; persuasion: number; clarity: number; cta: number };
   verdict: string;
@@ -352,6 +360,17 @@ export default function Home() {
   const [doctorError, setDoctorError] = useState("");
   const [doctorReport, setDoctorReport] = useState<AdDoctorReport | null>(null);
   const [refClaimed, setRefClaimed] = useState(false);
+
+  // V16 TITAN state: UGC Director, AI A/B Winner Predictor, Client PDF Report, Vault Analytics Search
+  const [ugcLoading, setUgcLoading] = useState(false);
+  const [ugcError, setUgcError] = useState("");
+  const [ugcPlan, setUgcPlan] = useState<UgcPlan | null>(null);
+  const [abLoading, setAbLoading] = useState(false);
+  const [abError, setAbError] = useState("");
+  const [abWinner, setAbWinner] = useState<AbWinner | null>(null);
+  const [reportSavedMsg, setReportSavedMsg] = useState("");
+  const [vaultQuery, setVaultQuery] = useState("");
+  const [vaultPlatFilter, setVaultPlatFilter] = useState("ALL");
   const [clips, setClips] = useState<MediaClip[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -649,6 +668,10 @@ export default function Home() {
     setWeekError("");
     setDoctorReport(null);
     setDoctorError("");
+    setUgcPlan(null);
+    setUgcError("");
+    setAbWinner(null);
+    setAbError("");
     const scriptText = (item.result.videoScript || []).map((s) => s.text).join(" . ");
     setVoiceScript(stripForSpeech(scriptText || item.result.variants?.[0]?.title || ""));
     setTab("studio");
@@ -892,6 +915,164 @@ export default function Home() {
     a.click();
     setLandingReadyMsg("✅ تم تحميل صفحة الهبوط الجاهزة!");
     setTimeout(() => setLandingReadyMsg(""), 3000);
+  };
+
+  const generateUgcScript = async () => {
+    setUgcLoading(true);
+    setUgcError("");
+    try {
+      const res = await fetch("/api/ugc-script", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, platform, dialect }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر إنشاء سكريبت الـ UGC");
+      setUgcPlan(data);
+    } catch (err: unknown) {
+      setUgcError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+    } finally {
+      setUgcLoading(false);
+    }
+  };
+
+  const runAbPredict = async () => {
+    if (!result?.variants?.length) return;
+    setAbLoading(true);
+    setAbError("");
+    try {
+      const res = await fetch("/api/ab-predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          variants: result.variants,
+          productName,
+          platform,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر تشغيل اختبار A/B");
+      setAbWinner(data);
+    } catch (err: unknown) {
+      setAbError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+    } finally {
+      setAbLoading(false);
+    }
+  };
+
+  const exportClientReport = () => {
+    if (!result) return;
+    const esc = (s: string) =>
+      String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const accent = brandColor || THEMES[theme].accent;
+
+    const variantsHtml = result.variants
+      .map(
+        (v, i) => `
+      <div class="box">
+        <div class="row"><strong>نسخة إعلانية #${i + 1}</strong><span class="pill">قوة ${v.score}% • CTR ${esc(v.ctr)} • ROAS ${esc(v.roas)}</span></div>
+        <h3>${esc(v.title)}</h3>
+        <p>${esc(v.body)}</p>
+        <p class="cta">زر الشراء: ${esc(v.cta)}</p>
+      </div>`
+      )
+      .join("");
+
+    const hooksHtml = viralHooks.length
+      ? `<h2>🔥 10 هوكات فيرال (أول 3 ثواني)</h2><ul>${viralHooks
+          .map((h) => `<li><strong>[${esc(h.type)}]</strong> ${esc(h.text)}</li>`)
+          .join("")}</ul>`
+      : "";
+
+    const planHtml = campaignPlan
+      ? `<h2>🎯 خطة الاستهداف وردود المبيعات</h2>
+         <div class="box">
+           <p><strong>العمر والجنس:</strong> ${esc(campaignPlan.targeting?.age)} — ${esc(campaignPlan.targeting?.gender)}</p>
+           <p><strong>الميزانية اليومية المقترحة:</strong> ${esc(campaignPlan.targeting?.dailyBudget)}</p>
+           <p><strong>الاهتمامات:</strong> ${(campaignPlan.targeting?.interests || []).map(esc).join(" • ")}</p>
+           <p><strong>الهاشتاجات:</strong> ${(campaignPlan.hashtags || []).map(esc).join(" ")}</p>
+         </div>`
+      : "";
+
+    const weekHtml = weekPlan.length
+      ? `<h2>📅 خطة محتوى 7 أيام</h2>${weekPlan
+          .map(
+            (d) =>
+              `<div class="box"><strong>${esc(d.day)} (${esc(d.format)} • ${esc(d.bestTime)})</strong><p>🎯 ${esc(d.hook)}</p><p>${esc(d.caption)}</p></div>`
+          )
+          .join("")}`
+      : "";
+
+    const ugcHtml = ugcPlan?.scenes?.length
+      ? `<h2>🤝 سكريبت تصوير UGC (${esc(ugcPlan.title)})</h2>${ugcPlan.scenes
+          .map(
+            (sc, i) =>
+              `<div class="box"><strong>مشهد ${i + 1} (${esc(sc.time)})</strong><p>🎥 الكاميرا: ${esc(sc.camera)}</p><p>🎙️ الكلام: ${esc(sc.spoken)}</p><p>📝 على الشاشة: ${esc(sc.onScreen)}</p></div>`
+          )
+          .join("")}`
+      : "";
+
+    const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>تقرير حملة — ${esc(productName)}</title>
+<style>
+  body { font-family: system-ui, -apple-system, 'Cairo', sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 24px; line-height: 1.65; }
+  .sheet { max-width: 820px; margin: 0 auto; background: #ffffff; border-radius: 20px; padding: 32px; box-shadow: 0 10px 35px rgba(15,23,42,0.08); }
+  .head { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid ${accent}; padding-bottom: 16px; margin-bottom: 24px; gap: 16px; }
+  .logo { width: 58px; height: 58px; border-radius: 14px; object-fit: contain; border: 1px solid #e2e8f0; padding: 4px; }
+  h1 { margin: 0; font-size: 24px; color: #0f172a; }
+  h2 { font-size: 18px; color: ${accent}; margin: 24px 0 12px; border-right: 4px solid ${accent}; padding-right: 10px; }
+  h3 { margin: 8px 0; font-size: 16px; }
+  .box { border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; background: #fcfdff; }
+  .row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .pill { background: #ede9fe; color: #5b21b6; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+  .cta { color: ${accent}; font-weight: 800; margin-top: 6px; }
+  .print-btn { background: ${accent}; color: #fff; border: none; border-radius: 12px; padding: 10px 18px; font-weight: 800; cursor: pointer; font-size: 14px; }
+  ul { padding-right: 20px; }
+  li { margin-bottom: 6px; }
+  @media print { body { background: #fff; padding: 0; } .sheet { box-shadow: none; padding: 0; } .no-print { display: none !important; } }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="head">
+      <div style="display:flex;align-items:center;gap:12px;">
+        ${brandLogo ? `<img src="${brandLogo}" class="logo" alt="Logo" />` : ""}
+        <div>
+          <h1>تقرير الحملة الإعلانية: ${esc(productName)}</h1>
+          <div style="font-size:13px;color:#475569;">المنصة: ${esc(platform)} • العرض: ${esc(offer || "—")} ${cleanLink ? `• الرابط: ${esc(cleanLink)}` : ""}</div>
+        </div>
+      </div>
+      <button class="print-btn no-print" onclick="window.print()">🖨️ حفظ كـ PDF</button>
+    </div>
+    <h2>✨ النسخ الإعلانية المقترحة (A/B Testing)</h2>
+    ${variantsHtml}
+    ${hooksHtml}
+    ${planHtml}
+    ${weekHtml}
+    ${ugcHtml}
+    <div style="margin-top:28px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;text-align:center;">
+      تم إعداد هذا التقرير بواسطة ومضة ستوديو PRO
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `wamda-client-report-${Date.now()}.html`;
+    a.click();
+    setReportSavedMsg("✅ تم تحميل تقرير العميل القابل للطباعة PDF!");
+    setTimeout(() => setReportSavedMsg(""), 3500);
   };
 
   const analyzeProductPhoto = async () => {
@@ -2290,7 +2471,7 @@ export default function Home() {
               ✦
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V15 ⚡</h1>
+              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V16 TITAN 👑</h1>
               <p className="text-xs text-white/60">
                 {activePlan && isPro
                   ? activePlan.remaining === null
@@ -2335,11 +2516,67 @@ export default function Home() {
         </nav>
       </header>
 
-      {/* TAB 4: CAMPAIGN VAULT */}
-      {tab === "vault" && (
-        <section className="max-w-2xl mx-auto p-4 space-y-3">
-          <h2 className="font-bold text-base">📚 خزنة حملاتك السابقة ({vault.length})</h2>
-          {vault.length === 0 ? (
+      {/* TAB 4: AGENCY ANALYTICS DASHBOARD + CAMPAIGN VAULT (V16 TITAN) */}
+      {tab === "vault" && (() => {
+        const avgScore = vault.length
+          ? Math.round(
+              vault.reduce((acc, c) => acc + (c.result?.variants?.[0]?.score || 94), 0) /
+                vault.length
+            )
+          : 0;
+        const hoursSaved = (vault.length * 2.5).toFixed(1);
+        const filteredVault = vault.filter((item) => {
+          const matchesPlat = vaultPlatFilter === "ALL" || item.platform === vaultPlatFilter;
+          const q = vaultQuery.trim().toLowerCase();
+          const matchesQ =
+            !q ||
+            item.productName.toLowerCase().includes(q) ||
+            item.offer.toLowerCase().includes(q);
+          return matchesPlat && matchesQ;
+        });
+        return (
+        <section className="max-w-2xl mx-auto p-4 space-y-4">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-2xl bg-purple-950/40 border border-purple-500/30 p-3 text-center">
+              <p className="text-[10px] text-white/60">إجمالي الحملات</p>
+              <p className="text-xl font-extrabold text-purple-300 mt-0.5">{vault.length}</p>
+            </div>
+            <div className="rounded-2xl bg-emerald-950/40 border border-emerald-500/30 p-3 text-center">
+              <p className="text-[10px] text-white/60">متوسط القوة</p>
+              <p className="text-xl font-extrabold text-emerald-300 mt-0.5">
+                {avgScore ? `${avgScore}%` : "—"}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-amber-950/40 border border-amber-500/30 p-3 text-center">
+              <p className="text-[10px] text-white/60">ساعات موفّرة</p>
+              <p className="text-xl font-extrabold text-amber-300 mt-0.5">{hoursSaved} س</p>
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              value={vaultQuery}
+              onChange={(e) => setVaultQuery(e.target.value)}
+              placeholder="🔍 ابحث باسم المنتج أو العرض..."
+              className="flex-1 min-w-0 rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs outline-none"
+            />
+            <select
+              value={vaultPlatFilter}
+              onChange={(e) => setVaultPlatFilter(e.target.value)}
+              className="rounded-xl bg-black/60 border border-white/15 px-2.5 py-2 text-xs"
+            >
+              <option value="ALL">كل المنصات</option>
+              <option value="TikTok">TikTok</option>
+              <option value="Instagram Reels">Instagram</option>
+              <option value="Facebook">Facebook</option>
+              <option value="YouTube Shorts">YouTube</option>
+            </select>
+          </div>
+
+          <h2 className="font-bold text-sm text-white/80">
+            📚 خزنة حملاتك ({filteredVault.length})
+          </h2>
+          {filteredVault.length === 0 ? (
             <div className="rounded-2xl bg-white/5 border border-white/10 p-6 text-center space-y-2">
               <p className="text-sm text-white/70">لسه مفيش حملات محفوظة.</p>
               <button
@@ -2350,7 +2587,7 @@ export default function Home() {
               </button>
             </div>
           ) : (
-            vault.map((item) => (
+            filteredVault.map((item) => (
               <div
                 key={item.id}
                 className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2"
@@ -2383,7 +2620,8 @@ export default function Home() {
             ))
           )}
         </section>
-      )}
+        );
+      })()}
 
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
@@ -2879,7 +3117,7 @@ export default function Home() {
           {/* V15 VIRAL GROWTH & TRUST BAR */}
           <div className="rounded-2xl bg-gradient-to-r from-purple-900/40 via-fuchsia-900/30 to-indigo-900/40 border border-purple-400/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div className="text-[11px] leading-snug">
-              <p className="font-extrabold text-purple-200">🚀 10 محركات ذكاء اصطناعي في مكان واحد</p>
+              <p className="font-extrabold text-purple-200">👑 12 محرك ذكاء اصطناعي — أقوى وكالة إعلانات عربية</p>
               <p className="text-[10px] text-white/60">فيديو بدون موسيقى • مذيع بشري • صفحة هبوط • كاروسيل</p>
             </div>
             {!isPro && (
@@ -3151,20 +3389,61 @@ export default function Home() {
 
           {result && activeVariant && (
             <div className="space-y-4">
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {result.variants.map((v, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setSelectedIdx(i)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 border ${
-                      selectedIdx === i
-                        ? "bg-purple-600 border-purple-400"
-                        : "bg-white/5 border-white/10 text-white/70"
-                    }`}
-                  >
-                    نسخة #{i + 1} (تقييم {v.score}%)
-                  </button>
-                ))}
+              <div className="space-y-2">
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {result.variants.map((v, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setSelectedIdx(i)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 border ${
+                        selectedIdx === i
+                          ? "bg-purple-600 border-purple-400"
+                          : "bg-white/5 border-white/10 text-white/70"
+                      }`}
+                    >
+                      {abWinner?.winnerIndex === i ? "🏆 " : ""}نسخة #{i + 1} (تقييم {v.score}%)
+                    </button>
+                  ))}
+                </div>
+
+                {result.variants.length > 1 && (
+                  <div className="rounded-xl bg-gradient-to-r from-amber-950/40 to-purple-950/40 border border-amber-400/30 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-amber-200">
+                        🏆 منافسة A/B (أي نسخة هتكسب في المموّل؟)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={runAbPredict}
+                        disabled={abLoading}
+                        className="px-2.5 py-1 rounded-lg bg-amber-400 text-black font-extrabold text-[11px] shrink-0 disabled:opacity-50"
+                      >
+                        {abLoading ? "⏳ جاري التحكيم..." : "⚡ اختر النسخة الفائزة"}
+                      </button>
+                    </div>
+                    {abError && <p className="text-xs text-rose-400">⚠️ {abError}</p>}
+                    {abWinner && (
+                      <div className="space-y-1.5 text-xs bg-black/45 p-2.5 rounded-lg border border-white/10">
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-emerald-300">
+                            🏆 الفائزة: نسخة #{abWinner.winnerIndex + 1} (احتمال فوز {abWinner.winProbability})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedIdx(abWinner.winnerIndex)}
+                            className="px-2 py-0.5 rounded bg-purple-600 text-[10px] font-bold"
+                          >
+                            اختيارها
+                          </button>
+                        </div>
+                        <p className="text-white/85 leading-relaxed">{abWinner.whyItWins}</p>
+                        <p className="text-[11px] text-cyan-300 font-bold">
+                          💰 توزيع الميزانية: {abWinner.budgetSplit}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* V15 LIVE SOCIAL AD MOCKUP PREVIEW */}
@@ -3655,6 +3934,71 @@ export default function Home() {
                   );
                 })()}
               </div>
+
+              {/* V16 TITAN: UGC & INFLUENCER VIDEO DIRECTOR */}
+              <div className="rounded-2xl bg-gradient-to-b from-violet-950/40 to-black border border-violet-400/35 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-sm">🤝 مخرج فيديوهات UGC والمؤثرين (30 ثانية)</h3>
+                  <button
+                    type="button"
+                    onClick={generateUgcScript}
+                    disabled={ugcLoading}
+                    className="px-3 py-1.5 rounded-xl bg-violet-600 text-xs font-bold shrink-0 disabled:opacity-50"
+                  >
+                    {ugcLoading ? "⏳ جاري الإخراج..." : "🎬 اكتب سكريبت التصوير"}
+                  </button>
+                </div>
+                {ugcError && <p className="text-xs text-rose-400">⚠️ {ugcError}</p>}
+                {ugcPlan && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-extrabold text-violet-200">{ugcPlan.title}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const spokenAll = (ugcPlan.scenes || [])
+                            .map((s) => s.spoken)
+                            .join(" . ");
+                          setVoiceScript(stripForSpeech(spokenAll));
+                          voiceBytesRef.current = null;
+                          setVoiceAudioUrl("");
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500 text-black font-extrabold text-[10px] shrink-0"
+                      >
+                        🎙️ ابعته للمذيع البشري
+                      </button>
+                    </div>
+                    <div className="space-y-2 max-h-72 overflow-y-auto">
+                      {(ugcPlan.scenes || []).map((sc, i) => (
+                        <div
+                          key={i}
+                          className="bg-black/50 p-3 rounded-xl border border-white/10 space-y-1 text-xs"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-extrabold text-violet-300">
+                              مشهد {i + 1} ({sc.time})
+                            </span>
+                            <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 font-bold">
+                              📝 {sc.onScreen}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-cyan-200">🎥 الكاميرا: {sc.camera}</p>
+                          <p className="text-white/90 font-bold leading-relaxed">🎙️ {sc.spoken}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* V16 TITAN: AGENCY CLIENT REPORT PDF EXPORT */}
+              <button
+                type="button"
+                onClick={exportClientReport}
+                className="w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-fuchsia-600 font-extrabold text-xs shadow-lg shadow-indigo-500/20"
+              >
+                {reportSavedMsg || "📄 تصدير تقرير الوكالة الكامل للعميل (جاهز للطباعة PDF)"}
+              </button>
 
               {/* V10 CAMPAIGN STRATEGIST */}
               <div className="rounded-2xl bg-gradient-to-b from-indigo-950/40 to-black border border-indigo-500/30 p-4 space-y-3">

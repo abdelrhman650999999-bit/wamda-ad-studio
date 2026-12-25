@@ -43,7 +43,11 @@ type MotionLayoutKey =
   | "processFlow"
   | "splitCompare"
   | "quoteSpotlight"
-  | "bulletReveal";
+  | "bulletReveal"
+  | "viralHook"
+  | "mindMap"
+  | "timelineRoad"
+  | "beforeAfter";
 
 type ScriptMotionScene = {
   id: string;
@@ -164,6 +168,10 @@ const LAYOUT_CYCLE: MotionLayoutKey[] = [
   "processFlow",
   "splitCompare",
   "quoteSpotlight",
+  "viralHook",
+  "mindMap",
+  "timelineRoad",
+  "beforeAfter",
 ];
 
 const QUICK_ICONS = ["🚀", "🧠", "📈", "⚡", "💎", "🔥", "🎯", "🌍", "💡", "👑"];
@@ -423,6 +431,54 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
   const [ratio, setRatio] = useState<"16:9" | "9:16">("16:9");
   const [channelHandle, setChannelHandle] = useState("@MyMotionChannel");
   const [subtitlesOn, setSubtitlesOn] = useState(true);
+  const [transitionStyle, setTransitionStyle] = useState<TransitionStyleKey>("auto");
+  const [captionStyle, setCaptionStyle] = useState<CaptionStyleKey>("hormozi");
+  const [showTalkingAvatar, setShowTalkingAvatar] = useState(true);
+  const [showChapterBar, setShowChapterBar] = useState(true);
+  const [generatingSceneArt, setGeneratingSceneArt] = useState(false);
+
+  const generateAllMotionArt = async () => {
+    if (generatingSceneArt || scenes.length === 0) return;
+    setGeneratingSceneArt(true);
+    let doneCount = 0;
+    for (let i = 0; i < scenes.length; i++) {
+      setExportMsg(
+        isEn
+          ? `🎨 AI Directing artwork ${i + 1} / ${scenes.length}...`
+          : `🎨 الذكاء الاصطناعي يرسم مشهد الموشن ${i + 1} من ${scenes.length}...`
+      );
+      try {
+        const res = await fetch("/api/scene-art", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: scenes[i].headline,
+            narration: scenes[i].narration,
+            mode: "motion",
+            ratio,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data?.dataUrl) {
+          getCachedImage(data.dataUrl);
+          const url = String(data.dataUrl);
+          setScenes((prev) =>
+            prev.map((s, idx) => (idx === i ? { ...s, photoDataUrl: url, photoMode: s.photoMode || "sideCard" } : s))
+          );
+          doneCount++;
+        }
+      } catch {
+        // continue next scene
+      }
+      if (i < scenes.length - 1) await waitMs(350);
+    }
+    setGeneratingSceneArt(false);
+    setExportMsg(
+      isEn
+        ? `✅ AI Motion Art ready for ${doneCount}/${scenes.length} scenes!`
+        : `✅ تم رسم ${doneCount} من ${scenes.length} مشهد موشن بالذكاء الاصطناعي!`
+    );
+  };
 
   const [scenes, setScenes] = useState<ScriptMotionScene[]>(() => {
     const initChunks = chunkUserScript(
@@ -976,6 +1032,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     ctx.save();
     ctx.globalAlpha = clamp01(enterP * 1.4) * exitP;
     applyCinemaCamera(ctx, W, H, localT, sDur, sIdx);
+    applyCinematicTransition(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
     const slideOff = (1 - easeOutCubic(enterP)) * 28;
     ctx.translate(0, slideOff);
 
@@ -994,7 +1051,22 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     const bodyH = Math.max(160, stageY + stageH - bodyTop);
 
     // LAYOUT 1: HERO STAT + ORBITAL RING
-    if (sc.layout === "heroStat") {
+    const handledV51Layout = drawExtraMotionLayoutV51(
+      ctx,
+      W,
+      H,
+      sc.layout,
+      sc.headline,
+      sc.kicker || sc.compareRight || "",
+      sc.bullets || [],
+      sc.statValue || "",
+      localT,
+      th.accent,
+      th.accent2
+    );
+    if (handledV51Layout) {
+      // Rendered by V51 viral motion layout
+    } else if (sc.layout === "heroStat") {
       const cx = stageCenterX;
       const cy = bodyTop + bodyH * 0.46;
       const ringR = Math.min(stageW, bodyH) * 0.36;
@@ -1245,9 +1317,22 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
 
     // 4. Studio Vignette + Viral Karaoke Word-Highlight Subtitles (Reels Safe-Zone)
     drawStudioVignette(ctx, W, H, !th.isLight);
-    if (subtitlesOn && sc.narration.trim()) {
-      drawKaraokeSubtitles(ctx, sc.narration, localP, W, H, th.accent2, isRtl, isWide);
+    if (showTalkingAvatar) {
+      drawTalkingCharacterV51(ctx, W, H, localT, sDur, sc.narration, th.accent, false);
     }
+    if (subtitlesOn && sc.narration.trim()) {
+      if (captionStyle === "hormozi" || captionStyle === "highlighter" || captionStyle === "cinema") {
+        drawStyledSubtitlesV51(ctx, W, H, sc.narration, localT, sDur, th.accent2, captionStyle, false);
+      } else {
+        drawKaraokeSubtitles(ctx, sc.narration, localP, W, H, th.accent2, isRtl, isWide);
+      }
+    }
+    if (showChapterBar) {
+      const durs: number[] = [];
+      for (let d = 0; d < list.length; d++) durs.push(Math.max(4, list[d].durationSec || 12));
+      drawChapterProgressBar(ctx, W, H, globalSec, durs, sIdx, sc.headline, th.accent, false);
+    }
+    drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
 
     ctx.restore();
   };
@@ -1392,14 +1477,29 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
               isEn ? "clear engaging YouTube motion graphics narrator" : "راوي يوتيوب موشن جرافيك واضح ومشوّق",
               audioCtx
             );
-            if (dec) {
-              voicedCount++;
-              dur = Math.max(3.5, Number((dec.duration + 0.45).toFixed(2)));
-              voiceClips.push({ buf: dec, startSec: cursor + 0.12 });
+            let finalDec = dec;
+            if (!finalDec) {
+              setExportMsg(
+                isEn
+                  ? `🔄 Recovering voice for scene ${i + 1}...`
+                  : `🔄 جاري استعادة صوت المشهد ${i + 1} لضمان عدم التوقف...`
+              );
+              await waitMs(1200);
+              finalDec = await fetchSceneVoiceBuffer(
+                sc.narration.trim(),
+                voVoice,
+                isEn ? "clear engaging YouTube motion graphics narrator" : "راوي يوتيوب موشن جرافيك واضح ومشوّق",
+                audioCtx
+              );
             }
-            if (i < targetScenes.length - 1) await waitMs(320);
+            if (finalDec) {
+              voicedCount++;
+              dur = Math.max(1.8, Number((finalDec.duration + 0.18).toFixed(2)));
+              voiceClips.push({ buf: finalDec, startSec: cursor + 0.05 });
+            }
+            if (i < targetScenes.length - 1) await waitMs(450);
           }
-          sfxOffsets.push(cursor + 0.04);
+          sfxOffsets.push(cursor + 0.05);
           syncedList.push({ ...sc, durationSec: dur });
           cursor += dur;
         }
@@ -1485,15 +1585,17 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       rec.start();
       const audioZero = audioCtx.currentTime + 0.14;
 
-      for (let i = 0; i < voiceClips.length; i++) {
-        const src = audioCtx.createBufferSource();
-        src.buffer = voiceClips[i].buf;
-        src.connect(dest);
-        src.start(audioZero + voiceClips[i].startSec);
+      const masterVoiceBuf = mixVoiceClipsToSingleMasterBuffer(voiceClips, totalExportDur, audioCtx);
+      if (masterVoiceBuf) {
+        const masterSrc = audioCtx.createBufferSource();
+        masterSrc.buffer = masterVoiceBuf;
+        masterSrc.connect(dest);
+        masterSrc.start(audioZero);
       }
       if (sfxEnabled) {
         for (let i = 0; i < sfxOffsets.length; i++) {
           playMotionCue(audioCtx, dest, audioZero + sfxOffsets[i]);
+          if (i > 0) playCinemaTransitionSfx(audioCtx, dest, audioZero + sfxOffsets[i], i);
         }
       }
 
@@ -1860,6 +1962,10 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
                 <option value="splitCompare" className="bg-slate-900">⚔️ مقارنة VS (Split Compare)</option>
                 <option value="quoteSpotlight" className="bg-slate-900">💬 اقتباس سينمائي (Quote)</option>
                 <option value="bulletReveal" className="bg-slate-900">✅ قائمة نقاط متحركة (Checklist)</option>
+                <option value="viralHook" className="bg-slate-900">⚡ هوك بصري خاطف (Viral Hook)</option>
+                <option value="mindMap" className="bg-slate-900">🧠 خريطة ذهنية متحركة (Mind-Map)</option>
+                <option value="timelineRoad" className="bg-slate-900">🛣️ خط زمني متحرك (Timeline)</option>
+                <option value="beforeAfter" className="bg-slate-900">✨ مقارنة قبل وبعد (Before/After)</option>
               </select>
             </div>
             <input
@@ -2016,6 +2122,67 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
             ))}
           </select>
         )}
+
+        {/* V51 Mega Cinema Animation Controls */}
+        <div className="rounded-2xl bg-gradient-to-br from-fuchsia-950/40 via-slate-900/60 to-sky-950/40 border border-fuchsia-400/25 p-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-black text-fuchsia-200">
+              {isEn ? "✨ V51 Cinema Pro Controls" : "✨ تطويرات V51 السينمائية"}
+            </span>
+            <button
+              type="button"
+              onClick={generateAllMotionArt}
+              disabled={generatingSceneArt || scenes.length === 0}
+              className="rounded-lg bg-gradient-to-r from-fuchsia-600 to-sky-600 px-2.5 py-1 text-[10px] font-black text-white disabled:opacity-50"
+            >
+              {generatingSceneArt
+                ? (isEn ? "⏳ Drawing..." : "⏳ جاري الرسم...")
+                : (isEn ? "🎨 AI Draw All Scenes" : "🎨 ارسم المشاهد بالـ AI")}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <select
+              value={transitionStyle}
+              onChange={(e) => setTransitionStyle(e.target.value as TransitionStyleKey)}
+              className="rounded-lg bg-black/40 border border-white/15 px-2 py-1.5 text-[10px] font-bold text-white"
+            >
+              <option value="auto" className="bg-slate-900">{isEn ? "🎬 Smart Transitions" : "🎬 انتقالات سينمائية ذكية"}</option>
+              <option value="whipPan" className="bg-slate-900">{isEn ? "⚡ Whip-Pan" : "⚡ سحبة كاميرا سريعة"}</option>
+              <option value="zoomThrough" className="bg-slate-900">{isEn ? "🔍 Zoom-Through" : "🔍 زوم سينمائي"}</option>
+              <option value="pageWipe" className="bg-slate-900">{isEn ? "📄 Paper Wipe" : "📄 تقليب ورقة سبورة"}</option>
+              <option value="inkReveal" className="bg-slate-900">{isEn ? "🖋️ Ink Reveal" : "🖋️ انكشاف بالحبر"}</option>
+            </select>
+            <select
+              value={captionStyle}
+              onChange={(e) => setCaptionStyle(e.target.value as CaptionStyleKey)}
+              className="rounded-lg bg-black/40 border border-white/15 px-2 py-1.5 text-[10px] font-bold text-white"
+            >
+              <option value="hormozi" className="bg-slate-900">{isEn ? "🔥 Hormozi Viral Pop" : "🔥 كابشن Hormozi فيروسي"}</option>
+              <option value="highlighter" className="bg-slate-900">{isEn ? "🖍️ Highlighter Sweep" : "🖍️ كابشن Highlighter"}</option>
+              <option value="cinema" className="bg-slate-900">{isEn ? "🎥 Cinema Clean" : "🎥 كابشن سينمائي هادي"}</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowTalkingAvatar((v) => !v)}
+              className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold ${
+                showTalkingAvatar ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200" : "bg-white/5 border-white/10 text-white/50"
+              }`}
+            >
+              {showTalkingAvatar ? "🗣️ شخصية ناطقة: شغال" : "🗣️ شخصية ناطقة: مقفول"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowChapterBar((v) => !v)}
+              className={`rounded-lg border px-2 py-1.5 text-[10px] font-bold ${
+                showChapterBar ? "bg-sky-500/20 border-sky-400/50 text-sky-200" : "bg-white/5 border-white/10 text-white/50"
+              }`}
+            >
+              {showChapterBar ? "📊 شريط الفصول: شغال" : "📊 شريط الفصول: مقفول"}
+            </button>
+          </div>
+        </div>
 
         {audioMode === "upload" && (
           <div className="space-y-2">

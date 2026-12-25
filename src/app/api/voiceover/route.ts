@@ -193,8 +193,32 @@ async function callElevenLabsTts(apiKey: string, voiceId: string, text: string):
         const ab = await res.arrayBuffer();
         if (ab.byteLength > 300) return new Uint8Array(ab);
       }
-      // If 401/402/429 (bad key or quota exhausted), no point trying another model on same key
-      if (res.status === 401 || res.status === 402 || res.status === 429) {
+      if (res.status === 429) {
+        await sleep(1100);
+        try {
+          const retryRes = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+            method: "POST",
+            headers: {
+              "xi-api-key": apiKey,
+              "Content-Type": "application/json",
+              Accept: "audio/mpeg",
+            },
+            body: JSON.stringify({
+              text,
+              model_id: models[m],
+              voice_settings: { stability: 0.48, similarity_boost: 0.78, style: 0.3, use_speaker_boost: true },
+            }),
+          });
+          if (retryRes.ok) {
+            const ab2 = await retryRes.arrayBuffer();
+            if (ab2.byteLength > 300) return new Uint8Array(ab2);
+          }
+        } catch {
+          // fall through
+        }
+        return null;
+      }
+      if (res.status === 401 || res.status === 402) {
         return null;
       }
     } catch {

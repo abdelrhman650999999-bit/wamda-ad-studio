@@ -138,7 +138,7 @@ export async function fetchSceneVoiceBuffer(
     }
   }
 
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     try {
       const res = await fetch("/api/voiceover", {
         method: "POST",
@@ -167,8 +167,8 @@ export async function fetchSceneVoiceBuffer(
     } catch {
       // retry below
     }
-    if (attempt < 2) {
-      await waitMs(800 * (attempt + 1));
+    if (attempt < 3) {
+      await waitMs(700 * (attempt + 1));
     }
   }
   return null;
@@ -204,4 +204,55 @@ export async function previewSceneVoice(
     if (ctx) ctx.close().catch(() => {});
     return { ok: false, error: e instanceof Error ? e.message : "Audio preview failed" };
   }
+}
+
+
+// V51 BULLETPROOF AUDIO MIXER:
+// Pre-mixes ALL scene voice clips into ONE continuous hardware-clock AudioBuffer
+// so Android Chrome MediaRecorder NEVER drops or suspends audio mid-video!
+export function mixVoiceClipsToSingleMasterBuffer(
+  clips: ScheduledVoiceClip[],
+  totalDurSec: number,
+  audioCtx: AudioContext
+): AudioBuffer | null {
+  if (!clips || clips.length === 0) return null;
+  const sr = audioCtx.sampleRate || 44100;
+  const totalSamples = Math.max(sr, Math.ceil((totalDurSec + 0.5) * sr));
+  const out = audioCtx.createBuffer(1, totalSamples, sr);
+  const dst = out.getChannelData(0);
+
+  for (let c = 0; c < clips.length; c++) {
+    const clip = clips[c];
+    if (!clip || !clip.buf) continue;
+    const srcBuf = clip.buf;
+    const startOffset = Math.max(0, Math.floor(clip.startSec * sr));
+    const srcRate = srcBuf.sampleRate || sr;
+    const numCh = srcBuf.numberOfChannels || 1;
+    const ch0 = srcBuf.getChannelData(0);
+    const ch1 = numCh > 1 ? srcBuf.getChannelData(1) : null;
+
+    if (srcRate === sr) {
+      const copyLen = Math.min(ch0.length, totalSamples - startOffset);
+      for (let i = 0; i < copyLen; i++) {
+        const sample = ch1 ? (ch0[i] + ch1[i]) * 0.5 : ch0[i];
+        const sum = dst[startOffset + i] + sample;
+        dst[startOffset + i] = sum > 0.96 ? 0.96 : sum < -0.96 ? -0.96 : sum;
+      }
+    } else {
+      const ratio = srcRate / sr;
+      const outLen = Math.min(Math.floor(ch0.length / ratio), totalSamples - startOffset);
+      for (let i = 0; i < outLen; i++) {
+        const srcPos = i * ratio;
+        const idx = Math.floor(srcPos);
+        const frac = srcPos - idx;
+        const nextIdx = idx + 1 < ch0.length ? idx + 1 : idx;
+        const s0 = ch1 ? (ch0[idx] + ch1[idx]) * 0.5 : ch0[idx];
+        const s1 = ch1 ? (ch0[nextIdx] + ch1[nextIdx]) * 0.5 : ch0[nextIdx];
+        const sample = s0 + (s1 - s0) * frac;
+        const sum = dst[startOffset + i] + sample;
+        dst[startOffset + i] = sum > 0.96 ? 0.96 : sum < -0.96 ? -0.96 : sum;
+      }
+    }
+  }
+  return out;
 }

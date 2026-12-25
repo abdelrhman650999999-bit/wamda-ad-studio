@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v50-elevenlabs-infinity-mic-pro";
+const CACHE_NAME = "wamda-pro-v51-mega-cinema-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

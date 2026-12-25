@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
         : `Ultra-crisp Kurzgesagt meets Apple Keynote 3D editorial vector illustration, deep cinematic dark navy background with glowing violet and cyan rim lighting, zero text, zero letters, clean focal subject representing: ${title}. Context: ${narration}.`;
 
     // Tier 1: Gemini Native Image Generation (multi-key failover)
-    const imgModels = ["gemini-2.0-flash-exp-image-generation", "gemini-2.5-flash-image-preview"];
+    const imgModels = ["gemini-2.5-flash-image-preview"];
     for (let k = 0; k < keys.length; k++) {
       for (let m = 0; m < imgModels.length; m++) {
         try {
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
 
     for (let k = 0; k < keys.length; k++) {
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${keys[k]}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${keys[k]}`;
         const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },

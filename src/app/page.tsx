@@ -473,6 +473,7 @@ export default function Home() {
   const [renderProgress, setRenderProgress] = useState(0);
   const [renderStatus, setRenderStatus] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
+  const [videoExt, setVideoExt] = useState<"mp4" | "webm">("mp4");
 
   // Photoshoot Studio state
   const [photoSrc, setPhotoSrc] = useState("");
@@ -2471,17 +2472,22 @@ export default function Home() {
         ...dest.stream.getAudioTracks(),
       ]);
       const mimeCandidates = [
-        "video/webm;codecs=vp8,opus",
-        "video/webm;codecs=vp9,opus",
-        "video/webm",
+        "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+        "video/mp4;codecs=avc1,mp4a.40.2",
+        "video/mp4;codecs=h264,aac",
         "video/mp4",
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm",
       ];
       const mimeType =
         mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+      const isMp4 = mimeType.includes("mp4");
+      setVideoExt(isMp4 ? "mp4" : "webm");
 
       const recorder = new MediaRecorder(
         combined,
-        mimeType ? { mimeType, videoBitsPerSecond: 3200000 } : undefined
+        mimeType ? { mimeType, videoBitsPerSecond: 4000000 } : undefined
       );
       const chunks: Blob[] = [];
       recorder.ondataavailable = (e) => {
@@ -2489,7 +2495,7 @@ export default function Home() {
       };
       const recordedDone = new Promise<Blob>((resolve) => {
         recorder.onstop = () =>
-          resolve(new Blob(chunks, { type: mimeType || "video/webm" }));
+          resolve(new Blob(chunks, { type: mimeType || (isMp4 ? "video/mp4" : "video/webm") }));
       });
 
       const t = THEMES[theme];
@@ -2905,7 +2911,7 @@ export default function Home() {
       const blob = await recordedDone;
       setVideoUrl(URL.createObjectURL(blob));
       setRenderProgress(100);
-      setRenderStatus("تم إخراج الفيديو بنجاح! 🎉");
+      setRenderStatus(isMp4 ? "تم إخراج الفيديو بصيغة MP4 جاهز للنشر! 🎉" : "تم إخراج الفيديو بنجاح! 🎉");
     } finally {
       try {
         keepOsc.stop();
@@ -5211,10 +5217,10 @@ export default function Home() {
                     />
                     <a
                       href={videoUrl}
-                      download={`wamda-ad-${Date.now()}.webm`}
+                      download={`wamda-ad-${Date.now()}.${videoExt}`}
                       className="block w-full text-center py-2.5 rounded-xl bg-purple-600 font-bold text-xs"
                     >
-                      ⬇️ تحميل الفيديو على موبايلك
+                      ⬇️ تحميل الفيديو ({videoExt.toUpperCase()}) على موبايلك
                     </a>
                   </div>
                 )}

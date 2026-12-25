@@ -691,7 +691,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     const localP = clamp01(localT / sDur);
     const exitAlpha = localT > sDur - 0.35 ? clamp01((sDur - localT) / 0.35) : 1;
     const isWide = W >= H;
-    const isRtl = /[\u0600-\u06FF]/.test(sc.title + sc.narration);
+    const isRtl = /[\u0600-\u06FF]/.test((sc.title || "") + (sc.narration || ""));
 
     const moodAccent =
       sc.mood === "warning"
@@ -702,6 +702,8 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
         ? "#2563eb"
         : th.accent;
 
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
 
@@ -950,7 +952,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     }
 
     // 6. Sticky Note Callout Badge
-    if (stickyP > 0.02 && sc.callout.trim()) {
+    if (stickyP > 0.02 && (sc.callout || "").trim()) {
       const sw = Math.min(270, Math.round(W * 0.25));
       const sh = 58;
       const sx = doodleCx - sw / 2;
@@ -982,22 +984,26 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
 
     // 8. Studio Vignette + Viral Karaoke Word-Highlight Subtitles (Reels Safe-Zone)
     drawStudioVignette(ctx, W, H, th.isDark);
-    if (showTalkingAvatar) {
-      drawTalkingCharacterV51(ctx, W, H, localT, sDur, sc.narration, moodAccent, boardKey !== "chalk");
-    }
-    if (subtitlesOn && sc.narration.trim()) {
-      if (captionStyle === "hormozi" || captionStyle === "highlighter" || captionStyle === "cinema") {
-        drawStyledSubtitlesV51(ctx, W, H, sc.narration, localT, sDur, moodAccent, captionStyle, boardKey !== "chalk");
-      } else {
-        drawKaraokeSubtitles(ctx, sc.narration, localP, W, H, moodAccent, isRtl, isWide);
+    try {
+      if (showTalkingAvatar) {
+        drawTalkingCharacterV51(ctx, W, H, localT, sDur, sc.narration || "", moodAccent, !th.isDark);
       }
+      if (subtitlesOn && (sc.narration || "").trim()) {
+        if (captionStyle === "hormozi" || captionStyle === "highlighter" || captionStyle === "cinema") {
+          drawStyledSubtitlesV51(ctx, W, H, sc.narration || "", localT, sDur, moodAccent, captionStyle, !th.isDark);
+        } else {
+          drawKaraokeSubtitles(ctx, sc.narration || "", localP, W, H, moodAccent, isRtl, isWide);
+        }
+      }
+      if (showChapterBar) {
+        const durs: number[] = [];
+        for (let d = 0; d < list.length; d++) durs.push(Math.max(4, list[d].durationSec || 12));
+        drawChapterProgressBar(ctx, W, H, globalSec, durs, sIdx, sc.title || "", moodAccent, !th.isDark);
+      }
+      drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, moodAccent);
+    } catch {
+      // Never allow an overlay error to blank the canvas
     }
-    if (showChapterBar) {
-      const durs: number[] = [];
-      for (let d = 0; d < list.length; d++) durs.push(Math.max(4, list[d].durationSec || 12));
-      drawChapterProgressBar(ctx, W, H, globalSec, durs, sIdx, sc.title, moodAccent, boardKey !== "chalk");
-    }
-    drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, moodAccent);
 
     ctx.restore();
   };
@@ -1022,11 +1028,17 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
               playSecRef.current = (playSecRef.current + dt) % totalDur;
             }
             lastRafRef.current = now;
-            setPlaySec(playSecRef.current);
+            if (Math.floor(playSecRef.current * 4) !== Math.floor(playSec * 4)) {
+              setPlaySec(playSecRef.current);
+            }
           } else {
             lastRafRef.current = 0;
           }
-          renderWhiteboardFrame(ctx, W, H, playSecRef.current, scenes);
+          try {
+            renderWhiteboardFrame(ctx, W, H, playSecRef.current, scenes);
+          } catch {
+            // Keep preview alive even if a frame fails
+          }
         }
       }
       rafId = requestAnimationFrame(loop);
@@ -1124,7 +1136,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
           const sc = targetScenes[i];
           let dur = Math.max(4.5, sc.durationSec || 12);
 
-          if (audioMode === "ai" && sc.narration.trim()) {
+          if (audioMode === "ai" && (sc.narration || "").trim()) {
             setExportMsg(
               isEn
                 ? `🎙️ Generating voice ${i + 1} / ${targetScenes.length} (auto-retry enabled)...`
@@ -1132,7 +1144,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
             );
             setExportProgress(Math.round(4 + (i / targetScenes.length) * 40));
             const dec = await fetchSceneVoiceBuffer(
-              sc.narration.trim(),
+              (sc.narration || "").trim(),
               voVoice,
               isEn ? "warm engaging YouTube whiteboard explainer narrator" : "راوي يوتيوب أنيميشن بورد واضح ومشوّق",
               audioCtx
@@ -1146,7 +1158,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
               );
               await waitMs(1200);
               finalDec = await fetchSceneVoiceBuffer(
-                sc.narration.trim(),
+                (sc.narration || "").trim(),
                 voVoice,
                 isEn ? "warm engaging YouTube whiteboard explainer narrator" : "راوي يوتيوب أنيميشن بورد واضح ومشوّق",
                 audioCtx

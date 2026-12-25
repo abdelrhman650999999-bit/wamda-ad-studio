@@ -954,6 +954,8 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     const isWide = W >= H;
     const isRtl = /[\u0600-\u06FF]/.test(sc.headline + sc.narration);
 
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
 
@@ -1317,22 +1319,26 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
 
     // 4. Studio Vignette + Viral Karaoke Word-Highlight Subtitles (Reels Safe-Zone)
     drawStudioVignette(ctx, W, H, !th.isLight);
-    if (showTalkingAvatar) {
-      drawTalkingCharacterV51(ctx, W, H, localT, sDur, sc.narration, th.accent, false);
-    }
-    if (subtitlesOn && sc.narration.trim()) {
-      if (captionStyle === "hormozi" || captionStyle === "highlighter" || captionStyle === "cinema") {
-        drawStyledSubtitlesV51(ctx, W, H, sc.narration, localT, sDur, th.accent2, captionStyle, false);
-      } else {
-        drawKaraokeSubtitles(ctx, sc.narration, localP, W, H, th.accent2, isRtl, isWide);
+    try {
+      if (showTalkingAvatar) {
+        drawTalkingCharacterV51(ctx, W, H, localT, sDur, sc.narration || "", th.accent, false);
       }
+      if (subtitlesOn && (sc.narration || "").trim()) {
+        if (captionStyle === "hormozi" || captionStyle === "highlighter" || captionStyle === "cinema") {
+          drawStyledSubtitlesV51(ctx, W, H, sc.narration || "", localT, sDur, th.accent2, captionStyle, false);
+        } else {
+          drawKaraokeSubtitles(ctx, sc.narration || "", localP, W, H, th.accent2, isRtl, isWide);
+        }
+      }
+      if (showChapterBar) {
+        const durs: number[] = [];
+        for (let d = 0; d < list.length; d++) durs.push(Math.max(4, list[d].durationSec || 12));
+        drawChapterProgressBar(ctx, W, H, globalSec, durs, sIdx, sc.headline || "", th.accent, false);
+      }
+      drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
+    } catch {
+      // Never allow an overlay error to blank the canvas
     }
-    if (showChapterBar) {
-      const durs: number[] = [];
-      for (let d = 0; d < list.length; d++) durs.push(Math.max(4, list[d].durationSec || 12));
-      drawChapterProgressBar(ctx, W, H, globalSec, durs, sIdx, sc.headline, th.accent, false);
-    }
-    drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
 
     ctx.restore();
   };
@@ -1357,11 +1363,17 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
               playSecRef.current = (playSecRef.current + dt) % totalDur;
             }
             lastRafRef.current = now;
-            setPlaySec(playSecRef.current);
+            if (Math.floor(playSecRef.current * 4) !== Math.floor(playSec * 4)) {
+              setPlaySec(playSecRef.current);
+            }
           } else {
             lastRafRef.current = 0;
           }
-          renderMotionScene(ctx, W, H, playSecRef.current, scenes);
+          try {
+            renderMotionScene(ctx, W, H, playSecRef.current, scenes);
+          } catch {
+            // Keep preview alive even if a frame fails
+          }
         }
       }
       rafId = requestAnimationFrame(loop);
@@ -1464,7 +1476,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
           const sc = targetScenes[i];
           let dur = Math.max(4, sc.durationSec || 12);
 
-          if (audioMode === "ai" && sc.narration.trim()) {
+          if (audioMode === "ai" && (sc.narration || "").trim()) {
             setExportMsg(
               isEn
                 ? `🎙️ Voicing scene ${i + 1} / ${targetScenes.length} (auto-retry enabled)...`
@@ -1472,7 +1484,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
             );
             setExportProgress(Math.round(4 + (i / targetScenes.length) * 40));
             const dec = await fetchSceneVoiceBuffer(
-              sc.narration.trim(),
+              (sc.narration || "").trim(),
               voVoice,
               isEn ? "clear engaging YouTube motion graphics narrator" : "راوي يوتيوب موشن جرافيك واضح ومشوّق",
               audioCtx
@@ -1486,7 +1498,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
               );
               await waitMs(1200);
               finalDec = await fetchSceneVoiceBuffer(
-                sc.narration.trim(),
+                (sc.narration || "").trim(),
                 voVoice,
                 isEn ? "clear engaging YouTube motion graphics narrator" : "راوي يوتيوب موشن جرافيك واضح ومشوّق",
                 audioCtx

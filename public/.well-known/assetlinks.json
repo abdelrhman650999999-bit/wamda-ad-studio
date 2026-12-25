@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.wamda_ad_studio.twa",
+      "sha256_cert_fingerprints": [
+        "C3:B8:4E:56:A0:E0:59:ED:23:C1:24:EA:8D:26:45:E7:1A:DD:FA:FD:23:62:D7:4A:15:E3:16:59:0A:5B:0D:D7"
+      ]
+    }
+  }
+]

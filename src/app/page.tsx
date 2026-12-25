@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import LuxuryPortraitStudio from "../components/LuxuryPortraitStudio";
+import MotionGraphicsStudio from "../components/MotionGraphicsStudio";
 
 type Variant = {
   title: string;
@@ -530,7 +531,7 @@ export default function Home() {
 
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
-  const [photoStudioTab, setPhotoStudioTab] = useState<"portrait" | "product">("portrait");
+  const [photoStudioTab, setPhotoStudioTab] = useState<"motion" | "portrait" | "product">("motion");
   const [socialProofPopups, setSocialProofPopups] = useState(true);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewTick, setPreviewTick] = useState(0);
@@ -4746,31 +4747,55 @@ ${tags}`;
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
         <section className="max-w-xl mx-auto p-4 space-y-4">
-          {/* V30 LUXURY PORTRAIT & 3D PRODUCT STUDIO SWITCHER */}
-          <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white/[0.05] border border-white/15">
+          {/* V32 MOTION GRAPHICS + ROYAL PORTRAIT + 3D PRODUCT STUDIO SWITCHER */}
+          <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-white/[0.05] border border-white/15">
+            <button
+              type="button"
+              onClick={() => setPhotoStudioTab("motion")}
+              className={`py-2.5 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
+                photoStudioTab === "motion"
+                  ? "bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-500 text-white shadow-lg"
+                  : "text-white/70 hover:text-white"
+              }`}
+            >
+              {isEn ? "🎬 Motion Pro" : "🎬 موشن جرافيك"}
+            </button>
             <button
               type="button"
               onClick={() => setPhotoStudioTab("portrait")}
-              className={`py-2.5 px-2 rounded-xl text-xs font-black transition active:scale-95 ${
+              className={`py-2.5 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
                 photoStudioTab === "portrait"
                   ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-black shadow-lg"
                   : "text-white/70 hover:text-white"
               }`}
             >
-              {isEn ? "👑 Luxury Portrait" : "👑 صور شخصية فخمة"}
+              {isEn ? "👑 Portrait" : "👑 صور فخمة"}
             </button>
             <button
               type="button"
               onClick={() => setPhotoStudioTab("product")}
-              className={`py-2.5 px-2 rounded-xl text-xs font-black transition active:scale-95 ${
+              className={`py-2.5 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
                 photoStudioTab === "product"
                   ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg"
                   : "text-white/70 hover:text-white"
               }`}
             >
-              {isEn ? "🛍️ 3D Product Studio" : "🛍️ تصوير منتجات 3D"}
+              {isEn ? "🛍️ 3D Product" : "🛍️ منتجات 3D"}
             </button>
           </div>
+
+          {photoStudioTab === "motion" && (
+            <StudioErrorBoundary>
+              <MotionGraphicsStudio
+                isEn={isEn}
+                adLang={adLang}
+                dialect={dialect}
+                defaultTopic={productName}
+                defaultOffer={offer}
+                defaultBrandLogo={brandLogo}
+              />
+            </StudioErrorBoundary>
+          )}
 
           {photoStudioTab === "portrait" && (
             <StudioErrorBoundary>
@@ -7905,7 +7930,7 @@ ${tags}`;
         <div className="max-w-xl mx-auto grid grid-cols-5 gap-1">
           {[
             { id: "studio", icon: "⚡", label: isEn ? "Studio" : "الاستوديو" },
-            { id: "photoshoot", icon: "📸", label: isEn ? "Portrait" : "تعديل صور" },
+            { id: "photoshoot", icon: "🎬", label: isEn ? "Motion & Pic" : "موشن وصور" },
             { id: "cracker", icon: "🕵️", label: isEn ? "Spy" : "المنافسين" },
             { id: "vault", icon: "📊", label: isEn ? `Vault (${vault.length})` : `حملاتي (${vault.length})` },
             { id: "pricing", icon: "👑", label: isEn ? "Plans" : "الباقات" },

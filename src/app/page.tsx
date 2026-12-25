@@ -2426,6 +2426,74 @@ export default function Home() {
     a.click();
   };
 
+  // V23 MP4 DURATION HEADER FIXER: patches mvhd/tkhd/mdhd duration so TikTok/Reels/YouTube read exact duration (never 0s!)
+  const patchMp4Duration = async (blob: Blob, durationSec: number): Promise<Blob> => {
+    try {
+      if (!blob.type.includes("mp4") || !durationSec || durationSec < 1) return blob;
+      const buf = await blob.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      const view = new DataView(buf);
+      const len = bytes.length;
+      const readType = (pos: number) =>
+        String.fromCharCode(bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]);
+
+      let movieTimescale = 1000;
+      const walkBoxes = (start: number, end: number) => {
+        let pos = start;
+        while (pos + 8 <= end) {
+          let size = view.getUint32(pos, false);
+          const type = readType(pos + 4);
+          if (size === 0) size = end - pos;
+          if (size < 8 || pos + size > end) break;
+
+          if (type === "moov" || type === "trak" || type === "mdia") {
+            walkBoxes(pos + 8, pos + size);
+          } else if (type === "mvhd" || type === "mdhd") {
+            const ver = bytes[pos + 8];
+            if (ver === 0 && pos + 28 <= pos + size) {
+              const ts = view.getUint32(pos + 20, false) || 1000;
+              if (type === "mvhd") movieTimescale = ts;
+              const curDur = view.getUint32(pos + 24, false);
+              if (curDur === 0 || curDur === 0xffffffff || curDur < ts * 2) {
+                view.setUint32(pos + 24, Math.round(durationSec * ts), false);
+              }
+            } else if (ver === 1 && pos + 40 <= pos + size) {
+              const ts = view.getUint32(pos + 28, false) || 1000;
+              if (type === "mvhd") movieTimescale = ts;
+              const hi = view.getUint32(pos + 32, false);
+              const lo = view.getUint32(pos + 36, false);
+              if ((hi === 0 && lo < ts * 2) || (hi === 0xffffffff && lo === 0xffffffff)) {
+                view.setUint32(pos + 32, 0, false);
+                view.setUint32(pos + 36, Math.round(durationSec * ts), false);
+              }
+            }
+          } else if (type === "tkhd") {
+            const ver = bytes[pos + 8];
+            if (ver === 0 && pos + 32 <= pos + size) {
+              const curDur = view.getUint32(pos + 28, false);
+              if (curDur === 0 || curDur === 0xffffffff || curDur < movieTimescale * 2) {
+                view.setUint32(pos + 28, Math.round(durationSec * movieTimescale), false);
+              }
+            } else if (ver === 1 && pos + 44 <= pos + size) {
+              const hi = view.getUint32(pos + 36, false);
+              const lo = view.getUint32(pos + 40, false);
+              if ((hi === 0 && lo < movieTimescale * 2) || (hi === 0xffffffff && lo === 0xffffffff)) {
+                view.setUint32(pos + 36, 0, false);
+                view.setUint32(pos + 40, Math.round(durationSec * movieTimescale), false);
+              }
+            }
+          }
+          pos += size;
+        }
+      };
+
+      walkBoxes(0, len);
+      return new Blob([buf], { type: blob.type || "video/mp4" });
+    } catch {
+      return blob;
+    }
+  };
+
   const generateCinemaVideo = async () => {
     if (!activeVariant) return;
     setRendering(true);
@@ -2882,7 +2950,7 @@ export default function Home() {
       };
 
       setRenderStatus("✨ جاري إخراج المونتاج السينمائي...");
-      recorder.start(200);
+      recorder.start();
       const t0 = performance.now();
 
       await new Promise<void>((resolve) => {
@@ -3422,7 +3490,9 @@ export default function Home() {
         tick();
       });
 
-      const blob = await recordedDone;
+      const rawBlob = await recordedDone;
+      const actualDur = Math.max(totalSec, (performance.now() - t0) / 1000);
+      const blob = await patchMp4Duration(rawBlob, actualDur);
       setVideoUrl(URL.createObjectURL(blob));
       setRenderProgress(100);
       setRenderStatus(isMp4 ? "تم إخراج الفيديو بصيغة MP4 جاهز للنشر! 🎉" : "تم إخراج الفيديو بنجاح! 🎉");

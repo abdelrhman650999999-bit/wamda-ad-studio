@@ -450,6 +450,106 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
   const [voVoice, setVoVoice] = useState("Charon");
   const [sfxEnabled, setSfxEnabled] = useState(true);
   const [uploadedAudioName, setUploadedAudioName] = useState("");
+  const [isRecordingMic, setIsRecordingMic] = useState(false);
+  const [micRecSeconds, setMicRecSeconds] = useState(0);
+  const [micPreviewUrl, setMicPreviewUrl] = useState("");
+  const micRecorderRef = useRef<MediaRecorder | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const micChunksRef = useRef<Blob[]>([]);
+  const micTimerRef = useRef<number | null>(null);
+
+  const stopLiveMicRecording = () => {
+    if (micTimerRef.current !== null) {
+      window.clearInterval(micTimerRef.current);
+      micTimerRef.current = null;
+    }
+    try {
+      if (micRecorderRef.current && micRecorderRef.current.state !== "inactive") {
+        micRecorderRef.current.stop();
+      }
+    } catch {
+      // ignore
+    }
+    setIsRecordingMic(false);
+  };
+
+  const toggleLiveMicRecording = async () => {
+    if (isRecordingMic) {
+      stopLiveMicRecording();
+      return;
+    }
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setExportMsg(isEn ? "⚠️ Microphone not supported in this browser." : "⚠️ المتصفح ده مش بيدعم تسجيل الميكروفون.");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      });
+      micStreamRef.current = stream;
+      micChunksRef.current = [];
+      const mimes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      let chosenMime = "";
+      for (let i = 0; i < mimes.length; i++) {
+        if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mimes[i])) {
+          chosenMime = mimes[i];
+          break;
+        }
+      }
+      const rec = new MediaRecorder(stream, chosenMime ? { mimeType: chosenMime } : undefined);
+      micRecorderRef.current = rec;
+      const startedAt = Date.now();
+
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) micChunksRef.current.push(ev.data);
+      };
+      rec.onstop = async () => {
+        try {
+          const tracks = stream.getTracks();
+          for (let t = 0; t < tracks.length; t++) tracks[t].stop();
+        } catch {
+          // ignore
+        }
+        const blob = new Blob(micChunksRef.current, { type: chosenMime || "audio/webm" });
+        if (blob.size > 300) {
+          const durSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+          const mm = String(Math.floor(durSec / 60)).padStart(2, "0");
+          const ss = String(durSec % 60).padStart(2, "0");
+          uploadedAudioBufRef.current = await blob.arrayBuffer();
+          setUploadedAudioName(isEn ? `🎙️ Your Live Voice (${mm}:${ss})` : `🎙️ تسجيلك الصوتي المباشر (${mm}:${ss})`);
+          if (micPreviewUrl) {
+            try { URL.revokeObjectURL(micPreviewUrl); } catch {}
+          }
+          setMicPreviewUrl(URL.createObjectURL(blob));
+          setAudioMode("upload");
+          setExportMsg(isEn ? `✅ Voice recorded (${mm}:${ss}) — ready to export!` : `✅ تم تسجيل صوتك (${mm}:${ss}) — جاهز للتصدير والمزامنة!`);
+        }
+      };
+
+      rec.start(250);
+      setMicRecSeconds(0);
+      setIsRecordingMic(true);
+      micTimerRef.current = window.setInterval(() => {
+        setMicRecSeconds((s) => s + 1);
+      }, 1000);
+    } catch {
+      setExportMsg(
+        isEn
+          ? "⚠️ Please allow microphone permission to record your voice."
+          : "⚠️ اسمح بصلاحية الميكروفون عشان تقدر تسجل بصوتك."
+      );
+    }
+  };
+
+  const formatEngineBadge = (eng?: string) => {
+    if (!eng) return "";
+    if (eng.indexOf("elevenlabs") !== -1) return isEn ? " • Engine: ElevenLabs Human" : " • المحرك: ElevenLabs البشري";
+    if (eng.indexOf("azure") !== -1) return isEn ? " • Engine: Azure Neural" : " • المحرك: Azure البشري";
+    if (eng.indexOf("edge") !== -1) return isEn ? " • Engine: Edge Neural" : " • المحرك: Edge البشري";
+    if (eng.indexOf("gemini") !== -1) return isEn ? " • Engine: Gemini Studio" : " • المحرك: Gemini البشري";
+    return isEn ? " • Engine: Backup TTS" : " • المحرك: احتياطي";
+  };
+
   const uploadedAudioBufRef = useRef<ArrayBuffer | null>(null);
 
   // Export Range (supports 2–30+ min cleanly!)
@@ -1219,8 +1319,8 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     setExportMsg(
       res.ok
         ? isEn
-          ? `✅ Voice playing (${res.durationSec?.toFixed(1)}s)!`
-          : `✅ الصوت شغال تمام (مدة المشهد ${res.durationSec?.toFixed(1)} ثانية)!`
+          ? `✅ Voice playing (${res.durationSec?.toFixed(1)}s)${formatEngineBadge(res.engine)}`
+          : `✅ الصوت شغال تمام (${res.durationSec?.toFixed(1)} ثانية)${formatEngineBadge(res.engine)}`
         : isEn
         ? "⚠️ Voice server busy — retry in 3s."
         : "⚠️ سيرفر الصوت مشغول لحظة — جرب تاني بعد 3 ثواني."
@@ -1918,12 +2018,37 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         )}
 
         {audioMode === "upload" && (
-          <label className="flex items-center justify-center rounded-xl bg-amber-500/20 border border-amber-400/40 px-3 py-2.5 text-xs font-black text-amber-200 cursor-pointer">
-            <span>
-              🎧 {uploadedAudioName || (isEn ? "Upload Your Recorded Voiceover (.mp3/.wav)" : "ارفع ملف صوتك المسجل (.mp3 / .wav)")}
-            </span>
-            <input type="file" accept="audio/*" onChange={handleAudioUpload} className="hidden" />
-          </label>
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={toggleLiveMicRecording}
+                className={`rounded-xl border px-3 py-2.5 text-xs font-black transition ${
+                  isRecordingMic
+                    ? "bg-red-500/30 border-red-400 text-red-100 animate-pulse"
+                    : "bg-emerald-500/20 border-emerald-400/40 text-emerald-100"
+                }`}
+              >
+                {isRecordingMic
+                  ? (isEn ? `⏹️ Stop (${String(Math.floor(micRecSeconds / 60)).padStart(2, "0")}:${String(micRecSeconds % 60).padStart(2, "0")})` : `⏹️ إيقاف التسجيل (${String(Math.floor(micRecSeconds / 60)).padStart(2, "0")}:${String(micRecSeconds % 60).padStart(2, "0")})`)
+                  : (isEn ? "🎙️ Record My Voice" : "🎙️ سجّل بصوتك الآن")}
+              </button>
+              <label className="flex items-center justify-center rounded-xl bg-amber-500/20 border border-amber-400/40 px-3 py-2.5 text-xs font-black text-amber-200 cursor-pointer text-center">
+                <span>
+                  🎧 {isEn ? "Upload Audio File" : "ارفع ملف صوت"}
+                </span>
+                <input type="file" accept="audio/*" onChange={handleAudioUpload} className="hidden" />
+              </label>
+            </div>
+            {uploadedAudioName && (
+              <div className="rounded-xl bg-black/35 border border-white/10 p-2 text-center space-y-1.5">
+                <p className="text-[11px] font-bold text-emerald-300 truncate">{uploadedAudioName}</p>
+                {micPreviewUrl && (
+                  <audio controls src={micPreviewUrl} className="w-full h-8" />
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Smart Scene Range Selector for 15–30 Minute Long Videos */}

@@ -71,7 +71,7 @@ function organizeSpeechText(rawText: string): string {
 }
 
 // ============================================================================
-// TIER 1: ElevenLabs Studio Human Voice (eleven_multilingual_v2 — #1 Realism!)
+// TIER 1: ElevenLabs Studio Human Voice (2026 Infinity Voices + Auto-Discovery!)
 // Supports ELEVENLABS_API_KEY, ELEVENLABS_API_KEY_2, ELEVENLABS_API_KEY_3
 // ============================================================================
 function collectElevenLabsKeys(): string[] {
@@ -90,39 +90,101 @@ function collectElevenLabsKeys(): string[] {
   return keys;
 }
 
-function resolveElevenLabsVoiceId(wamdaVoice: string): string {
-  const custom = (process.env.ELEVENLABS_VOICE_ID || "").trim();
-  if (custom) return custom;
+function isFemaleWamdaVoice(wamdaVoice: string): boolean {
   const v = (wamdaVoice || "Charon").toLowerCase();
-  if (v === "fenrir") return "ErXwobaYiN019PkySvjV"; // Antoni (deep narrator)
-  if (v === "puck") return "TxGEqnHWrfWFTfGW9XjX"; // Josh (energetic)
-  if (v === "kore") return "21m00Tcm4TlvDq8ikWAM"; // Rachel (warm female)
-  if (v === "zephyr") return "EXAVITQu4vr4xnSDxMaL"; // Bella (calm female)
-  if (v === "sulafat") return "MF3mGyEYCl7XYWbV9V6O"; // Elli (storytelling female)
-  return "pNInz6obpgDQGcFmaJgB"; // Adam (signature YouTube narrator)
+  return v === "kore" || v === "zephyr" || v === "sulafat";
 }
 
-async function fetchElevenLabsMp3(text: string, wamdaVoice: string): Promise<Uint8Array | null> {
-  const keys = collectElevenLabsKeys();
-  if (keys.length === 0) return null;
-  const voiceId = resolveElevenLabsVoiceId(wamdaVoice);
+// 2026 ElevenLabs Infinity Voices (work on ALL new accounts created in 2026+)
+function resolveElevenLabsCandidateIds(wamdaVoice: string): string[] {
+  const out: string[] = [];
+  const custom = (process.env.ELEVENLABS_VOICE_ID || "").trim();
+  if (custom) out.push(custom);
 
-  for (let i = 0; i < keys.length; i++) {
+  const v = (wamdaVoice || "Charon").toLowerCase();
+  if (v === "kore") {
+    out.push("OZ0L6eISlOejga3XjDFt"); // Talia - Warm Soft Guide (Infinity)
+    out.push("dvbL7qkNGZY1IqPGZAjM"); // Elowen - Upbeat Modern Narrator (Infinity)
+  } else if (v === "zephyr" || v === "sulafat") {
+    out.push("dvbL7qkNGZY1IqPGZAjM"); // Elowen - Upbeat Modern Narrator (Infinity)
+    out.push("OZ0L6eISlOejga3XjDFt"); // Talia - Warm Soft Guide (Infinity)
+  } else if (v === "fenrir") {
+    out.push("6WwXjDDEMyNmFG95zycZ"); // Eldrin - Crisp Baritone (Infinity)
+    out.push("gOupLcAkjEnguROwi4oS"); // Darian - Warm Grounded Storyteller (Infinity)
+  } else if (v === "puck") {
+    out.push("jSuBIjxMKhqIfb0wCK1F"); // Baxter - Dry Calm (Infinity)
+    out.push("gOupLcAkjEnguROwi4oS"); // Darian - Warm Grounded Storyteller (Infinity)
+  } else {
+    out.push("gOupLcAkjEnguROwi4oS"); // Darian - Warm Grounded Storyteller (Infinity)
+    out.push("6WwXjDDEMyNmFG95zycZ"); // Eldrin - Crisp Baritone (Infinity)
+  }
+  return out;
+}
+
+interface ElCachedVoices {
+  ts: number;
+  maleId: string;
+  femaleId: string;
+  anyId: string;
+}
+
+const elAccountVoiceCache: { [keyPrefix: string]: ElCachedVoices } = {};
+
+async function discoverAccountElevenLabsVoice(apiKey: string, wantFemale: boolean): Promise<string | null> {
+  const cacheId = apiKey.slice(0, 12);
+  const now = Date.now();
+  const cached = elAccountVoiceCache[cacheId];
+  if (cached && now - cached.ts < 600000) {
+    return (wantFemale ? cached.femaleId : cached.maleId) || cached.anyId || null;
+  }
+  try {
+    const res = await fetch("https://api.elevenlabs.io/v1/voices", {
+      method: "GET",
+      headers: { "xi-api-key": apiKey, Accept: "application/json" },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list = Array.isArray(data?.voices) ? data.voices : [];
+    let maleId = "";
+    let femaleId = "";
+    let anyId = "";
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      const vid = typeof item?.voice_id === "string" ? item.voice_id : "";
+      if (!vid) continue;
+      if (!anyId) anyId = vid;
+      const g = String(item?.labels?.gender || "").toLowerCase();
+      if (!maleId && g === "male") maleId = vid;
+      if (!femaleId && g === "female") femaleId = vid;
+    }
+    if (anyId) {
+      elAccountVoiceCache[cacheId] = { ts: now, maleId, femaleId, anyId };
+      return (wantFemale ? femaleId : maleId) || anyId;
+    }
+  } catch {
+    // ignore discovery error
+  }
+  return null;
+}
+
+async function callElevenLabsTts(apiKey: string, voiceId: string, text: string): Promise<Uint8Array | null> {
+  const models = ["eleven_multilingual_v2", "eleven_flash_v2_5"];
+  for (let m = 0; m < models.length; m++) {
     try {
       const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
         method: "POST",
         headers: {
-          "xi-api-key": keys[i],
+          "xi-api-key": apiKey,
           "Content-Type": "application/json",
           Accept: "audio/mpeg",
         },
         body: JSON.stringify({
           text,
-          model_id: "eleven_multilingual_v2",
+          model_id: models[m],
           voice_settings: {
             stability: 0.48,
             similarity_boost: 0.78,
-            style: 0.32,
+            style: 0.3,
             use_speaker_boost: true,
           },
         }),
@@ -131,8 +193,39 @@ async function fetchElevenLabsMp3(text: string, wamdaVoice: string): Promise<Uin
         const ab = await res.arrayBuffer();
         if (ab.byteLength > 300) return new Uint8Array(ab);
       }
+      // If 401/402/429 (bad key or quota exhausted), no point trying another model on same key
+      if (res.status === 401 || res.status === 402 || res.status === 429) {
+        return null;
+      }
     } catch {
-      // try next key
+      // try next model
+    }
+  }
+  return null;
+}
+
+async function fetchElevenLabsMp3(text: string, wamdaVoice: string): Promise<Uint8Array | null> {
+  const keys = collectElevenLabsKeys();
+  if (keys.length === 0) return null;
+  const candidates = resolveElevenLabsCandidateIds(wamdaVoice);
+  const wantFemale = isFemaleWamdaVoice(wamdaVoice);
+
+  for (let i = 0; i < keys.length; i++) {
+    const apiKey = keys[i];
+
+    // 1) Try discovered live voice from user's own ElevenLabs account first (guaranteed 100% active!)
+    const discovered = await discoverAccountElevenLabsVoice(apiKey, wantFemale);
+    const tryOrder: string[] = [];
+    const customEnv = (process.env.ELEVENLABS_VOICE_ID || "").trim();
+    if (customEnv) tryOrder.push(customEnv);
+    if (discovered && tryOrder.indexOf(discovered) === -1) tryOrder.push(discovered);
+    for (let c = 0; c < candidates.length; c++) {
+      if (tryOrder.indexOf(candidates[c]) === -1) tryOrder.push(candidates[c]);
+    }
+
+    for (let v = 0; v < tryOrder.length && v < 3; v++) {
+      const mp3 = await callElevenLabsTts(apiKey, tryOrder[v], text);
+      if (mp3) return mp3;
     }
   }
   return null;

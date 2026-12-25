@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v49-elevenlabs-azure-voice-pro";
+const CACHE_NAME = "wamda-pro-v50-elevenlabs-infinity-mic-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

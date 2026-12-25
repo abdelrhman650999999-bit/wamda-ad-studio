@@ -109,6 +109,13 @@ export async function createUnlockedExportAudio(): Promise<{
 }
 
 // Bulletproof Voiceover Fetcher with Client Cache, Automatic Retry, and Studio Audio Mastering
+let lastVoiceEngineName = "";
+const voiceEngineCache: { [k: string]: string } = {};
+
+export function getLastVoiceEngine(): string {
+  return lastVoiceEngineName;
+}
+
 export async function fetchSceneVoiceBuffer(
   text: string,
   voice: string,
@@ -123,6 +130,7 @@ export async function fetchSceneVoiceBuffer(
     try {
       const decoded = await audioCtx.decodeAudioData(voiceBytesCache[cacheKey].slice(0));
       if (decoded && decoded.duration > 0.15) {
+        if (voiceEngineCache[cacheKey]) lastVoiceEngineName = voiceEngineCache[cacheKey];
         return masterVoiceBuffer(decoded, audioCtx);
       }
     } catch {
@@ -138,12 +146,15 @@ export async function fetchSceneVoiceBuffer(
         body: JSON.stringify({ text: clean, voice, style }),
       });
       if (res.ok) {
+        const hdrEngine = res.headers.get("X-Voice-Engine") || "";
+        if (hdrEngine) lastVoiceEngineName = hdrEngine;
         const arr = await res.arrayBuffer();
         if (arr.byteLength > 200) {
           const decoded = await audioCtx.decodeAudioData(arr.slice(0));
           if (decoded && decoded.duration > 0.15) {
             // Save in LRU cache (max 40 clips)
             voiceBytesCache[cacheKey] = arr;
+            if (hdrEngine) voiceEngineCache[cacheKey] = hdrEngine;
             voiceCacheKeys.push(cacheKey);
             if (voiceCacheKeys.length > 40) {
               const oldest = voiceCacheKeys.shift();
@@ -168,7 +179,7 @@ export async function previewSceneVoice(
   text: string,
   voice: string,
   style: string
-): Promise<{ ok: boolean; durationSec?: number; error?: string }> {
+): Promise<{ ok: boolean; durationSec?: number; engine?: string; error?: string }> {
   const clean = (text || "").trim();
   if (!clean) return { ok: false, error: "Empty text" };
   let ctx: AudioContext | null = null;
@@ -188,7 +199,7 @@ export async function previewSceneVoice(
     src.onended = () => {
       localCtx.close().catch(() => {});
     };
-    return { ok: true, durationSec: buf.duration };
+    return { ok: true, durationSec: buf.duration, engine: lastVoiceEngineName || undefined };
   } catch (e: unknown) {
     if (ctx) ctx.close().catch(() => {});
     return { ok: false, error: e instanceof Error ? e.message : "Audio preview failed" };

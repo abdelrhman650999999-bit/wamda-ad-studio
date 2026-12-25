@@ -7,6 +7,7 @@ import TitanPowerSuite from "../components/TitanPowerSuite";
 import LongFormVideoStudio from "../components/LongFormVideoStudio";
 import ScriptToMotionStudio from "../components/ScriptToMotionStudio";
 import VideoCoverTitleStudio from "../components/VideoCoverTitleStudio";
+import WhiteboardAnimationStudio from "../components/WhiteboardAnimationStudio";
 
 type Variant = {
   title: string;
@@ -536,7 +537,7 @@ export default function Home() {
 
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
-  const [photoStudioTab, setPhotoStudioTab] = useState<"videocover" | "scriptmotion" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("videocover");
+  const [photoStudioTab, setPhotoStudioTab] = useState<"whiteboard" | "videocover" | "scriptmotion" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("whiteboard");
   const [socialProofPopups, setSocialProofPopups] = useState(true);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewTick, setPreviewTick] = useState(0);
@@ -4754,7 +4755,18 @@ ${tags}`;
         <section className="max-w-xl mx-auto p-4 space-y-4">
           {/* V37 AI VIDEO COVER & TITLE + YOUTUBE SCRIPT-TO-MOTION + FULL PRO LAB HUB */}
           <div className="p-1.5 rounded-2xl bg-white/[0.05] border border-white/15 space-y-1.5">
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPhotoStudioTab("whiteboard")}
+                className={`py-2.5 px-1.5 rounded-xl text-[11px] font-black transition active:scale-[0.98] ${
+                  photoStudioTab === "whiteboard"
+                    ? "bg-gradient-to-r from-amber-500 via-orange-500 to-sky-500 text-white shadow-lg"
+                    : "bg-white/[0.04] text-white/75 hover:text-white"
+                }`}
+              >
+                {isEn ? "🖍️ Whiteboard" : "🖍️ أنيميشن بورد"}
+              </button>
               <button
                 type="button"
                 onClick={() => setPhotoStudioTab("videocover")}
@@ -4848,6 +4860,12 @@ ${tags}`;
           </div>
 
           </div>
+
+          {photoStudioTab === "whiteboard" && (
+            <StudioErrorBoundary>
+              <WhiteboardAnimationStudio isEn={isEn} adLang={adLang} />
+            </StudioErrorBoundary>
+          )}
 
           {photoStudioTab === "videocover" && (
             <StudioErrorBoundary>

@@ -1,5 +1,15 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
+import {
+  CharacterType,
+  CharacterPose,
+  PhotoDisplayMode,
+  CHARACTER_OPTIONS,
+  POSE_OPTIONS,
+  PHOTO_MODE_OPTIONS,
+  drawAnimatedCharacter,
+  drawPhotoOverlay,
+} from "../lib/motionCharacters";
 
 export type MotionThemeKey = "apple" | "cyber" | "gold" | "corporate" | "viral" | "pearl";
 export type MotionAnimKey = "slam" | "elastic" | "flip" | "counter" | "shutter";
@@ -17,6 +27,10 @@ export type MotionScene = {
   chartValues: number[];
   voiceLine: string;
   duration: number;
+  character?: CharacterType;
+  characterPose?: CharacterPose;
+  photoDataUrl?: string;
+  photoMode?: PhotoDisplayMode;
 };
 
 type MotionTheme = {
@@ -505,6 +519,18 @@ export default function MotionGraphicsStudio({
   const [customLogoUrl, setCustomLogoUrl] = useState<string | null>(defaultBrandLogo || null);
   const logoImgRef = useRef<HTMLImageElement | null>(null);
 
+  const [showCharacters, setShowCharacters] = useState(true);
+  const mgImgCacheRef = useRef<Record<string, HTMLImageElement>>({});
+  const getMgImg = (url?: string): HTMLImageElement | null => {
+    if (!url) return null;
+    if (mgImgCacheRef.current[url]) return mgImgCacheRef.current[url];
+    if (typeof window === "undefined") return null;
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.src = url;
+    mgImgCacheRef.current[url] = img;
+    return img;
+  };
   const [scenes, setScenes] = useState<MotionScene[]>(() =>
     makeDefaultScenes(isEn, defaultTopic, defaultOffer)
   );
@@ -612,6 +638,15 @@ export default function MotionGraphicsStudio({
     bgGrad.addColorStop(1, theme.bg3);
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
+
+    // 1B. V38 Scene Photo Cinema Background (if set to bgCinema)
+    const mgPhoto = getMgImg(sc.photoDataUrl);
+    const mgPMode: PhotoDisplayMode = sc.photoMode || "pipCircle";
+    const mgWide = W >= H;
+    const mgRtl = /[\u0600-\u06FF]/.test(sc.headline + sc.subtext);
+    if (mgPhoto && mgPMode === "bgCinema") {
+      drawPhotoOverlay(ctx, mgPhoto, W, H, "bgCinema", localP, enterP, exitP, theme.accent, theme.accent2, mgWide, mgRtl, globalTimeSec);
+    }
 
     // 2. Animated Ambient Radial Orbs
     const orb1X = W * (0.2 + 0.12 * Math.sin(globalTimeSec * 0.7));
@@ -942,6 +977,21 @@ export default function MotionGraphicsStudio({
     }
 
     ctx.restore(); // End kinetic scene transform
+
+    // 8B. V38 Photo SideCard/PiP & Animated Character Overlay
+    if (mgPhoto && (mgPMode === "sideCard" || mgPMode === "pipCircle")) {
+      drawPhotoOverlay(ctx, mgPhoto, W, H, mgPMode, localP, enterP, exitP, theme.accent, theme.accent2, mgWide, mgRtl, globalTimeSec);
+    }
+    const mgChar: CharacterType = sc.character || "presenter";
+    if (showCharacters && mgChar !== "none") {
+      const cSize = Math.round(Math.min(W, H) * 0.22);
+      const cX = mgRtl ? Math.round(W * 0.14) : Math.round(W * 0.86);
+      const cY = Math.round(H * 0.82);
+      ctx.save();
+      ctx.globalAlpha = clamp01(enterP * 1.3) * exitP;
+      drawAnimatedCharacter(ctx, cX, cY, cSize, mgChar, sc.characterPose || "explaining", globalTimeSec, theme.accent, theme.accent2);
+      ctx.restore();
+    }
 
     // 9. Split Shutter Blades Overlay (for "shutter" animation style)
     if (animKey === "shutter" && enterP < 0.99) {
@@ -1807,6 +1857,89 @@ export default function MotionGraphicsStudio({
             placeholder={isEn ? "Narrator spoken line for this scene..." : "جملة المذيع البشري لهذا المشهد..."}
             className="w-full rounded-xl bg-black/35 border border-white/15 px-3 py-2 text-xs text-white/90"
           />
+
+          <div className="rounded-xl bg-fuchsia-950/35 border border-fuchsia-400/30 p-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-fuchsia-200">
+                🎭 {isEn ? "Animated Person & Scene Photo" : "شخصية متحركة وصورة للمشهد"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowCharacters((v) => !v)}
+                className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
+                  showCharacters ? "bg-emerald-500/25 border-emerald-400 text-emerald-200" : "bg-white/5 border-white/15 text-white/55"
+                }`}
+              >
+                {showCharacters ? (isEn ? "ON" : "مفعّل") : isEn ? "OFF" : "متوقف"}
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <select
+                value={currentEditScene.character || "presenter"}
+                onChange={(e) => updateSceneField("character", e.target.value as CharacterType)}
+                className="rounded-lg bg-black/50 border border-white/15 px-2 py-1 text-[10px] font-bold text-white"
+              >
+                {CHARACTER_OPTIONS.map((c) => (
+                  <option key={c.id} value={c.id} className="bg-slate-900">
+                    {c.icon} {isEn ? c.en : c.ar}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={currentEditScene.characterPose || "explaining"}
+                onChange={(e) => updateSceneField("characterPose", e.target.value as CharacterPose)}
+                className="rounded-lg bg-black/50 border border-white/15 px-2 py-1 text-[10px] font-bold text-white"
+              >
+                {POSE_OPTIONS.map((p) => (
+                  <option key={p.id} value={p.id} className="bg-slate-900">
+                    {p.icon} {isEn ? p.en : p.ar}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={currentEditScene.photoMode || "pipCircle"}
+                onChange={(e) => updateSceneField("photoMode", e.target.value as PhotoDisplayMode)}
+                className="rounded-lg bg-black/50 border border-white/15 px-2 py-1 text-[10px] font-bold text-white"
+              >
+                {PHOTO_MODE_OPTIONS.map((m) => (
+                  <option key={m.id} value={m.id} className="bg-slate-900">
+                    {m.icon} {isEn ? m.en : m.ar}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-black cursor-pointer">
+                <span>📷 {isEn ? "Add Scene Photo" : "ارفع صورة للمشهد"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === "string") {
+                        getMgImg(reader.result);
+                        updateSceneField("photoDataUrl", reader.result);
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                  className="hidden"
+                />
+              </label>
+              {currentEditScene.photoDataUrl && (
+                <button
+                  type="button"
+                  onClick={() => updateSceneField("photoDataUrl", undefined)}
+                  className="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-black"
+                >
+                  🗑️ {isEn ? "Remove" : "حذف الصورة"}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

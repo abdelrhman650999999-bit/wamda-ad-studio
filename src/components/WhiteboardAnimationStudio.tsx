@@ -1,0 +1,1484 @@
+"use client";
+import React, { useState, useRef, useEffect } from "react";
+import {
+  DoodleKey,
+  WhiteboardMood,
+  DOODLE_OPTIONS,
+  drawProgressiveDoodle,
+  drawMarkerHand,
+} from "../lib/whiteboardDoodles";
+
+type BoardThemeKey = "whiteboard" | "notebook" | "chalkboard" | "blueprint";
+
+type BoardTheme = {
+  ar: string;
+  en: string;
+  badge: string;
+  bg1: string;
+  bg2: string;
+  ink: string;
+  inkSub: string;
+  accent: string;
+  highlight: string;
+  lineColor: string;
+  stickyBg: string;
+  stickyText: string;
+  isDark: boolean;
+};
+
+const BOARD_THEMES: Record<BoardThemeKey, BoardTheme> = {
+  whiteboard: {
+    ar: "سبورة بيضاء",
+    en: "Whiteboard",
+    badge: "🖍️",
+    bg1: "#fdfdfd",
+    bg2: "#f1f5f9",
+    ink: "#0f172a",
+    inkSub: "#334155",
+    accent: "#2563eb",
+    highlight: "rgba(250, 204, 21, 0.45)",
+    lineColor: "rgba(148, 163, 184, 0.16)",
+    stickyBg: "#fef08a",
+    stickyText: "#1e293b",
+    isDark: false,
+  },
+  notebook: {
+    ar: "دفتر مسطّر",
+    en: "Notebook",
+    badge: "📓",
+    bg1: "#fffbeb",
+    bg2: "#fef3c7",
+    ink: "#1e293b",
+    inkSub: "#475569",
+    accent: "#dc2626",
+    highlight: "rgba(251, 191, 36, 0.42)",
+    lineColor: "rgba(59, 130, 246, 0.18)",
+    stickyBg: "#fde68a",
+    stickyText: "#0f172a",
+    isDark: false,
+  },
+  chalkboard: {
+    ar: "سبورة طباشير",
+    en: "Chalkboard",
+    badge: "🖤",
+    bg1: "#14261f",
+    bg2: "#0d1a15",
+    ink: "#f8fafc",
+    inkSub: "#cbd5e1",
+    accent: "#facc15",
+    highlight: "rgba(250, 204, 21, 0.25)",
+    lineColor: "rgba(255, 255, 255, 0.06)",
+    stickyBg: "#f59e0b",
+    stickyText: "#0f172a",
+    isDark: true,
+  },
+  blueprint: {
+    ar: "مخطط هندسي",
+    en: "Blueprint",
+    badge: "📐",
+    bg1: "#0c254f",
+    bg2: "#081a38",
+    ink: "#ffffff",
+    inkSub: "#bae6fd",
+    accent: "#38bdf8",
+    highlight: "rgba(56, 189, 248, 0.28)",
+    lineColor: "rgba(186, 230, 253, 0.14)",
+    stickyBg: "#38bdf8",
+    stickyText: "#082f49",
+    isDark: true,
+  },
+};
+
+type WhiteboardScene = {
+  id: string;
+  doodle: DoodleKey;
+  title: string;
+  points: string[];
+  callout: string;
+  mood: WhiteboardMood;
+  narration: string;
+  durationSec: number;
+  photoDataUrl?: string;
+};
+
+const DOODLE_CYCLE: DoodleKey[] = [
+  "personThinking",
+  "clock",
+  "lightbulb",
+  "chartUp",
+  "target",
+  "brain",
+  "rocket",
+  "book",
+  "personSuccess",
+  "trophy",
+];
+
+const VOICE_LIST = [
+  { id: "Charon", ar: "راوي يوتيوب فخم (Charon)", en: "Deep Narrator (Charon)" },
+  { id: "Fenrir", ar: "يوتيوبر حماسي (Fenrir)", en: "Energetic YouTuber (Fenrir)" },
+  { id: "Puck", ar: "شاب شبابي (Puck)", en: "Youthful Host (Puck)" },
+  { id: "Kore", ar: "مذيعة واثقة (Kore)", en: "Confident Female (Kore)" },
+  { id: "Zephyr", ar: "بنت حماسية (Zephyr)", en: "Upbeat Female (Zephyr)" },
+  { id: "Sulafat", ar: "راوية ناعمة (Sulafat)", en: "Warm Narrator (Sulafat)" },
+];
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+function formatClock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m < 10 ? "0" : ""}${m}:${r < 10 ? "0" : ""}${r}`;
+}
+
+function drawRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLines: number): string[] {
+  const words = (text || "").trim().split(/\s+/);
+  const lines: string[] = [];
+  let cur = "";
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    const test = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(test).width > maxW && cur) {
+      lines.push(cur);
+      cur = w;
+      if (lines.length >= maxLines - 1) break;
+    } else {
+      cur = test;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, maxLines);
+}
+
+function getSubtitleWindow(narration: string, localP: number): string {
+  const words = (narration || "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  const chunk = 8;
+  const totalChunks = Math.max(1, Math.ceil(words.length / chunk));
+  const idx = Math.min(totalChunks - 1, Math.floor(clamp01(localP) * totalChunks));
+  return words.slice(idx * chunk, (idx + 1) * chunk).join(" ");
+}
+
+function chunkScript(raw: string, wordsPerScene: number): string[] {
+  const clean = (raw || "").replace(/\r\n/g, "\n").trim();
+  if (!clean) return [];
+  const paras = clean.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+  const chunks: string[] = [];
+  let buf: string[] = [];
+  for (let p = 0; p < paras.length; p++) {
+    const sents = paras[p].split(/(?<=[.!?؟،؛])\s+/).map((s) => s.trim()).filter(Boolean);
+    for (let s = 0; s < sents.length; s++) {
+      const ws = sents[s].split(/\s+/).filter(Boolean);
+      if (buf.length > 0 && buf.length + ws.length > wordsPerScene + 12) {
+        chunks.push(buf.join(" "));
+        buf = [];
+      }
+      for (let w = 0; w < ws.length; w++) {
+        buf.push(ws[w]);
+        if (buf.length >= wordsPerScene + 18) {
+          chunks.push(buf.join(" "));
+          buf = [];
+        }
+      }
+    }
+    if (buf.length >= Math.round(wordsPerScene * 0.65)) {
+      chunks.push(buf.join(" "));
+      buf = [];
+    }
+  }
+  if (buf.length > 0) {
+    if (chunks.length > 0 && buf.length < 10) {
+      chunks[chunks.length - 1] = `${chunks[chunks.length - 1]} ${buf.join(" ")}`;
+    } else {
+      chunks.push(buf.join(" "));
+    }
+  }
+  return chunks;
+}
+
+function buildFallbackBoardScene(chunk: string, idx: number, isEn: boolean): WhiteboardScene {
+  const words = chunk.split(/\s+/).filter(Boolean);
+  const estDur = Math.max(5, Math.round(words.length / 2.3) + 1);
+  return {
+    id: `wb-${Date.now()}-${idx}`,
+    doodle: DOODLE_CYCLE[idx % DOODLE_CYCLE.length],
+    title: words.slice(0, 5).join(" "),
+    points: [
+      words.slice(0, 7).join(" "),
+      words.slice(7, 15).join(" ") || words.slice(0, 6).join(" "),
+      words.slice(15, 22).join(" ") || words.slice(-6).join(" "),
+    ].filter(Boolean),
+    callout: isEn ? `Step #${idx + 1}` : `فكرة #${idx + 1}`,
+    mood: (["idea", "focus", "success", "warning"] as WhiteboardMood[])[idx % 4],
+    narration: chunk,
+    durationSec: estDur,
+  };
+}
+
+// Pure-JS ISO BMFF MP4 Duration Patcher
+async function patchMp4Duration(blob: Blob, durationSec: number): Promise<Blob> {
+  try {
+    if (!blob.type.includes("mp4")) return blob;
+    const buf = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const view = new DataView(buf);
+    const len = bytes.length;
+    const safeDur = Math.max(4, durationSec);
+    const readType = (o: number) =>
+      String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
+    const patchBox = (start: number, end: number) => {
+      let pos = start;
+      while (pos + 8 <= end) {
+        let size = view.getUint32(pos, false);
+        const type = readType(pos + 4);
+        if (size === 0) size = end - pos;
+        if (size < 8 || pos + size > end) break;
+        const boxEnd = pos + size;
+        if (type === "moov" || type === "trak" || type === "mdia") {
+          patchBox(pos + 8, boxEnd);
+        } else if (type === "mvhd" || type === "mdhd") {
+          const ver = bytes[pos + 8];
+          if (ver === 0 && pos + 28 <= boxEnd) {
+            const ts = view.getUint32(pos + 20, false) || 1000;
+            view.setUint32(pos + 24, Math.round(safeDur * ts), false);
+          }
+        } else if (type === "tkhd") {
+          const ver = bytes[pos + 8];
+          if (ver === 0 && pos + 32 <= boxEnd) {
+            view.setUint32(pos + 28, Math.round(safeDur * 1000), false);
+          }
+        }
+        pos = boxEnd;
+      }
+    };
+    patchBox(0, len);
+    return new Blob([buf], { type: blob.type });
+  } catch {
+    return blob;
+  }
+}
+
+// Procedural Realistic Marker Scribble SFX (ZERO MUSIC!)
+function playMarkerScribbleSfx(ctx: AudioContext, dest: AudioNode, when: number) {
+  try {
+    const dur = 0.52;
+    const count = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, count, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < count; i++) {
+      const t = i / count;
+      const env = Math.sin(t * Math.PI) * (0.65 + 0.35 * Math.sin(t * 28));
+      data[i] = (Math.random() * 2 - 1) * env * 0.35;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const flt = ctx.createBiquadFilter();
+    flt.type = "bandpass";
+    flt.frequency.setValueAtTime(1650, when);
+    flt.Q.setValueAtTime(2.6, when);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, when);
+    g.gain.linearRampToValueAtTime(0.16, when + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, when + dur);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(dest);
+    src.start(when);
+    src.stop(when + dur + 0.03);
+  } catch {
+    // ignore
+  }
+}
+
+type Props = {
+  isEn: boolean;
+  adLang: "ar" | "en";
+};
+
+export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
+  const [scriptText, setScriptText] = useState(
+    isEn
+      ? "Most people think they lack time, when in reality they only lack clear focus. Every time you check a phone notification, your brain needs over 20 minutes to recover deep concentration.\n\nStart tomorrow by writing just ONE major priority on paper before opening any app. Small daily promises build unstoppable self-respect and compound into extraordinary results."
+      : "أغلب الناس بتفتكر إن المشكلة في قلة الوقت، مع إن الحقيقة إن الوقت موجود بس التركيز هو اللي متشتت. كل مرة بتبص فيها في الموبايل، مخك بيحتاج أكتر من عشرين دقيقة عشان يرجع يركز تاني.\n\nابدأ من بكرة الصبح بإنك تكتب مهمة واحدة بس هي الأهم على ورقة قبل ما تفتح أي تطبيق. الخطوات الصغيرة المستمرة كل يوم هي اللي بتصنع فرق ضخم في حياتك."
+  );
+  const [wordsPerScene, setWordsPerScene] = useState(38);
+  const [boardKey, setBoardKey] = useState<BoardThemeKey>("whiteboard");
+  const [ratio, setRatio] = useState<"16:9" | "9:16">("16:9");
+  const [showHand, setShowHand] = useState(true);
+  const [subtitlesOn, setSubtitlesOn] = useState(true);
+  const [channelHandle, setChannelHandle] = useState("@WamdaWai");
+
+  const [scenes, setScenes] = useState<WhiteboardScene[]>(() => {
+    const init = chunkScript(
+      isEn
+        ? "Most people think they lack time, when in reality they only lack clear focus.\n\nWrite ONE major priority on paper before opening any app tomorrow."
+        : "أغلب الناس بتفتكر إن المشكلة في قلة الوقت، مع إن الحقيقة إن التركيز هو اللي متشتت.\n\nابدأ من بكرة الصبح بكتابة مهمة واحدة بس هي الأهم على ورقة قبل ما تفتح موبايلك.",
+      38
+    );
+    return init.map((c, i) => buildFallbackBoardScene(c, i, isEn));
+  });
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [playSec, setPlaySec] = useState(0);
+  const playSecRef = useRef(0);
+  const lastRafRef = useRef(0);
+
+  const [converting, setConverting] = useState(false);
+  const [convertMsg, setConvertMsg] = useState("");
+
+  // Zero-Music Audio Controls
+  const [audioMode, setAudioMode] = useState<"ai" | "upload" | "sfxOnly">("ai");
+  const [voVoice, setVoVoice] = useState("Charon");
+  const [sfxEnabled, setSfxEnabled] = useState(true);
+  const [uploadedAudioName, setUploadedAudioName] = useState("");
+  const uploadedAudioBufRef = useRef<ArrayBuffer | null>(null);
+
+  // Export state
+  const [rangeStart, setRangeStart] = useState(1);
+  const [rangeEnd, setRangeEnd] = useState(999);
+  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
+  const [exportMsg, setExportMsg] = useState("");
+  const [exportedUrl, setExportedUrl] = useState<string | null>(null);
+  const [exportedExt, setExportedExt] = useState<"mp4" | "webm">("mp4");
+  const [timestampsCopied, setTimestampsCopied] = useState(false);
+  const abortExportRef = useRef(false);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const imgCacheRef = useRef<Record<string, HTMLImageElement>>({});
+
+  const getCachedImg = (url?: string): HTMLImageElement | null => {
+    if (!url) return null;
+    if (imgCacheRef.current[url]) return imgCacheRef.current[url];
+    if (typeof window === "undefined") return null;
+    const im = new window.Image();
+    im.crossOrigin = "anonymous";
+    im.src = url;
+    imgCacheRef.current[url] = im;
+    return im;
+  };
+
+  const scriptWordCount = scriptText.trim() ? scriptText.trim().split(/\s+/).length : 0;
+  const estScriptSec = Math.round(scriptWordCount / 2.35);
+  const estSceneCount = Math.max(1, Math.ceil(scriptWordCount / Math.max(18, wordsPerScene)));
+
+  const getTotalDur = (list: WhiteboardScene[]) => {
+    let s = 0;
+    for (let i = 0; i < list.length; i++) s += Math.max(4, list[i].durationSec || 12);
+    return Math.max(4, s);
+  };
+  const totalDur = getTotalDur(scenes);
+  const safeIdx = Math.min(activeIdx, Math.max(0, scenes.length - 1));
+  const currentScene = scenes[safeIdx] || scenes[0];
+
+  const handleTxtUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setScriptText(reader.result);
+    };
+    reader.readAsText(file, "utf-8");
+  };
+
+  const handleAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadedAudioName(file.name);
+    uploadedAudioBufRef.current = await file.arrayBuffer();
+    setAudioMode("upload");
+  };
+
+  const handleScenePhotoUpload = (idx: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        getCachedImg(reader.result);
+        setScenes((prev) => prev.map((s, i) => (i === idx ? { ...s, photoDataUrl: reader.result as string } : s)));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Convert script to AI Whiteboard Storyboard in batches of 8
+  const convertToWhiteboard = async () => {
+    const chunks = chunkScript(scriptText, wordsPerScene);
+    if (chunks.length === 0) return;
+    setConverting(true);
+    const built: WhiteboardScene[] = [];
+    const batchSize = 8;
+
+    for (let start = 0; start < chunks.length; start += batchSize) {
+      const batch = chunks.slice(start, start + batchSize);
+      setConvertMsg(
+        isEn
+          ? `🖍️ Sketching scenes ${start + 1}–${start + batch.length} of ${chunks.length}...`
+          : `🖍️ الذكاء الاصطناعي يرسم مشاهد السبورة ${start + 1} إلى ${start + batch.length} من ${chunks.length}...`
+      );
+      try {
+        const res = await fetch("/api/whiteboard-script", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chunks: batch, adLang, boardStyle: boardKey }),
+        });
+        const data = await res.json();
+        if (res.ok && Array.isArray(data.scenes) && data.scenes.length > 0) {
+          for (let j = 0; j < batch.length; j++) {
+            const gIdx = start + j;
+            const ai = data.scenes[j] || {};
+            const words = batch[j].split(/\s+/).filter(Boolean).length;
+            const estDur = Math.max(5, Math.round(words / 2.3) + 1);
+            const doodle: DoodleKey =
+              ai.doodle && DOODLE_CYCLE.indexOf(ai.doodle) !== -1
+                ? (ai.doodle as DoodleKey)
+                : DOODLE_CYCLE[gIdx % DOODLE_CYCLE.length];
+            const mood: WhiteboardMood =
+              ai.mood && ["idea", "warning", "success", "focus"].indexOf(ai.mood) !== -1
+                ? (ai.mood as WhiteboardMood)
+                : "idea";
+            built.push({
+              id: `wb-${Date.now()}-${gIdx}`,
+              doodle,
+              title: String(ai.title || batch[j].split(/\s+/).slice(0, 5).join(" ")),
+              points:
+                Array.isArray(ai.points) && ai.points.length > 0
+                  ? ai.points.slice(0, 3).map((p: unknown) => String(p))
+                  : [batch[j].split(/\s+/).slice(0, 7).join(" ")],
+              callout: String(ai.callout || (isEn ? `Key #${gIdx + 1}` : `قاعدة #${gIdx + 1}`)),
+              mood,
+              narration: batch[j],
+              durationSec: estDur,
+            });
+          }
+        } else {
+          for (let j = 0; j < batch.length; j++) built.push(buildFallbackBoardScene(batch[j], start + j, isEn));
+        }
+      } catch {
+        for (let j = 0; j < batch.length; j++) built.push(buildFallbackBoardScene(batch[j], start + j, isEn));
+      }
+    }
+
+    setScenes(built);
+    setActiveIdx(0);
+    setRangeStart(1);
+    setRangeEnd(built.length);
+    playSecRef.current = 0;
+    setPlaySec(0);
+    setConverting(false);
+    setConvertMsg(
+      isEn
+        ? `✅ Ready! ${built.length} Hand-Drawn Whiteboard scenes (~${formatClock(getTotalDur(built))})`
+        : `✅ تم تحويل الاسكربت إلى ${built.length} مشهد أنيميشن بورد مرسوم باليد (~${formatClock(getTotalDur(built))})!`
+    );
+  };
+
+  // Core 60fps Hand-Drawn Whiteboard Renderer
+  const renderWhiteboardFrame = (
+    ctx: CanvasRenderingContext2D,
+    W: number,
+    H: number,
+    globalSec: number,
+    list: WhiteboardScene[]
+  ) => {
+    const th = BOARD_THEMES[boardKey] || BOARD_THEMES.whiteboard;
+    const tot = getTotalDur(list);
+    const wrapped = ((globalSec % tot) + tot) % tot;
+
+    let acc = 0;
+    let sIdx = 0;
+    let localT = 0;
+    let sDur = 12;
+    for (let i = 0; i < list.length; i++) {
+      const d = Math.max(4, list[i].durationSec || 12);
+      if (wrapped <= acc + d || i === list.length - 1) {
+        sIdx = i;
+        localT = Math.max(0, wrapped - acc);
+        sDur = d;
+        break;
+      }
+      acc += d;
+    }
+
+    const sc = list[sIdx] || list[0];
+    const localP = clamp01(localT / sDur);
+    const exitAlpha = localT > sDur - 0.35 ? clamp01((sDur - localT) / 0.35) : 1;
+    const isWide = W >= H;
+    const isRtl = /[\u0600-\u06FF]/.test(sc.title + sc.narration);
+
+    const moodAccent =
+      sc.mood === "warning"
+        ? "#ef4444"
+        : sc.mood === "success"
+        ? "#10b981"
+        : sc.mood === "focus"
+        ? "#2563eb"
+        : th.accent;
+
+    ctx.save();
+    ctx.clearRect(0, 0, W, H);
+
+    // 1. Authentic Board Surface
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, th.bg1);
+    bg.addColorStop(1, th.bg2);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Board subtle texture / notebook lines / blueprint grid
+    ctx.strokeStyle = th.lineColor;
+    ctx.lineWidth = 1.2;
+    if (boardKey === "notebook") {
+      for (let y = 64; y < H; y += 44) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+      // Red notebook margin line
+      ctx.strokeStyle = "rgba(239, 68, 68, 0.28)";
+      ctx.lineWidth = 2;
+      const mx = isRtl ? W - 86 : 86;
+      ctx.beginPath();
+      ctx.moveTo(mx, 0);
+      ctx.lineTo(mx, H);
+      ctx.stroke();
+    } else if (boardKey === "blueprint" || boardKey === "whiteboard") {
+      const step = boardKey === "blueprint" ? 48 : 72;
+      for (let x = 0; x < W; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = 0; y < H; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+    }
+
+    // Subtle wooden/metal whiteboard outer border frame
+    ctx.strokeStyle = th.isDark ? "rgba(255,255,255,0.12)" : "rgba(15,23,42,0.12)";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, W - 10, H - 10);
+
+    // 2. Top Progress Bar + Channel Handle
+    const padX = Math.round(W * 0.05);
+    const topY = Math.round(H * 0.036);
+    drawRoundRect(ctx, padX, topY, W - padX * 2, 6, 3);
+    ctx.fillStyle = th.isDark ? "rgba(255,255,255,0.15)" : "rgba(15,23,42,0.12)";
+    ctx.fill();
+    drawRoundRect(ctx, padX, topY, Math.max(8, (W - padX * 2) * clamp01(wrapped / tot)), 6, 3);
+    ctx.fillStyle = moodAccent;
+    ctx.fill();
+
+    ctx.font = `800 ${Math.round(Math.min(W, H) * 0.025)}px "Cairo", "Inter", sans-serif`;
+    ctx.fillStyle = th.inkSub;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(channelHandle.slice(0, 24), padX, topY + 26);
+    ctx.textAlign = "right";
+    ctx.fillText(`${sIdx + 1} / ${list.length}`, W - padX, topY + 26);
+
+    ctx.save();
+    ctx.globalAlpha = exitAlpha;
+
+    // 3. Animated Drawing Phases inside Scene
+    // Phase A (0.0 -> 2.1s): Progressive Hand-Drawn Doodle
+    // Phase B (1.6 -> 3.0s): Highlighter Sweep + Hand-Written Title
+    // Phase C (2.6 -> 5.8s): Sketchy Bullet Points Reveal + Sticky Note Callout
+    const doodleP = clamp01(localT / 2.2);
+    const titleP = clamp01((localT - 1.4) / 1.1);
+    const stickyP = clamp01((localT - 2.2) / 0.7);
+
+    let handX = 0;
+    let handY = 0;
+    let handActive = false;
+
+    // Layout Regions (16:9 side-by-side sketch + notes; 9:16 top sketch + bottom notes)
+    const doodleCx = isWide ? (isRtl ? W * 0.25 : W * 0.75) : W * 0.5;
+    const doodleCy = isWide ? H * 0.48 : H * 0.3;
+    const doodleSize = Math.round(Math.min(W, H) * (isWide ? 0.44 : 0.36));
+
+    // Optional Pinned Polaroid Photo if uploaded for this scene, otherwise Progressive Hand-Drawn Doodle!
+    const pinnedImg = getCachedImg(sc.photoDataUrl);
+    if (pinnedImg && pinnedImg.complete && pinnedImg.naturalWidth > 0) {
+      const pw = doodleSize * 1.05;
+      const ph = doodleSize * 0.92;
+      const px = doodleCx - pw / 2;
+      const py = doodleCy - ph / 2;
+      ctx.save();
+      ctx.translate(doodleCx, doodleCy);
+      ctx.rotate(-0.04);
+      ctx.scale(0.85 + 0.15 * doodleP, 0.85 + 0.15 * doodleP);
+      ctx.shadowColor = "rgba(0,0,0,0.25)";
+      ctx.shadowBlur = 22;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-pw / 2, -ph / 2, pw, ph + 28);
+      ctx.shadowColor = "transparent";
+      ctx.drawImage(pinnedImg, -pw / 2 + 12, -ph / 2 + 12, pw - 24, ph - 16);
+      // Masking tape strip on top
+      ctx.fillStyle = "rgba(253, 224, 71, 0.78)";
+      ctx.fillRect(-38, -ph / 2 - 10, 76, 20);
+      ctx.restore();
+    } else {
+      const dRes = drawProgressiveDoodle(
+        ctx,
+        sc.doodle,
+        doodleCx,
+        doodleCy,
+        doodleSize,
+        doodleP,
+        th.ink,
+        moodAccent
+      );
+      if (dRes.isDrawing) {
+        handX = dRes.tipX;
+        handY = dRes.tipY;
+        handActive = true;
+      }
+    }
+
+    // Text Column Area
+    const textX = isWide ? (isRtl ? W * 0.47 : padX) : padX;
+    const textW = isWide ? W * 0.48 : W - padX * 2;
+    const textTop = isWide ? Math.round(H * 0.18) : Math.round(H * 0.51);
+
+    // 4. Highlighter Marker Sweep + Title
+    if (titleP > 0.02) {
+      const titleFont = Math.round(Math.min(W, H) * (isWide ? 0.054 : 0.056));
+      ctx.font = `900 ${titleFont}px "Cairo", "Inter", sans-serif`;
+      ctx.direction = isRtl ? "rtl" : "ltr";
+      const tLines = wrapLines(ctx, sc.title, textW * 0.94, 2);
+
+      // Highlighter sweep bar behind line 1
+      const hlW = Math.min(textW, ctx.measureText(tLines[0] || "").width + 36) * titleP;
+      const hlX = isRtl ? textX + textW - hlW : textX;
+      ctx.fillStyle = th.highlight;
+      drawRoundRect(ctx, hlX, textTop + 6, hlW, titleFont * 1.1, 8);
+      ctx.fill();
+
+      // Clip reveal for marker writing effect
+      ctx.save();
+      const revW = textW * titleP;
+      ctx.beginPath();
+      ctx.rect(isRtl ? textX + textW - revW : textX, textTop - 16, revW, titleFont * 2.8);
+      ctx.clip();
+      ctx.fillStyle = th.ink;
+      ctx.textAlign = isRtl ? "right" : "left";
+      ctx.textBaseline = "top";
+      for (let i = 0; i < tLines.length; i++) {
+        ctx.fillText(tLines[i], isRtl ? textX + textW - 10 : textX + 10, textTop + i * (titleFont * 1.28));
+      }
+      ctx.restore();
+
+      // Hand-drawn wavy underline
+      const uY = textTop + tLines.length * (titleFont * 1.28) + 8;
+      ctx.strokeStyle = moodAccent;
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      const uStart = isRtl ? textX + textW : textX;
+      const uEnd = isRtl ? textX + textW - textW * 0.72 * titleP : textX + textW * 0.72 * titleP;
+      ctx.moveTo(uStart, uY);
+      ctx.quadraticCurveTo((uStart + uEnd) / 2, uY + 7, uEnd, uY - 2);
+      ctx.stroke();
+
+      if (!handActive && titleP < 0.98) {
+        handX = uEnd;
+        handY = uY;
+        handActive = true;
+      }
+    }
+
+    // 5. Sketchy Bullet Points Reveal
+    const pts = sc.points && sc.points.length > 0 ? sc.points : [sc.title];
+    const ptsTop = textTop + Math.round(Math.min(W, H) * (isWide ? 0.19 : 0.16));
+    const ptFont = Math.round(Math.min(W, H) * (isWide ? 0.035 : 0.036));
+    const rowGap = Math.round(ptFont * 2.15);
+
+    for (let i = 0; i < Math.min(3, pts.length); i++) {
+      const bp = clamp01((localT - 2.3 - i * 0.85) / 0.8);
+      if (bp <= 0.02) continue;
+      const ry = ptsTop + i * rowGap;
+
+      // Hand-drawn checkbox / checkmark
+      const boxX = isRtl ? textX + textW - 28 : textX + 4;
+      ctx.strokeStyle = moodAccent;
+      ctx.lineWidth = 3.5;
+      drawRoundRect(ctx, boxX, ry - 12, 24, 24, 6);
+      ctx.stroke();
+
+      if (bp > 0.35) {
+        ctx.beginPath();
+        ctx.moveTo(boxX + 5, ry);
+        ctx.lineTo(boxX + 11, ry + 7);
+        ctx.lineTo(boxX + 21, ry - 7);
+        ctx.stroke();
+      }
+
+      // Reveal text left-to-right / right-to-left
+      ctx.save();
+      const revealW = (textW - 44) * bp;
+      const clipX = isRtl ? textX + textW - 40 - revealW : textX + 40;
+      ctx.beginPath();
+      ctx.rect(clipX, ry - ptFont, revealW + 4, ptFont * 2.2);
+      ctx.clip();
+      ctx.font = `800 ${ptFont}px "Cairo", "Inter", sans-serif`;
+      ctx.direction = isRtl ? "rtl" : "ltr";
+      ctx.fillStyle = th.ink;
+      ctx.textAlign = isRtl ? "right" : "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(pts[i].slice(0, 52), isRtl ? textX + textW - 40 : textX + 40, ry);
+      ctx.restore();
+
+      if (!handActive && bp < 0.98) {
+        handX = isRtl ? textX + textW - 40 - revealW : textX + 40 + revealW;
+        handY = ry + 4;
+        handActive = true;
+      }
+    }
+
+    // 6. Sticky Note Callout Badge
+    if (stickyP > 0.02 && sc.callout.trim()) {
+      const sw = Math.min(270, Math.round(W * 0.25));
+      const sh = 58;
+      const sx = doodleCx - sw / 2;
+      const sy = doodleCy + doodleSize * 0.54;
+      ctx.save();
+      ctx.globalAlpha = stickyP * exitAlpha;
+      ctx.translate(sx + sw / 2, sy + sh / 2);
+      ctx.rotate(isRtl ? 0.03 : -0.03);
+      ctx.shadowColor = "rgba(0,0,0,0.2)";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = th.stickyBg;
+      drawRoundRect(ctx, -sw / 2, -sh / 2, sw, sh, 10);
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.font = `900 ${Math.round(Math.min(W, H) * 0.03)}px "Cairo", "Inter", sans-serif`;
+      ctx.fillStyle = th.stickyText;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(sc.callout.slice(0, 24), 0, 2);
+      ctx.restore();
+    }
+
+    // 7. Animated Marker Hand tracing active stroke!
+    if (showHand && handActive) {
+      drawMarkerHand(ctx, handX, handY, Math.min(W, H) / 760, moodAccent, globalSec);
+    }
+
+    ctx.restore(); // end exitAlpha
+
+    // 8. Synced Subtitles at Bottom
+    if (subtitlesOn && sc.narration.trim()) {
+      const sub = getSubtitleWindow(sc.narration, localP);
+      if (sub) {
+        const sf = Math.round(Math.min(W, H) * (isWide ? 0.036 : 0.04));
+        ctx.save();
+        ctx.font = `900 ${sf}px "Cairo", "Inter", sans-serif`;
+        ctx.direction = isRtl ? "rtl" : "ltr";
+        const sLines = wrapLines(ctx, sub, W * 0.88, 2);
+        const bh = sLines.length * (sf * 1.32) + 22;
+        const by = H - bh - Math.round(H * 0.034);
+        drawRoundRect(ctx, padX, by, W - padX * 2, bh, 16);
+        ctx.fillStyle = "rgba(15,23,42,0.88)";
+        ctx.fill();
+        ctx.fillStyle = "#fde68a";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (let i = 0; i < sLines.length; i++) {
+          ctx.fillText(sLines[i], W / 2, by + 11 + i * (sf * 1.3));
+        }
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
+  };
+
+  // Live 60fps Canvas Loop
+  useEffect(() => {
+    let rafId = 0;
+    const loop = (now: number) => {
+      const cv = canvasRef.current;
+      if (cv) {
+        const W = ratio === "16:9" ? 1280 : 720;
+        const H = ratio === "16:9" ? 720 : 1280;
+        if (cv.width !== W || cv.height !== H) {
+          cv.width = W;
+          cv.height = H;
+        }
+        const ctx = cv.getContext("2d");
+        if (ctx) {
+          if (isPlaying && !exporting) {
+            if (lastRafRef.current > 0) {
+              const dt = Math.min(0.1, (now - lastRafRef.current) / 1000);
+              playSecRef.current = (playSecRef.current + dt) % totalDur;
+            }
+            lastRafRef.current = now;
+            setPlaySec(playSecRef.current);
+          } else {
+            lastRafRef.current = 0;
+          }
+          renderWhiteboardFrame(ctx, W, H, playSecRef.current, scenes);
+        }
+      }
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  });
+
+  const jumpToScene = (idx: number) => {
+    setActiveIdx(idx);
+    let acc = 0;
+    for (let i = 0; i < idx && i < scenes.length; i++) acc += Math.max(4, scenes[i].durationSec || 12);
+    playSecRef.current = acc + 0.1;
+    setPlaySec(playSecRef.current);
+  };
+
+  const copyTimestamps = () => {
+    let acc = 0;
+    const lines: string[] = [];
+    for (let i = 0; i < scenes.length; i++) {
+      lines.push(`${formatClock(acc)} - ${scenes[i].title}`);
+      acc += Math.max(4, scenes[i].durationSec || 12);
+    }
+    navigator.clipboard?.writeText(lines.join("\n"));
+    setTimestampsCopied(true);
+  };
+
+  // EXPORT WHITEBOARD ANIMATION MP4 (ZERO MUSIC — MARKER SFX + HUMAN VOICEOVER!)
+  const exportWhiteboardVideo = async () => {
+    if (exporting || scenes.length === 0) return;
+    const fromIdx = Math.max(0, Math.min(scenes.length - 1, rangeStart - 1));
+    const toIdx = Math.max(fromIdx, Math.min(scenes.length - 1, rangeEnd - 1));
+    const targetScenes = scenes.slice(fromIdx, toIdx + 1);
+
+    setExporting(true);
+    abortExportRef.current = false;
+    setExportProgress(2);
+    setExportedUrl(null);
+    setIsPlaying(false);
+
+    let audioCtx: AudioContext | null = null;
+    try {
+      audioCtx = new AudioContext();
+      const dest = audioCtx.createMediaStreamDestination();
+      let syncedList: WhiteboardScene[] = [];
+      let totalExportDur = 0;
+
+      if (audioMode === "upload" && uploadedAudioBufRef.current) {
+        setExportMsg(isEn ? "Syncing whiteboard scenes to your voiceover..." : "جاري مزامنة مشاهد السبورة مع صوتك...");
+        const decoded = await audioCtx.decodeAudioData(uploadedAudioBufRef.current.slice(0));
+        totalExportDur = Math.max(4, decoded.duration);
+        const totalWords = targetScenes.reduce((acc, s) => acc + Math.max(1, s.narration.split(/\s+/).length), 0);
+        let cursor = 0;
+        for (let i = 0; i < targetScenes.length; i++) {
+          const w = Math.max(1, targetScenes[i].narration.split(/\s+/).length);
+          const dur = Math.max(3, (w / totalWords) * totalExportDur);
+          syncedList.push({ ...targetScenes[i], durationSec: dur });
+          if (sfxEnabled) playMarkerScribbleSfx(audioCtx, dest, audioCtx.currentTime + cursor + 0.05);
+          cursor += dur;
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = decoded;
+        src.connect(dest);
+        src.start(audioCtx.currentTime + 0.05);
+      } else {
+        const voiceClips: { buf: AudioBuffer; startSec: number }[] = [];
+        let cursor = 0.2;
+        for (let i = 0; i < targetScenes.length; i++) {
+          if (abortExportRef.current) break;
+          const sc = targetScenes[i];
+          let dur = Math.max(4.5, sc.durationSec || 12);
+
+          if (audioMode === "ai" && sc.narration.trim()) {
+            setExportMsg(
+              isEn
+                ? `🎙️ Voicing whiteboard scene ${i + 1} / ${targetScenes.length}...`
+                : `🎙️ جاري توليد صوت الراوي لمشهد السبورة ${i + 1} من ${targetScenes.length}...`
+            );
+            setExportProgress(Math.round(4 + (i / targetScenes.length) * 40));
+            try {
+              const res = await fetch("/api/voiceover", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  text: sc.narration.trim(),
+                  voice: voVoice,
+                  style: isEn ? "warm engaging YouTube whiteboard explainer narrator" : "راوي يوتيوب أنيميشن بورد واضح ومشوّق ومؤثر",
+                }),
+              });
+              if (res.ok) {
+                const arr = await res.arrayBuffer();
+                const dec = await audioCtx.decodeAudioData(arr.slice(0));
+                dur = Math.max(4, Number((dec.duration + 0.55).toFixed(2)));
+                voiceClips.push({ buf: dec, startSec: cursor + 0.18 });
+              }
+            } catch {
+              // fallback duration
+            }
+          }
+          if (sfxEnabled) playMarkerScribbleSfx(audioCtx, dest, audioCtx.currentTime + cursor + 0.04);
+          syncedList.push({ ...sc, durationSec: dur });
+          cursor += dur;
+        }
+        totalExportDur = Math.max(4, cursor);
+        for (let i = 0; i < voiceClips.length; i++) {
+          const src = audioCtx.createBufferSource();
+          src.buffer = voiceClips[i].buf;
+          src.connect(dest);
+          src.start(audioCtx.currentTime + voiceClips[i].startSec);
+        }
+      }
+
+      if (syncedList.length === 0) throw new Error("No scenes");
+
+      setExportMsg(
+        isEn
+          ? `🖍️ Rendering Whiteboard Video (${formatClock(totalExportDur)}) — Zero Music...`
+          : `🖍️ جاري تصدير فيديو الأنيميشن بورد (${formatClock(totalExportDur)} — بدون موسيقى)...`
+      );
+
+      const W = ratio === "16:9" ? 1280 : 720;
+      const H = ratio === "16:9" ? 720 : 1280;
+      const outCv = document.createElement("canvas");
+      outCv.width = W;
+      outCv.height = H;
+      const ctx = outCv.getContext("2d");
+      if (!ctx) throw new Error("Canvas error");
+
+      const vStream = outCv.captureStream(25);
+      const combined = new MediaStream([...vStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+      const mimes = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
+      let chosen = "";
+      for (let i = 0; i < mimes.length; i++) {
+        if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mimes[i])) {
+          chosen = mimes[i];
+          break;
+        }
+      }
+      const isMp4 = chosen.indexOf("mp4") !== -1;
+      const chunks: Blob[] = [];
+      const rec = new MediaRecorder(combined, { mimeType: chosen || undefined, videoBitsPerSecond: 3400000 });
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+      const doneP = new Promise<Blob>((resolve) => {
+        rec.onstop = () => resolve(new Blob(chunks, { type: chosen || (isMp4 ? "video/mp4" : "video/webm") }));
+      });
+
+      rec.start();
+      const startWall = performance.now();
+      let renderedSec = 0;
+
+      await new Promise<void>((resolve) => {
+        const step = (now: number) => {
+          const el = (now - startWall) / 1000;
+          renderedSec = el;
+          renderWhiteboardFrame(ctx, W, H, Math.min(el, totalExportDur - 0.02), syncedList);
+          setExportProgress(Math.min(99, Math.round(46 + (el / totalExportDur) * 53)));
+          if (el < totalExportDur && !abortExportRef.current) {
+            requestAnimationFrame(step);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(step);
+      });
+
+      rec.stop();
+      let blob = await doneP;
+      const finalDur = Math.max(3.5, Math.min(renderedSec, totalExportDur));
+      if (isMp4) blob = await patchMp4Duration(blob, finalDur);
+      setExportedUrl(URL.createObjectURL(blob));
+      setExportedExt(isMp4 ? "mp4" : "webm");
+      setExportProgress(100);
+      setExportMsg(
+        isEn
+          ? `✅ Whiteboard Animation Video Ready (${formatClock(finalDur)}, Zero Music)!`
+          : `✅ فيديو الأنيميشن بورد جاهز للرفع على يوتيوب (${formatClock(finalDur)} — بدون موسيقى)!`
+      );
+    } catch (err: unknown) {
+      setExportMsg(
+        isEn
+          ? `Export error: ${err instanceof Error ? err.message : ""}`
+          : `حدث خطأ في التصدير: ${err instanceof Error ? err.message : "جرب تقسيم المشاهد"}`
+      );
+    } finally {
+      if (audioCtx) audioCtx.close().catch(() => {});
+      setExporting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* HEADER + SCRIPT INPUT */}
+      <div className="rounded-3xl bg-gradient-to-br from-amber-950/75 via-[#0d111d] to-sky-950/75 border border-amber-400/35 p-4 shadow-2xl space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-200 border border-amber-400/40 mb-1">
+              🖍️ V39 AI WHITEBOARD ANIMATION STUDIO PRO
+            </span>
+            <h2 className="text-lg font-black text-white">
+              {isEn ? "Script → Hand-Drawn Whiteboard Video" : "حوّل أي اسكربت لفيديو أنيميشن بورد بالرسم اليدوي"}
+            </h2>
+            <p className="text-xs text-white/65">
+              {isEn
+                ? "Paste any script -> Watch a live hand sketch doodles, highlighter notes & voiceover (Zero Music)!"
+                : "الصق اسكربت الحلقة وهيحوله لسبورة بيضاء بتترسم باليد خطوة بخطوة مع رسومات توضيحية، هايلايتر، وصوت راوي بشري بدون موسيقى."}
+            </p>
+          </div>
+          <label className="shrink-0 px-2.5 py-2 rounded-xl bg-white/10 border border-white/15 text-[10px] font-black text-white cursor-pointer">
+            <span>📄 {isEn ? "Import .TXT" : "استيراد .TXT"}</span>
+            <input type="file" accept=".txt,text/plain" onChange={handleTxtUpload} className="hidden" />
+          </label>
+        </div>
+
+        <textarea
+          rows={5}
+          value={scriptText}
+          onChange={(e) => setScriptText(e.target.value)}
+          placeholder={isEn ? "Paste your YouTube script here..." : "الصق اسكربت الفيديو هنا (أي مدة من دقيقتين حتى 30 دقيقة)..."}
+          className="w-full rounded-2xl bg-black/45 border border-white/15 p-3 text-xs text-white leading-relaxed placeholder-white/40 focus:outline-none focus:border-amber-400"
+        />
+
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-xl bg-black/35 border border-white/10 p-2">
+            <div className="text-[10px] text-white/55">{isEn ? "Words" : "الكلمات"}</div>
+            <div className="text-sm font-black text-white">{scriptWordCount}</div>
+          </div>
+          <div className="rounded-xl bg-black/35 border border-amber-400/30 p-2">
+            <div className="text-[10px] text-amber-300">{isEn ? "Est. Duration" : "المدة المتوقعة"}</div>
+            <div className="text-sm font-black text-amber-200">{formatClock(estScriptSec)}</div>
+          </div>
+          <div className="rounded-xl bg-black/35 border border-sky-400/30 p-2">
+            <div className="text-[10px] text-sky-300">{isEn ? "Board Scenes" : "مشاهد السبورة"}</div>
+            <div className="text-sm font-black text-sky-200">{estSceneCount}</div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5">
+          {[
+            { w: 28, ar: "⚡ رسم سريع", en: "⚡ Fast Sketch" },
+            { w: 38, ar: "🎯 يوتيوب متوازن", en: "🎯 Balanced" },
+            { w: 56, ar: "📖 شرح عميق", en: "📖 Deep Explain" },
+          ].map((p) => (
+            <button
+              key={p.w}
+              type="button"
+              onClick={() => setWordsPerScene(p.w)}
+              className={`py-1.5 rounded-xl text-[10px] font-black border ${
+                wordsPerScene === p.w
+                  ? "bg-amber-500/30 border-amber-400 text-white"
+                  : "bg-white/5 border-white/10 text-white/65"
+              }`}
+            >
+              {isEn ? p.en : p.ar}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={convertToWhiteboard}
+          disabled={converting || scriptWordCount < 3}
+          className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-sky-500 text-white font-black text-xs shadow-xl active:scale-[0.98] disabled:opacity-50"
+        >
+          {converting
+            ? convertMsg || "..."
+            : isEn
+            ? `🖍️ Convert Script Into ${estSceneCount} Hand-Drawn Whiteboard Scenes`
+            : `🖍️ تحويل الاسكربت إلى ${estSceneCount} مشهد أنيميشن بورد باليد`}
+        </button>
+
+        {convertMsg && !converting && <p className="text-xs text-amber-200 font-bold text-center">{convertMsg}</p>}
+      </div>
+
+      {/* LIVE WHITEBOARD CANVAS PREVIEW */}
+      <div className="rounded-3xl bg-[#070912] border border-white/15 p-3.5 space-y-3 shadow-2xl">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex gap-1.5">
+            {(["16:9", "9:16"] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRatio(r)}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${
+                  ratio === r ? "bg-white text-black" : "bg-white/10 text-white/70"
+                }`}
+              >
+                {r === "16:9" ? "16:9 YouTube" : "9:16 Shorts"}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowHand((v) => !v)}
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-black border ${
+                showHand ? "bg-amber-500/25 border-amber-400 text-amber-200" : "bg-white/10 border-white/15 text-white/60"
+              }`}
+            >
+              ✋ {showHand ? (isEn ? "Hand: ON" : "اليد: شغالة") : isEn ? "Hand: OFF" : "اليد: مخفية"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPlaying((p) => !p)}
+              className="px-3 py-1 rounded-lg bg-amber-500 text-black text-xs font-black"
+            >
+              {isPlaying ? (isEn ? "⏸️ Pause" : "⏸️ إيقاف") : isEn ? "▶️ Preview" : "▶️ معاينة"}
+            </button>
+          </div>
+        </div>
+
+        <div className="flex justify-center bg-black/65 rounded-2xl p-2 border border-white/10">
+          <canvas
+            ref={canvasRef}
+            className={`rounded-xl shadow-2xl ${
+              ratio === "16:9" ? "w-full max-w-[460px] aspect-video" : "w-full max-w-[250px] aspect-[9/16]"
+            }`}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <input
+            type="range"
+            min={0}
+            max={totalDur}
+            step={0.1}
+            value={Math.min(playSec, totalDur)}
+            onChange={(e) => {
+              const v = parseFloat(e.target.value);
+              playSecRef.current = v;
+              setPlaySec(v);
+            }}
+            className="w-full accent-amber-400"
+          />
+          <div className="flex justify-between text-[10px] font-mono text-white/55">
+            <span>{formatClock(playSec)}</span>
+            <span>
+              {scenes.length} {isEn ? "Scenes" : "مشهد"} • {formatClock(totalDur)}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {scenes.map((sc, i) => {
+            const dOpt = DOODLE_OPTIONS.find((d) => d.id === sc.doodle);
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => jumpToScene(i)}
+                className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-black border ${
+                  i === safeIdx
+                    ? "bg-amber-500/30 border-amber-400 text-white"
+                    : "bg-white/5 border-white/10 text-white/65"
+                }`}
+              >
+                {dOpt ? dOpt.icon : "🖍️"} #{i + 1}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 4 BOARD SURFACES + SCENE EDITOR */}
+      <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+          {(Object.keys(BOARD_THEMES) as BoardThemeKey[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setBoardKey(k)}
+              className={`py-2 px-2 rounded-xl text-[10px] font-black border ${
+                boardKey === k
+                  ? "bg-amber-500/25 border-amber-400 text-white"
+                  : "bg-white/5 border-white/10 text-white/65"
+              }`}
+            >
+              {BOARD_THEMES[k].badge} {isEn ? BOARD_THEMES[k].en : BOARD_THEMES[k].ar}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            value={channelHandle}
+            onChange={(e) => setChannelHandle(e.target.value)}
+            placeholder="@WamdaWai"
+            className="rounded-xl bg-black/35 border border-white/15 px-3 py-2 text-xs text-white"
+          />
+          <button
+            type="button"
+            onClick={() => setSubtitlesOn((v) => !v)}
+            className={`py-2 rounded-xl text-xs font-black border ${
+              subtitlesOn ? "bg-amber-500/20 border-amber-400 text-amber-200" : "bg-white/5 border-white/10 text-white/55"
+            }`}
+          >
+            📝 {subtitlesOn ? (isEn ? "Subtitles: ON" : "الترجمة: شغالة") : isEn ? "Subtitles: OFF" : "الترجمة: متوقفة"}
+          </button>
+        </div>
+
+        {currentScene && (
+          <div className="rounded-2xl bg-black/35 border border-white/10 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black text-amber-300">
+                ✏️ {isEn ? `Edit Sketch Scene #${safeIdx + 1}` : `تعديل مشهد السبورة #${safeIdx + 1}`}
+              </span>
+              <div className="flex gap-1.5">
+                <select
+                  value={currentScene.doodle}
+                  onChange={(e) => {
+                    const val = e.target.value as DoodleKey;
+                    setScenes((prev) => prev.map((s, i) => (i === safeIdx ? { ...s, doodle: val } : s)));
+                  }}
+                  className="rounded-lg bg-white/10 border border-white/15 px-2 py-1 text-[10px] font-bold text-white"
+                >
+                  {DOODLE_OPTIONS.map((d) => (
+                    <option key={d.id} value={d.id} className="bg-slate-900">
+                      {d.icon} {isEn ? d.en : d.ar}
+                    </option>
+                  ))}
+                </select>
+                <label className="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-black cursor-pointer">
+                  <span>📌 {isEn ? "Pin Photo" : "تثبيت صورة"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleScenePhotoUpload(safeIdx, e)}
+                    className="hidden"
+                  />
+                </label>
+                {currentScene.photoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setScenes((prev) =>
+                        prev.map((s, i) => (i === safeIdx ? { ...s, photoDataUrl: undefined } : s))
+                      )
+                    }
+                    className="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-black"
+                  >
+                    🗑️
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <input
+                type="text"
+                value={currentScene.title}
+                onChange={(e) =>
+                  setScenes((prev) => prev.map((s, i) => (i === safeIdx ? { ...s, title: e.target.value } : s)))
+                }
+                placeholder={isEn ? "Headline" : "عنوان المشهد"}
+                className="rounded-xl bg-white/5 border border-white/15 px-3 py-1.5 text-xs font-bold text-white"
+              />
+              <input
+                type="text"
+                value={currentScene.callout}
+                onChange={(e) =>
+                  setScenes((prev) => prev.map((s, i) => (i === safeIdx ? { ...s, callout: e.target.value } : s)))
+                }
+                placeholder={isEn ? "Sticky note" : "الملحوظة الصفراء"}
+                className="rounded-xl bg-white/5 border border-white/15 px-3 py-1.5 text-xs font-bold text-amber-200"
+              />
+            </div>
+            <textarea
+              rows={2}
+              value={currentScene.narration}
+              onChange={(e) =>
+                setScenes((prev) => prev.map((s, i) => (i === safeIdx ? { ...s, narration: e.target.value } : s)))
+              }
+              className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-1.5 text-xs text-white/85"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* ZERO-MUSIC VOICEOVER & EXPORT PANEL */}
+      <div className="rounded-3xl bg-gradient-to-br from-emerald-950/55 via-[#0a0c1b] to-amber-950/45 border border-emerald-400/30 p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-black text-white">
+            🎙️ {isEn ? "Voiceover & Whiteboard Export (Zero Music)" : "الصوت وتصدير فيديو الأنيميشن بورد (بدون موسيقى)"}
+          </h3>
+          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+            🔇 NO MUSIC
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setAudioMode("ai")}
+            className={`py-2 rounded-xl text-[10px] font-black border ${
+              audioMode === "ai" ? "bg-amber-500/25 border-amber-400 text-white" : "bg-white/5 border-white/10 text-white/60"
+            }`}
+          >
+            🎙️ {isEn ? "AI Narrator" : "راوي بشري AI"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setAudioMode("upload")}
+            className={`py-2 rounded-xl text-[10px] font-black border ${
+              audioMode === "upload" ? "bg-sky-500/25 border-sky-400 text-sky-100" : "bg-white/5 border-white/10 text-white/60"
+            }`}
+          >
+            📂 {isEn ? "My Audio" : "صوتي المسجل"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setAudioMode("sfxOnly")}
+            className={`py-2 rounded-xl text-[10px] font-black border ${
+              audioMode === "sfxOnly" ? "bg-emerald-500/25 border-emerald-400 text-emerald-100" : "bg-white/5 border-white/10 text-white/60"
+            }`}
+          >
+            🖍️ {isEn ? "Pen SFX Only" : "صوت القلم فقط"}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          {audioMode === "ai" && (
+            <select
+              value={voVoice}
+              onChange={(e) => setVoVoice(e.target.value)}
+              className="flex-1 rounded-xl bg-black/45 border border-white/15 px-3 py-2 text-xs text-white"
+            >
+              {VOICE_LIST.map((v) => (
+                <option key={v.id} value={v.id} className="bg-slate-900">
+                  {isEn ? v.en : v.ar}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={() => setSfxEnabled((v) => !v)}
+            className={`px-3 py-2 rounded-xl text-[10px] font-black border ${
+              sfxEnabled ? "bg-amber-500/20 border-amber-400 text-amber-200" : "bg-white/5 border-white/10 text-white/55"
+            }`}
+          >
+            🖍️ {sfxEnabled ? (isEn ? "Marker SFX: ON" : "صوت خربشة القلم: شغال") : isEn ? "Marker SFX: OFF" : "صوت القلم: صامت"}
+          </button>
+        </div>
+
+        {audioMode === "upload" && (
+          <label className="flex items-center justify-center rounded-xl bg-sky-500/20 border border-sky-400/40 px-3 py-2.5 text-xs font-black text-sky-200 cursor-pointer">
+            <span>
+              🎧 {uploadedAudioName || (isEn ? "Upload Voiceover (.mp3 / .wav)" : "ارفع ملف التعليق الصوتي (.mp3 / .wav)")}
+            </span>
+            <input type="file" accept="audio/*" onChange={handleAudioUpload} className="hidden" />
+          </label>
+        )}
+
+        {scenes.length > 10 && (
+          <div className="rounded-2xl bg-black/35 border border-white/10 p-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="text-white/70 font-bold">{isEn ? "Scenes Range:" : "نطاق التصدير:"}</span>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                min={1}
+                max={scenes.length}
+                value={rangeStart}
+                onChange={(e) => setRangeStart(Math.max(1, Number(e.target.value) || 1))}
+                className="w-14 rounded-lg bg-white/10 border border-white/15 px-2 py-1 text-center text-white font-black"
+              />
+              <span className="text-white/50">→</span>
+              <input
+                type="number"
+                min={rangeStart}
+                max={scenes.length}
+                value={Math.min(rangeEnd, scenes.length)}
+                onChange={(e) => setRangeEnd(Math.min(scenes.length, Number(e.target.value) || scenes.length))}
+                className="w-14 rounded-lg bg-white/10 border border-white/15 px-2 py-1 text-center text-white font-black"
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {!exporting ? (
+            <button
+              type="button"
+              onClick={exportWhiteboardVideo}
+              className="sm:col-span-2 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-emerald-500 to-sky-500 text-white font-black text-xs shadow-xl active:scale-[0.98]"
+            >
+              🖍️ {isEn ? `Export Whiteboard Video (${formatClock(totalDur)})` : `تصدير فيديو الأنيميشن بورد (${formatClock(totalDur)})`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                abortExportRef.current = true;
+              }}
+              className="sm:col-span-2 py-3 rounded-2xl bg-rose-600 text-white font-black text-xs"
+            >
+              ⏹️ {isEn ? `Stop & Save (${exportProgress}%)` : `إيقاف وحفظ (${exportProgress}%)`}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={copyTimestamps}
+            className="py-3 rounded-2xl bg-white/10 border border-white/15 text-white font-bold text-xs"
+          >
+            {timestampsCopied ? "✅ تم النسخ" : isEn ? "📋 Timestamps" : "📋 توقيتات يوتيوب"}
+          </button>
+        </div>
+
+        {exporting && (
+          <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-150"
+              style={{ width: `${exportProgress}%` }}
+            />
+          </div>
+        )}
+
+        {exportMsg && <p className="text-xs text-emerald-200 font-bold text-center">{exportMsg}</p>}
+
+        {exportedUrl && (
+          <div className="rounded-2xl bg-black/50 border border-emerald-400/40 p-3 space-y-2.5">
+            <video src={exportedUrl} controls playsInline className="w-full max-h-[340px] rounded-xl bg-black" />
+            <a
+              href={exportedUrl}
+              download={`wamda-whiteboard.${exportedExt}`}
+              className="block w-full text-center py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-xs shadow-lg"
+            >
+              ⬇️ {isEn ? `Download Whiteboard Video (.${exportedExt.toUpperCase()})` : `تحميل فيديو الأنيميشن بورد (.${exportedExt.toUpperCase()})`}
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     const prompt = isEn
       ? `You are an elite YouTube Motion Graphics Art Director (Kurzgesagt, Vox, Apple Keynote style).
 I will give you ${safeChunks.length} sequential narration segments from a user's YouTube script.
-Design a visually diverse, high-retention Motion Graphics visual storyboard for EVERY segment.
+Design a visually diverse, high-retention Motion Graphics visual storyboard WITH animated character direction and real photo search keywords for EVERY segment.
 Channel Style: ${channelStyle || "kurzgesagt"}
 
 Input Script Segments:
@@ -46,18 +46,22 @@ Return ONLY valid JSON:
       "statLabel": "Short metric label",
       "chartValues": [28, 52, 76, 98],
       "compareLeft": "Old Way / Myth",
-      "compareRight": "New Way / Fact"
+      "compareRight": "New Way / Fact",
+      "character": "presenter",
+      "characterPose": "explaining",
+      "imageQuery": "person working laptop desk clock"
     }
   ]
 }
 Rules:
 - Return EXACTLY ${safeChunks.length} items in "scenes" in the exact same order.
-- Rotate "layout" across consecutive scenes so the video looks dynamic and never repetitive! Allowed layouts: "heroStat", "barChart", "processFlow", "splitCompare", "quoteSpotlight", "bulletReveal".
-- Extract real numbers/dates from each segment for "statValue" whenever present; otherwise use a strong symbolic metric (e.g., "3X", "#1", "100%").
-- Keep all on-screen text super clean, concise, and readable on YouTube 16:9 screens.`
+- Rotate "layout" across consecutive scenes so the video looks dynamic! Allowed layouts: "heroStat", "barChart", "processFlow", "splitCompare", "quoteSpotlight", "bulletReveal".
+- Choose the best animated "character" from: "presenter", "business", "femaleHost", "student", "duo".
+- Choose the best "characterPose" matching the emotion of the segment: "explaining", "pointing", "happy", "thinking", "stressed".
+- Provide a clean 2-4 word English "imageQuery" describing a real photo relevant to that segment (e.g., "stressed man office clock", "woman reading book morning", "business meeting success").`
       : `أنت مخرج موشن جرافيك عالمي متخصص في قنوات يوتيوب الموشن جرافيك الكبرى (بمستوى Kurzgesagt و Vox و Apple Keynote).
 سأعطيك ${safeChunks.length} فقرات متتالية من اسكربت يوتيوب حقيقي كتبه المستخدم.
-صمّم لكل فقرة مشهداً بصرياً احترافياً ومتنوعاً للغاية يحوّل الكلام إلى رسوم متحركة وإنفوجرافيك يشد المشاهد طوال الفيديو.
+صمّم لكل فقرة مشهداً بصرياً احترافياً ومتنوعاً للغاية مع اختيار الشخصية المتحركة المناسبة وتعابيرها وكلمة بحث إنجليزية لصورة واقعية مناسبة للمشهد.
 ستايل القناة: ${channelStyle || "kurzgesagt"}
 
 فقرات الاسكربت:
@@ -76,15 +80,20 @@ ${numberedInput}
       "statLabel": "وصف قصير للرقم",
       "chartValues": [30, 54, 78, 96],
       "compareLeft": "الطريقة القديمة / الخطأ",
-      "compareRight": "الطريقة الصحيحة / الحل"
+      "compareRight": "الطريقة الصحيحة / الحل",
+      "character": "presenter",
+      "characterPose": "explaining",
+      "imageQuery": "person working laptop clock"
     }
   ]
 }
 القواعد:
 - أرجع ${safeChunks.length} عناصر بالضبط داخل "scenes" بنفس الترتيب.
-- نوّع قيمة "layout" بين المشاهد المتتالية حتى لا يتكرر الشكل أبداً! القيم المسموحة فقط: "heroStat", "barChart", "processFlow", "splitCompare", "quoteSpotlight", "bulletReveal".
-- استخرج أي أرقام أو تواريخ حقيقية من الفقرة في "statValue"، وإن لم يوجد رقم استخدم رمزاً قوياً مناسباً (مثل "3X" أو "#1" أو "100%").
-- اكتب النصوص باللغة العربية الواضحة المختصرة المناسبة لشاشة يوتيوب.`;
+- نوّع قيمة "layout" بين المشاهد المتتالية! القيم المسموحة فقط: "heroStat", "barChart", "processFlow", "splitCompare", "quoteSpotlight", "bulletReveal".
+- اختر الشخصية المتحركة الأنسب في "character" من: "presenter", "business", "femaleHost", "student", "duo".
+- اختر تعبير وحركة الشخصية في "characterPose" حسب معنى الفقرة من: "explaining", "pointing", "happy", "thinking", "stressed".
+- اكتب في "imageQuery" من 2 إلى 4 كلمات إنجليزية واضحة تصف صورة حقيقية معبرة عن الفقرة (مثل: "person checking clock stress" أو "confident man notebook desk").
+- اكتب النصوص البصرية بالعربية الواضحة المختصرة المناسبة لشاشة يوتيوب.`;
 
     const res = await model.generateContent(prompt);
     const raw = res.response

@@ -1,5 +1,15 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
+import {
+  CharacterType,
+  CharacterPose,
+  PhotoDisplayMode,
+  CHARACTER_OPTIONS,
+  POSE_OPTIONS,
+  PHOTO_MODE_OPTIONS,
+  drawAnimatedCharacter,
+  drawPhotoOverlay,
+} from "../lib/motionCharacters";
 
 type ChannelThemeKey =
   | "kurzgesagt"
@@ -32,6 +42,11 @@ type ScriptMotionScene = {
   compareRight: string;
   narration: string;
   durationSec: number;
+  character?: CharacterType;
+  characterPose?: CharacterPose;
+  imageQuery?: string;
+  photoDataUrl?: string;
+  photoMode?: PhotoDisplayMode;
 };
 
 type ChannelTheme = {
@@ -290,6 +305,10 @@ function buildFallbackScene(chunk: string, idx: number, isEn: boolean): ScriptMo
     compareRight: isEn ? "After" : "النتيجة الذكية",
     narration: chunk,
     durationSec: estDur,
+    character: (["presenter", "business", "femaleHost", "student", "duo"] as CharacterType[])[idx % 5],
+    characterPose: (["explaining", "pointing", "thinking", "happy", "stressed"] as CharacterPose[])[idx % 5],
+    imageQuery: "person working laptop productivity",
+    photoMode: "sideCard",
   };
 }
 
@@ -426,6 +445,168 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
   const [timestampsCopied, setTimestampsCopied] = useState(false);
   const abortExportRef = useRef(false);
 
+  // V38: People, Animated Characters & Scene Photos
+  const [showCharacters, setShowCharacters] = useState(true);
+  const [defaultCharacter, setDefaultCharacter] = useState<CharacterType>("presenter");
+  const [presenterPhotoUrl, setPresenterPhotoUrl] = useState<string>("");
+  const [fetchingPhotos, setFetchingPhotos] = useState(false);
+  const [photoStatusMsg, setPhotoStatusMsg] = useState("");
+  const imgCacheRef = useRef<Record<string, HTMLImageElement>>({});
+
+  const getCachedImage = (url?: string): HTMLImageElement | null => {
+    if (!url) return null;
+    const existing = imgCacheRef.current[url];
+    if (existing) return existing;
+    if (typeof window === "undefined") return null;
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.src = url;
+    imgCacheRef.current[url] = img;
+    return img;
+  };
+
+  const handleScenePhotoUpload = (idx: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        const dataUrl = reader.result;
+        getCachedImage(dataUrl);
+        setScenes((prev) =>
+          prev.map((s, i) => (i === idx ? { ...s, photoDataUrl: dataUrl, photoMode: s.photoMode || "sideCard" } : s))
+        );
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleBatchPhotosUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    const fileArr: File[] = [];
+    for (let i = 0; i < files.length; i++) fileArr.push(files[i]);
+    const loaded: string[] = [];
+    let done = 0;
+    for (let i = 0; i < fileArr.length; i++) {
+      const reader = new FileReader();
+      const pos = i;
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          loaded[pos] = reader.result;
+          getCachedImage(reader.result);
+        }
+        done++;
+        if (done === fileArr.length) {
+          const valid = loaded.filter(Boolean);
+          if (valid.length > 0) {
+            setScenes((prev) =>
+              prev.map((s, idx) => ({
+                ...s,
+                photoDataUrl: valid[idx % valid.length],
+                photoMode: s.photoMode || "sideCard",
+              }))
+            );
+            setPhotoStatusMsg(
+              isEn
+                ? `✅ Distributed ${valid.length} photos across all ${scenes.length} scenes!`
+                : `✅ تم توزيع ${valid.length} صورة تلقائياً على جميع المشاهد (${scenes.length} مشهد)!`
+            );
+          }
+        }
+      };
+      reader.readAsDataURL(fileArr[i]);
+    }
+  };
+
+  const handlePresenterAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        getCachedImage(reader.result);
+        setPresenterPhotoUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const fetchAutoPhotoForScene = async (idx: number) => {
+    const sc = scenes[idx];
+    if (!sc) return;
+    setFetchingPhotos(true);
+    setPhotoStatusMsg(isEn ? `Fetching visual for scene #${idx + 1}...` : `جاري جلب صورة واقعية للمشهد #${idx + 1}...`);
+    try {
+      const q = sc.imageQuery || sc.headline || "productivity motivation";
+      const res = await fetch("/api/motion-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: q }),
+      });
+      const data = await res.json();
+      if (data.ok && data.dataUrl) {
+        getCachedImage(data.dataUrl);
+        setScenes((prev) =>
+          prev.map((s, i) => (i === idx ? { ...s, photoDataUrl: data.dataUrl, photoMode: s.photoMode || "sideCard" } : s))
+        );
+        setPhotoStatusMsg(isEn ? `✅ Photo added to scene #${idx + 1}` : `✅ تم إضافة صورة للمشهد #${idx + 1}`);
+      } else {
+        setPhotoStatusMsg(isEn ? "No match found — upload your own photo!" : "لم يتم العثور على صورة — يمكنك رفع صورة من جهازك!");
+      }
+    } catch {
+      setPhotoStatusMsg(isEn ? "Network error fetching photo." : "تعذر جلب الصورة حالياً — جرب الرفع من الموبايل.");
+    } finally {
+      setFetchingPhotos(false);
+    }
+  };
+
+  const fetchAutoPhotosForAllScenes = async () => {
+    if (fetchingPhotos || scenes.length === 0) return;
+    setFetchingPhotos(true);
+    let added = 0;
+    const limit = Math.min(scenes.length, 20);
+    for (let i = 0; i < limit; i++) {
+      setPhotoStatusMsg(
+        isEn
+          ? `🖼️ Fetching real photo ${i + 1} / ${limit}...`
+          : `🖼️ جاري جلب صورة المشهد ${i + 1} من ${limit}...`
+      );
+      try {
+        const q = scenes[i].imageQuery || scenes[i].headline || "motivation business";
+        const res = await fetch("/api/motion-image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q }),
+        });
+        const data = await res.json();
+        if (data.ok && data.dataUrl) {
+          getCachedImage(data.dataUrl);
+          added++;
+          const capturedUrl = data.dataUrl;
+          setScenes((prev) =>
+            prev.map((s, idx) =>
+              idx === i ? { ...s, photoDataUrl: capturedUrl, photoMode: s.photoMode || "sideCard" } : s
+            )
+          );
+        }
+      } catch {
+        // continue to next scene
+      }
+    }
+    setFetchingPhotos(false);
+    setPhotoStatusMsg(
+      isEn
+        ? `✅ Added real photos to ${added} scenes!`
+        : `✅ تم إضافة صور واقعية تلقائياً لـ ${added} مشهد!`
+    );
+  };
+
+  const applyCharacterToAll = (ch: CharacterType) => {
+    setDefaultCharacter(ch);
+    setScenes((prev) => prev.map((s) => ({ ...s, character: ch })));
+  };
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Live script metrics (word count & estimated YouTube duration)
@@ -526,6 +707,16 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
               compareRight: String(ai.compareRight || (isEn ? "Smart Way" : "الطريقة الذكية")),
               narration: batch[j],
               durationSec: estDur,
+              character:
+                ai.character && ["presenter", "business", "femaleHost", "student", "duo", "none"].indexOf(ai.character) !== -1
+                  ? (ai.character as CharacterType)
+                  : defaultCharacter,
+              characterPose:
+                ai.characterPose && ["explaining", "pointing", "happy", "thinking", "stressed"].indexOf(ai.characterPose) !== -1
+                  ? (ai.characterPose as CharacterPose)
+                  : (["explaining", "pointing", "thinking", "happy", "stressed"] as CharacterPose[])[globalIdx % 5],
+              imageQuery: String(ai.imageQuery || "business productivity person"),
+              photoMode: "sideCard",
             });
           }
         } else {
@@ -625,6 +816,13 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     ctx.fillStyle = rad;
     ctx.fillRect(0, 0, W, H);
 
+    // 1B. V38 Cinema Background Photo (if photoMode === "bgCinema")
+    const sceneImg = getCachedImage(sc.photoDataUrl);
+    const pMode: PhotoDisplayMode = sc.photoMode || "sideCard";
+    if (sceneImg && pMode === "bgCinema") {
+      drawPhotoOverlay(ctx, sceneImg, W, H, "bgCinema", localP, enterP, exitP, th.accent, th.accent2, isWide, isRtl, globalSec);
+    }
+
     // 2. Top Global Progress Bar + Channel Handle
     const padX = Math.round(W * 0.05);
     const topY = Math.round(H * 0.036);
@@ -643,11 +841,14 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     ctx.textAlign = "right";
     ctx.fillText(`${sc.kicker}  •  ${sIdx + 1}/${list.length}`, W - padX, topY + 26);
 
-    // 3. Main Animated Motion Graphics Stage
-    const stageX = padX;
+    // 3. Main Animated Motion Graphics Stage (auto-adapts width when Side Photo Card is active!)
+    const hasSidePhoto = Boolean(sceneImg && sceneImg.complete && sceneImg.naturalWidth > 0 && pMode === "sideCard");
+    const sideReserve = hasSidePhoto && isWide ? Math.round(W * 0.34) : 0;
+    const stageX = hasSidePhoto && isWide && isRtl ? padX + sideReserve : padX;
     const stageY = Math.round(H * 0.11);
-    const stageW = W - padX * 2;
+    const stageW = W - padX * 2 - sideReserve;
     const stageH = Math.round(H * (subtitlesOn ? 0.68 : 0.8));
+    const stageCenterX = stageX + stageW / 2;
 
     ctx.save();
     ctx.globalAlpha = clamp01(enterP * 1.4) * exitP;
@@ -662,7 +863,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     ctx.textBaseline = "top";
     const hLines = wrapLines(ctx, `${sc.icon} ${sc.headline}`, stageW * 0.92, 2);
     for (let i = 0; i < hLines.length; i++) {
-      ctx.fillText(hLines[i], W / 2, stageY + i * Math.round(Math.min(W, H) * 0.078));
+      ctx.fillText(hLines[i], stageCenterX, stageY + i * Math.round(Math.min(W, H) * 0.078));
     }
 
     const bodyTop = stageY + hLines.length * Math.round(Math.min(W, H) * 0.082) + 22;
@@ -670,7 +871,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
 
     // LAYOUT 1: HERO STAT + ORBITAL RING
     if (sc.layout === "heroStat") {
-      const cx = W / 2;
+      const cx = stageCenterX;
       const cy = bodyTop + bodyH * 0.46;
       const ringR = Math.min(stageW, bodyH) * 0.36;
 
@@ -824,14 +1025,14 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       ctx.font = `900 ${Math.round(Math.min(W, H) * 0.09)}px serif`;
       ctx.fillStyle = th.accent2;
       ctx.textAlign = "center";
-      ctx.fillText("“", W / 2, bodyTop + 72);
+      ctx.fillText("“", stageCenterX, bodyTop + 72);
 
       const qText = sc.bullets[0] || sc.headline;
       ctx.font = `900 ${Math.round(Math.min(W, H) * 0.048)}px "Cairo", "Inter", sans-serif`;
       ctx.fillStyle = th.text;
       const qLines = wrapLines(ctx, qText, stageW * 0.78, 3);
       for (let i = 0; i < qLines.length; i++) {
-        ctx.fillText(qLines[i], W / 2, bodyTop + bodyH * 0.42 + i * 56);
+        ctx.fillText(qLines[i], stageCenterX, bodyTop + bodyH * 0.42 + i * 56);
       }
     }
 
@@ -862,6 +1063,43 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     }
 
     ctx.restore();
+
+    // 3B. V38 Side Photo Card / PiP Photo / Presenter Avatar / Animated Character
+    if (sceneImg && (pMode === "sideCard" || pMode === "pipCircle")) {
+      drawPhotoOverlay(ctx, sceneImg, W, H, pMode, localP, enterP, exitP, th.accent, th.accent2, isWide, isRtl, globalSec);
+    }
+
+    const presImg = getCachedImage(presenterPhotoUrl);
+    if (presImg) {
+      drawPhotoOverlay(ctx, presImg, W, H, "pipCircle", localP, 1, 1, th.accent, th.accent2, isWide, !isRtl, globalSec);
+    }
+
+    const activeChar: CharacterType = sc.character || defaultCharacter;
+    if (showCharacters && activeChar !== "none") {
+      const charSize = Math.round(Math.min(W, H) * (isWide ? 0.27 : 0.25));
+      const charX = isRtl
+        ? hasSidePhoto && isWide
+          ? W - padX - charSize * 0.55
+          : padX + charSize * 0.65
+        : hasSidePhoto && isWide
+        ? padX + charSize * 0.65
+        : W - padX - charSize * 0.65;
+      const charY = H - (subtitlesOn ? Math.round(H * 0.24) : Math.round(H * 0.14));
+      ctx.save();
+      ctx.globalAlpha = clamp01(enterP * 1.4) * exitP;
+      drawAnimatedCharacter(
+        ctx,
+        charX,
+        charY,
+        charSize,
+        activeChar,
+        sc.characterPose || "explaining",
+        globalSec,
+        th.accent,
+        th.accent2
+      );
+      ctx.restore();
+    }
 
     // 4. Synced Bottom Subtitles
     if (subtitlesOn && sc.narration.trim()) {
@@ -1118,7 +1356,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-500/20 text-sky-200 border border-sky-400/35 mb-1">
-              📜 V36 YOUTUBE SCRIPT → MOTION GRAPHICS (2–30+ MIN)
+              🎭 V38 SCRIPT → MOTION GRAPHICS (أشخاص + صور + 2–30 دقيقة)
             </span>
             <h2 className="text-lg font-black text-white">
               {isEn ? "YouTube Script-to-Motion Graphics Factory" : "حوّل أي اسكربت لفيديو موشن جرافيك يوتيوب"}
@@ -1319,6 +1557,82 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
           </button>
         </div>
 
+        {/* V38 PEOPLE, ANIMATED CHARACTERS & PHOTOS STUDIO BAR */}
+        <div className="rounded-2xl bg-gradient-to-br from-fuchsia-950/45 via-slate-900/80 to-sky-950/50 border border-fuchsia-400/30 p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black text-fuchsia-200">
+              🎭 {isEn ? "People, Characters & Photos" : "الأشخاص المتحركة والصور داخل الموشن"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowCharacters((v) => !v)}
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-black border ${
+                showCharacters
+                  ? "bg-emerald-500/25 border-emerald-400 text-emerald-200"
+                  : "bg-white/5 border-white/15 text-white/55"
+              }`}
+            >
+              {showCharacters ? (isEn ? "👤 Characters: ON" : "👤 الشخصيات: شغالة") : isEn ? "👤 Characters: OFF" : "👤 الشخصيات: متوقفة"}
+            </button>
+          </div>
+
+          {/* Quick Character Picker (applies to all scenes) */}
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
+            {CHARACTER_OPTIONS.map((ch) => (
+              <button
+                key={ch.id}
+                type="button"
+                onClick={() => applyCharacterToAll(ch.id)}
+                className={`py-1.5 px-1 rounded-xl text-[10px] font-black border ${
+                  defaultCharacter === ch.id
+                    ? "bg-fuchsia-500/30 border-fuchsia-400 text-white"
+                    : "bg-white/5 border-white/10 text-white/70"
+                }`}
+              >
+                {ch.icon} {isEn ? ch.en : ch.ar}
+              </button>
+            ))}
+          </div>
+
+          {/* Photo Action Buttons: AI Auto-Photos + Batch Upload + Persistent Presenter Photo */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={fetchAutoPhotosForAllScenes}
+              disabled={fetchingPhotos}
+              className="py-2 px-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white text-[10px] font-black shadow disabled:opacity-50"
+            >
+              {fetchingPhotos ? "⏳ جاري الجلب..." : isEn ? "✨ AI Auto-Photos (All)" : "✨ صور تلقائية لكل المشاهد"}
+            </button>
+            <label className="flex items-center justify-center py-2 px-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-black cursor-pointer">
+              <span>🖼️ {isEn ? "Upload Multiple Photos" : "رفع صور وتوزيعها على المشاهد"}</span>
+              <input type="file" accept="image/*" multiple onChange={handleBatchPhotosUpload} className="hidden" />
+            </label>
+            <label className="flex items-center justify-center py-2 px-2 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-[10px] font-black cursor-pointer">
+              <span>
+                {presenterPhotoUrl
+                  ? isEn
+                    ? "✅ Change Your Face (PiP)"
+                    : "✅ تغيير صورتك الشخصية"
+                  : isEn
+                  ? "👤 Add Your Face (PiP)"
+                  : "👤 إضافة صورتك كمقدم (دائرة)"}
+              </span>
+              <input type="file" accept="image/*" onChange={handlePresenterAvatarUpload} className="hidden" />
+            </label>
+          </div>
+          {presenterPhotoUrl && (
+            <button
+              type="button"
+              onClick={() => setPresenterPhotoUrl("")}
+              className="text-[10px] text-rose-300 font-bold underline"
+            >
+              {isEn ? "Remove Presenter Face PiP" : "إزالة صورتك الشخصية من الزاوية"}
+            </button>
+          )}
+          {photoStatusMsg && <p className="text-[11px] font-bold text-sky-200">{photoStatusMsg}</p>}
+        </div>
+
         {currentScene && (
           <div className="rounded-2xl bg-black/35 border border-white/10 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -1357,6 +1671,85 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
               }
               className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-1.5 text-xs text-white/85"
             />
+
+            {/* Per-Scene Character, Emotion & Photo Controls */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-1">
+              <select
+                value={currentScene.character || defaultCharacter}
+                onChange={(e) => {
+                  const val = e.target.value as CharacterType;
+                  setScenes((prev) => prev.map((s, i) => (i === safeIdx ? { ...s, character: val } : s)));
+                }}
+                className="rounded-lg bg-white/10 border border-white/15 px-2 py-1.5 text-[10px] font-bold text-white"
+              >
+                {CHARACTER_OPTIONS.map((c) => (
+                  <option key={c.id} value={c.id} className="bg-slate-900">
+                    {c.icon} {isEn ? c.en : c.ar}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={currentScene.characterPose || "explaining"}
+                onChange={(e) => {
+                  const val = e.target.value as CharacterPose;
+                  setScenes((prev) => prev.map((s, i) => (i === safeIdx ? { ...s, characterPose: val } : s)));
+                }}
+                className="rounded-lg bg-white/10 border border-white/15 px-2 py-1.5 text-[10px] font-bold text-white"
+              >
+                {POSE_OPTIONS.map((p) => (
+                  <option key={p.id} value={p.id} className="bg-slate-900">
+                    {p.icon} {isEn ? p.en : p.ar}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={currentScene.photoMode || "sideCard"}
+                onChange={(e) => {
+                  const val = e.target.value as PhotoDisplayMode;
+                  setScenes((prev) => prev.map((s, i) => (i === safeIdx ? { ...s, photoMode: val } : s)));
+                }}
+                className="rounded-lg bg-white/10 border border-white/15 px-2 py-1.5 text-[10px] font-bold text-white"
+              >
+                {PHOTO_MODE_OPTIONS.map((m) => (
+                  <option key={m.id} value={m.id} className="bg-slate-900">
+                    {m.icon} {isEn ? m.en : m.ar}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <label className="px-2.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-black cursor-pointer">
+                <span>📷 {isEn ? "Upload Photo for This Scene" : "ارفع صورة للمشهد ده"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleScenePhotoUpload(safeIdx, e)}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => fetchAutoPhotoForScene(safeIdx)}
+                disabled={fetchingPhotos}
+                className="px-2.5 py-1.5 rounded-lg bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-[10px] font-black"
+              >
+                ✨ {isEn ? "AI Photo" : "جلب صورة تلقائية"}
+              </button>
+              {currentScene.photoDataUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setScenes((prev) =>
+                      prev.map((s, i) => (i === safeIdx ? { ...s, photoDataUrl: undefined } : s))
+                    )
+                  }
+                  className="px-2 py-1.5 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-black"
+                >
+                  🗑️ {isEn ? "Remove Photo" : "حذف الصورة"}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

@@ -687,8 +687,7 @@ export async function exportStandardMp4WithWebCodecs(
     { kind: "aac", codec: "mp4a.40.2", sampleRate: 48000, channels: 1, extra: { aac: { format: "aac" } } },
     { kind: "aac", codec: "mp4a.40.2", sampleRate: 44100, channels: 2, extra: { aac: { format: "aac" } } },
     { kind: "aac", codec: "mp4a.40.2", sampleRate: 44100, channels: 1, extra: { aac: { format: "aac" } } },
-    { kind: "opus", codec: "opus", sampleRate: 48000, channels: 2 },
-    { kind: "opus", codec: "opus", sampleRate: 48000, channels: 1 },
+    // Only use WebCodecs fast-path when true AAC (mp4a.40.2) is supported; Android Chrome uses Hardware AAC MediaRecorder + 15ms fMP4->Standard MP4 Remuxer!
   ];
 
   let chosenAudio: {

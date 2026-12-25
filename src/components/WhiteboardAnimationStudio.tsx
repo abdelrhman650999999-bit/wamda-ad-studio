@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
+import { remuxFragmentedMp4ToStandard } from "../lib/fmp4ToStandardMp4";
 import { exportStandardMp4WithWebCodecs } from "../lib/standardMp4Encoder";
 import {
   applyCinemaCamera,
@@ -1103,7 +1104,10 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       rec.stop();
       let blob = await doneP;
       const finalDur = Math.max(3.5, Math.min(renderedSec, totalExportDur));
-      if (isMp4) blob = await fixMp4DurationForReels(blob, finalDur);
+      if (isMp4) {
+        const remuxed = await remuxFragmentedMp4ToStandard(blob, finalDur);
+        blob = remuxed ? remuxed : await fixMp4DurationForReels(blob, finalDur);
+      }
       setExportedUrl(URL.createObjectURL(blob));
       setExportedExt(isMp4 ? "mp4" : "webm");
       setExportProgress(100);

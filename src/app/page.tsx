@@ -455,6 +455,14 @@ export default function Home() {
   const [directorQ, setDirectorQ] = useState("");
   const [directorAns, setDirectorAns] = useState("");
   const [directorLoading, setDirectorLoading] = useState(false);
+  // V25 SINGULARITY: Live Video Scarcity Timer + 5-Platform Pack + Offer Architect + Comment Magnet
+  const [showScarcityTimer, setShowScarcityTimer] = useState(true);
+  const [multiPack, setMultiPack] = useState<Record<string, string> | null>(null);
+  const [multiPackLoading, setMultiPackLoading] = useState(false);
+  const [grandOffers, setGrandOffers] = useState<Array<{ badge: string; headline: string; why: string }>>([]);
+  const [offersLoading, setOffersLoading] = useState(false);
+  const [commentMagnet, setCommentMagnet] = useState<{ pinned: string[]; replies: Array<{ comment: string; reply: string }> } | null>(null);
+  const [commentLoading, setCommentLoading] = useState(false);
 
   const switchAppLang = (lang: AdLang) => {
     setAdLang(lang);
@@ -2151,6 +2159,57 @@ export default function Home() {
     }
   };
 
+  // V25 SINGULARITY: 5-Platform Native Ad Pack
+  const generateMultiPlatformPack = async () => {
+    setMultiPackLoading(true);
+    try {
+      const res = await fetch("/api/multi-platform", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, dialect, adLang }),
+      });
+      const data = await res.json();
+      if (res.ok) setMultiPack(data);
+    } catch {}
+    finally {
+      setMultiPackLoading(false);
+    }
+  };
+
+  // V25 SINGULARITY: Hormozi Offer Architect
+  const generateGrandSlamOffers = async () => {
+    setOffersLoading(true);
+    try {
+      const res = await fetch("/api/offer-architect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, dialect, adLang }),
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.offers)) setGrandOffers(data.offers);
+    } catch {}
+    finally {
+      setOffersLoading(false);
+    }
+  };
+
+  // V25 SINGULARITY: Viral Comment Magnet
+  const generateCommentMagnet = async () => {
+    setCommentLoading(true);
+    try {
+      const res = await fetch("/api/comment-magnet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, dialect, adLang }),
+      });
+      const data = await res.json();
+      if (res.ok) setCommentMagnet(data);
+    } catch {}
+    finally {
+      setCommentLoading(false);
+    }
+  };
+
   // #2: Studio Product Photoshoot
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -3635,6 +3694,28 @@ export default function Home() {
               ctx.font = "bold 20px sans-serif";
               ctx.textAlign = "center";
               ctx.fillText("🔊 صوت التسجيل مباشر", W - 137, 173);
+              ctx.restore();
+            }
+
+            // V25 SINGULARITY: LIVE TICKING SCARCITY COUNTDOWN PILL INSIDE MP4 VIDEO
+            if (showScarcityTimer && elapsed >= 1.2) {
+              const remSec = Math.max(0, 299 - Math.floor(elapsed));
+              const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
+              const ss = String(remSec % 60).padStart(2, "0");
+              const tLabel = adLang === "en" ? `⏳ ENDS IN ${mm}:${ss}` : `⏳ ينتهي العرض ${mm}:${ss}`;
+              ctx.save();
+              ctx.fillStyle = "rgba(225, 29, 72, 0.88)";
+              ctx.beginPath();
+              ctx.roundRect(W / 2 - 132, 206, 264, 40, 20);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              ctx.direction = adLang === "en" ? "ltr" : "rtl";
+              ctx.textAlign = "center";
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "900 19px sans-serif";
+              ctx.fillText(tLabel, W / 2, 232);
               ctx.restore();
             }
 
@@ -6073,6 +6154,134 @@ export default function Home() {
                     ⚠️ {voiceError}
                   </p>
                 )}
+
+                {/* V25 SINGULARITY: LIVE SCARCITY TIMER + 5-PLATFORM PACK + OFFER ARCHITECT + COMMENT MAGNET */}
+                <div className="space-y-2.5 rounded-2xl bg-gradient-to-br from-rose-950/40 via-purple-950/40 to-amber-950/30 p-3 border border-rose-400/25">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-rose-200">
+                      {isEn ? "🚀 V25 Agency Power Suite (20 AI Engines)" : "🚀 أدوات الوكالة الخارقة V25 (20 محرك AI)"}
+                    </span>
+                    <label className="flex items-center gap-1.5 text-[10px] font-bold text-amber-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={showScarcityTimer}
+                        onChange={(e) => setShowScarcityTimer(e.target.checked)}
+                        className="accent-rose-500 w-3.5 h-3.5"
+                      />
+                      <span>{isEn ? "⏳ Live Timer" : "⏳ عداد عرض حي"}</span>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={generateMultiPlatformPack}
+                      disabled={multiPackLoading}
+                      className="py-2 px-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-100 font-extrabold text-[10px] disabled:opacity-50"
+                    >
+                      {multiPackLoading ? "..." : isEn ? "🌐 5 Platforms" : "🌐 5 منصات"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={generateGrandSlamOffers}
+                      disabled={offersLoading}
+                      className="py-2 px-1.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-100 font-extrabold text-[10px] disabled:opacity-50"
+                    >
+                      {offersLoading ? "..." : isEn ? "💰 Offer Lab" : "💰 مهندس العروض"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={generateCommentMagnet}
+                      disabled={commentLoading}
+                      className="py-2 px-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 font-extrabold text-[10px] disabled:opacity-50"
+                    >
+                      {commentLoading ? "..." : isEn ? "💬 Comments" : "💬 تعليقات تبيع"}
+                    </button>
+                  </div>
+
+                  {multiPack && (
+                    <div className="space-y-1.5 pt-1">
+                      {(
+                        [
+                          { k: "tiktok", title: "TikTok" },
+                          { k: "instagram", title: "Instagram Reels" },
+                          { k: "facebook", title: "Facebook" },
+                          { k: "whatsapp", title: "WhatsApp" },
+                          { k: "google", title: "Google Ads" },
+                        ] as const
+                      ).map((pl) =>
+                        multiPack[pl.k] ? (
+                          <div key={pl.k} className="bg-black/50 p-2 rounded-xl border border-white/10 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-black text-sky-300">{pl.title}</span>
+                              <button
+                                type="button"
+                                onClick={() => copyTextHelper(multiPack[pl.k], `mp-${pl.k}`)}
+                                className="text-[9.5px] px-2 py-0.5 rounded bg-white/10 font-bold"
+                              >
+                                {copiedTag === `mp-${pl.k}` ? "✅" : isEn ? "Copy" : "نسخ"}
+                              </button>
+                            </div>
+                            <p className="text-[10.5px] text-white/85 whitespace-pre-wrap">{multiPack[pl.k]}</p>
+                          </div>
+                        ) : null
+                      )}
+                    </div>
+                  )}
+
+                  {grandOffers.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      {grandOffers.map((go, gi) => (
+                        <div key={gi} className="bg-black/50 p-2 rounded-xl border border-amber-400/25 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-black text-amber-300">{go.badge}</span>
+                            <button
+                              type="button"
+                              onClick={() => setOffer(go.headline)}
+                              className="text-[9.5px] px-2 py-0.5 rounded bg-amber-400 text-black font-black"
+                            >
+                              {isEn ? "Apply Offer" : "⚡ طبّق العرض"}
+                            </button>
+                          </div>
+                          <p className="text-[11px] font-bold text-white">{go.headline}</p>
+                          <p className="text-[10px] text-white/65">{go.why}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {commentMagnet && (
+                    <div className="space-y-1.5 pt-1">
+                      {commentMagnet.pinned?.map((pc, pi) => (
+                        <div key={pi} className="bg-black/50 p-2 rounded-xl border border-emerald-400/25 flex items-start justify-between gap-2">
+                          <p className="text-[10.5px] text-emerald-100">📌 {pc}</p>
+                          <button
+                            type="button"
+                            onClick={() => copyTextHelper(pc, `pin-${pi}`)}
+                            className="text-[9.5px] px-2 py-0.5 rounded bg-white/10 shrink-0 font-bold"
+                          >
+                            {copiedTag === `pin-${pi}` ? "✅" : isEn ? "Copy" : "نسخ"}
+                          </button>
+                        </div>
+                      ))}
+                      {commentMagnet.replies?.map((rp, ri) => (
+                        <div key={ri} className="bg-black/45 p-2 rounded-xl border border-white/10 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold text-rose-300">💬 {rp.comment}</span>
+                            <button
+                              type="button"
+                              onClick={() => copyTextHelper(rp.reply, `rep-${ri}`)}
+                              className="text-[9.5px] px-2 py-0.5 rounded bg-white/10 font-bold"
+                            >
+                              {copiedTag === `rep-${ri}` ? "✅" : isEn ? "Copy" : "نسخ"}
+                            </button>
+                          </div>
+                          <p className="text-[10.5px] text-white/85">{rp.reply}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 {/* V24 QUANTUM: UGC FACE-CAM PRESENTER + CAPTION PRO STYLES + VIRAL THUMBNAIL + AI DIRECTOR */}
                 <div className="space-y-2.5 rounded-2xl bg-gradient-to-br from-cyan-950/45 to-indigo-950/35 p-3 border border-cyan-400/25">

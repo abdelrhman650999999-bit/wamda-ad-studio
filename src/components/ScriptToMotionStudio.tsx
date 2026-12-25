@@ -10,6 +10,13 @@ import {
   drawAnimatedCharacter,
   drawPhotoOverlay,
 } from "../lib/motionCharacters";
+import {
+  ScheduledVoiceClip,
+  createUnlockedExportAudio,
+  fetchSceneVoiceBuffer,
+  previewSceneVoice,
+  waitMs,
+} from "../lib/audioSyncEngine";
 
 type ChannelThemeKey =
   | "kurzgesagt"
@@ -443,6 +450,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
   const [exportedUrl, setExportedUrl] = useState<string | null>(null);
   const [exportedExt, setExportedExt] = useState<"mp4" | "webm">("mp4");
   const [timestampsCopied, setTimestampsCopied] = useState(false);
+  const [testingVoice, setTestingVoice] = useState(false);
   const abortExportRef = useRef(false);
 
   // V38: People, Animated Characters & Scene Photos
@@ -1182,7 +1190,28 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     setTimestampsCopied(true);
   };
 
-  // EXPORT YOUTUBE MOTION GRAPHICS VIDEO (Full or Scene Range — ZERO MUSIC!)
+  const handleTestSceneVoice = async () => {
+    if (!currentScene || testingVoice) return;
+    setTestingVoice(true);
+    setExportMsg(isEn ? "🔊 Testing narrator voice..." : "🔊 جاري تشغيل صوت المشهد الحالي...");
+    const res = await previewSceneVoice(
+      currentScene.narration,
+      voVoice,
+      isEn ? "clear engaging YouTube motion graphics narrator" : "راوي يوتيوب موشن جرافيك واضح ومشوّق"
+    );
+    setTestingVoice(false);
+    setExportMsg(
+      res.ok
+        ? isEn
+          ? `✅ Voice playing (${res.durationSec?.toFixed(1)}s)!`
+          : `✅ الصوت شغال تمام (مدة المشهد ${res.durationSec?.toFixed(1)} ثانية)!`
+        : isEn
+        ? "⚠️ Voice server busy — retry in 3s."
+        : "⚠️ سيرفر الصوت مشغول لحظة — جرب تاني بعد 3 ثواني."
+    );
+  };
+
+  // EXPORT YOUTUBE MOTION GRAPHICS VIDEO — V40 HARDWARE AUDIO-CLOCK SYNC (ZERO DRIFT, ZERO MUSIC!)
   const exportYouTubeMotionVideo = async () => {
     if (exporting || scenes.length === 0) return;
     const fromIdx = Math.max(0, Math.min(scenes.length - 1, rangeStart - 1));
@@ -1196,16 +1225,23 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     setIsPlaying(false);
 
     let audioCtx: AudioContext | null = null;
+    let stopKeepAlive: (() => void) | null = null;
     try {
-      audioCtx = new AudioContext();
-      const dest = audioCtx.createMediaStreamDestination();
-      let syncedList: ScriptMotionScene[] = [];
+      const unlocked = await createUnlockedExportAudio();
+      audioCtx = unlocked.audioCtx;
+      const dest = unlocked.dest;
+      stopKeepAlive = unlocked.stopKeepAlive;
+
+      const syncedList: ScriptMotionScene[] = [];
+      const voiceClips: ScheduledVoiceClip[] = [];
+      const sfxOffsets: number[] = [];
       let totalExportDur = 0;
+      let voicedCount = 0;
 
       if (audioMode === "upload" && uploadedAudioBufRef.current) {
-        setExportMsg(isEn ? "Syncing scenes to your uploaded voiceover..." : "جاري مزامنة المشاهد مع ملف التعليق الصوتي...");
+        setExportMsg(isEn ? "Syncing scenes to your uploaded voiceover..." : "جاري مزامنة المشاهد بدقة مع ملف التعليق الصوتي...");
         const decoded = await audioCtx.decodeAudioData(uploadedAudioBufRef.current.slice(0));
-        totalExportDur = Math.max(4, decoded.duration);
+        totalExportDur = Math.max(4, decoded.duration + 0.3);
         const totalWords = targetScenes.reduce(
           (acc, s) => acc + Math.max(1, s.narration.split(/\s+/).length),
           0
@@ -1213,18 +1249,15 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         let cursor = 0;
         for (let i = 0; i < targetScenes.length; i++) {
           const w = Math.max(1, targetScenes[i].narration.split(/\s+/).length);
-          const dur = Math.max(3, (w / totalWords) * totalExportDur);
+          const dur = Math.max(3, (w / totalWords) * decoded.duration);
           syncedList.push({ ...targetScenes[i], durationSec: dur });
-          if (sfxEnabled) playMotionCue(audioCtx, dest, audioCtx.currentTime + cursor + 0.05);
+          sfxOffsets.push(cursor + 0.04);
           cursor += dur;
         }
-        const src = audioCtx.createBufferSource();
-        src.buffer = decoded;
-        src.connect(dest);
-        src.start(audioCtx.currentTime + 0.05);
+        voiceClips.push({ buf: decoded, startSec: 0.05 });
+        voicedCount = targetScenes.length;
       } else {
-        const voiceClips: { buf: AudioBuffer; startSec: number }[] = [];
-        let cursor = 0.2;
+        let cursor = 0;
         for (let i = 0; i < targetScenes.length; i++) {
           if (abortExportRef.current) break;
           const sc = targetScenes[i];
@@ -1233,49 +1266,40 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
           if (audioMode === "ai" && sc.narration.trim()) {
             setExportMsg(
               isEn
-                ? `🎙️ Voicing scene ${i + 1} / ${targetScenes.length}...`
-                : `🎙️ جاري توليد صوت الراوي البشري للمشهد ${i + 1} من ${targetScenes.length}...`
+                ? `🎙️ Voicing scene ${i + 1} / ${targetScenes.length} (auto-retry enabled)...`
+                : `🎙️ جاري توليد صوت الراوي البشري للمشهد ${i + 1} من ${targetScenes.length} (مع ضمان عدم الانقطاع)...`
             );
             setExportProgress(Math.round(4 + (i / targetScenes.length) * 40));
-            try {
-              const res = await fetch("/api/voiceover", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  text: sc.narration.trim(),
-                  voice: voVoice,
-                  style: isEn ? "clear engaging YouTube motion graphics narrator" : "راوي يوتيوب موشن جرافيك واضح ومشوّق",
-                }),
-              });
-              if (res.ok) {
-                const arr = await res.arrayBuffer();
-                const dec = await audioCtx.decodeAudioData(arr.slice(0));
-                dur = Math.max(3.5, Number((dec.duration + 0.55).toFixed(2)));
-                voiceClips.push({ buf: dec, startSec: cursor + 0.2 });
-              }
-            } catch {
-              // fallback to estimated duration
+            const dec = await fetchSceneVoiceBuffer(
+              sc.narration.trim(),
+              voVoice,
+              isEn ? "clear engaging YouTube motion graphics narrator" : "راوي يوتيوب موشن جرافيك واضح ومشوّق",
+              audioCtx
+            );
+            if (dec) {
+              voicedCount++;
+              dur = Math.max(3.5, Number((dec.duration + 0.45).toFixed(2)));
+              voiceClips.push({ buf: dec, startSec: cursor + 0.12 });
             }
+            if (i < targetScenes.length - 1) await waitMs(320);
           }
-          if (sfxEnabled) playMotionCue(audioCtx, dest, audioCtx.currentTime + cursor + 0.04);
+          sfxOffsets.push(cursor + 0.04);
           syncedList.push({ ...sc, durationSec: dur });
           cursor += dur;
         }
-        totalExportDur = Math.max(4, cursor);
-        for (let i = 0; i < voiceClips.length; i++) {
-          const src = audioCtx.createBufferSource();
-          src.buffer = voiceClips[i].buf;
-          src.connect(dest);
-          src.start(audioCtx.currentTime + voiceClips[i].startSec);
-        }
+        totalExportDur = Math.max(4, cursor + 0.25);
       }
 
       if (syncedList.length === 0) throw new Error("No scenes");
 
+      if (audioCtx.state === "suspended") {
+        await audioCtx.resume();
+      }
+
       setExportMsg(
         isEn
-          ? `🎬 Rendering YouTube Motion Graphics (${formatClock(totalExportDur)}) — Zero Music...`
-          : `🎬 جاري تصدير فيديو الموشن جرافيك (${formatClock(totalExportDur)} — بدون موسيقى)...`
+          ? `🎬 Rendering perfectly synced Motion Graphics (${formatClock(totalExportDur)} • ${voicedCount}/${syncedList.length} voiced)...`
+          : `🎬 جاري تصدير الموشن بتزامن صوتي 100% (${formatClock(totalExportDur)} • صوت ${voicedCount}/${syncedList.length} مشهد)...`
       );
 
       const W = ratio === "16:9" ? 1280 : 720;
@@ -1285,6 +1309,8 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       outCv.height = H;
       const ctx = outCv.getContext("2d");
       if (!ctx) throw new Error("Canvas error");
+
+      renderMotionScene(ctx, W, H, 0, syncedList);
 
       const vStream = outCv.captureStream(25);
       const combined = new MediaStream([...vStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
@@ -1306,13 +1332,27 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         rec.onstop = () => resolve(new Blob(chunks, { type: chosen || (isMp4 ? "video/mp4" : "video/webm") }));
       });
 
+      // START RECORDER FIRST, THEN LOCK AUDIO ZERO & DRIVE ANIMATION FROM HARDWARE AUDIO CLOCK!
       rec.start();
-      const startWall = performance.now();
-      let renderedSec = 0;
+      const audioZero = audioCtx.currentTime + 0.14;
 
+      for (let i = 0; i < voiceClips.length; i++) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = voiceClips[i].buf;
+        src.connect(dest);
+        src.start(audioZero + voiceClips[i].startSec);
+      }
+      if (sfxEnabled) {
+        for (let i = 0; i < sfxOffsets.length; i++) {
+          playMotionCue(audioCtx, dest, audioZero + sfxOffsets[i]);
+        }
+      }
+
+      let renderedSec = 0;
+      const activeAudioCtx = audioCtx;
       await new Promise<void>((resolve) => {
-        const step = (now: number) => {
-          const el = (now - startWall) / 1000;
+        const step = () => {
+          const el = Math.max(0, activeAudioCtx.currentTime - audioZero);
           renderedSec = el;
           renderMotionScene(ctx, W, H, Math.min(el, totalExportDur - 0.02), syncedList);
           setExportProgress(Math.min(99, Math.round(46 + (el / totalExportDur) * 53)));
@@ -1333,9 +1373,13 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       setExportedExt(isMp4 ? "mp4" : "webm");
       setExportProgress(100);
       setExportMsg(
-        isEn
-          ? `✅ YouTube Motion Graphics video ready (${formatClock(finalDur)}, Zero Music)!`
-          : `✅ فيديو الموشن جرافيك جاهز للرفع على يوتيوب (${formatClock(finalDur)} — بدون موسيقى)!`
+        audioMode === "ai" && voicedCount < syncedList.length
+          ? isEn
+            ? `⚠️ Exported (${formatClock(finalDur)}) — voiced ${voicedCount}/${syncedList.length} scenes.`
+            : `⚠️ تم التصدير (${formatClock(finalDur)}) بصوت ${voicedCount} من ${syncedList.length} مشاهد — لو في مشهد صامت أعد المحاولة بعد دقيقة.`
+          : isEn
+          ? `✅ Perfectly Synced Motion Video Ready (${formatClock(finalDur)} • ${voicedCount}/${syncedList.length} voiced, Zero Music)!`
+          : `✅ فيديو الموشن جرافيك جاهز بتزامن صوتي مضبوط 100% (${formatClock(finalDur)} — بدون موسيقى)!`
       );
     } catch (err: unknown) {
       setExportMsg(
@@ -1344,6 +1388,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
           : `حصل خطأ في التصدير: ${err instanceof Error ? err.message : "جرّب تقسيم التصدير بالمشاهد"}`
       );
     } finally {
+      if (stopKeepAlive) stopKeepAlive();
       if (audioCtx) audioCtx.close().catch(() => {});
       setExporting(false);
     }
@@ -1459,13 +1504,23 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => setIsPlaying((p) => !p)}
-            className="px-3 py-1 rounded-lg bg-sky-500 text-white text-xs font-black"
-          >
-            {isPlaying ? (isEn ? "⏸️ Pause" : "⏸️ إيقاف") : isEn ? "▶️ Live Preview" : "▶️ معاينة حية"}
-          </button>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={handleTestSceneVoice}
+              disabled={testingVoice}
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-[10px] font-black disabled:opacity-50"
+            >
+              {testingVoice ? "⏳" : isEn ? "🔊 Test Voice" : "🔊 تجربة الصوت"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPlaying((p) => !p)}
+              className="px-3 py-1 rounded-lg bg-sky-500 text-white text-xs font-black"
+            >
+              {isPlaying ? (isEn ? "⏸️ Pause" : "⏸️ إيقاف") : isEn ? "▶️ Live Preview" : "▶️ معاينة حية"}
+            </button>
+          </div>
         </div>
 
         <div className="flex justify-center bg-black/65 rounded-2xl p-2 border border-white/10">

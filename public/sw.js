@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v39-whiteboard-animation";
+const CACHE_NAME = "wamda-pro-v40-perfect-audio-sync";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

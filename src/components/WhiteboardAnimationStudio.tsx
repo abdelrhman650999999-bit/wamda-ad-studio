@@ -7,6 +7,13 @@ import {
   drawProgressiveDoodle,
   drawMarkerHand,
 } from "../lib/whiteboardDoodles";
+import {
+  ScheduledVoiceClip,
+  createUnlockedExportAudio,
+  fetchSceneVoiceBuffer,
+  previewSceneVoice,
+  waitMs,
+} from "../lib/audioSyncEngine";
 
 type BoardThemeKey = "whiteboard" | "notebook" | "chalkboard" | "blueprint";
 
@@ -364,6 +371,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
   const [exportedUrl, setExportedUrl] = useState<string | null>(null);
   const [exportedExt, setExportedExt] = useState<"mp4" | "webm">("mp4");
   const [timestampsCopied, setTimestampsCopied] = useState(false);
+  const [testingVoice, setTestingVoice] = useState(false);
   const abortExportRef = useRef(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -874,7 +882,28 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     setTimestampsCopied(true);
   };
 
-  // EXPORT WHITEBOARD ANIMATION MP4 (ZERO MUSIC — MARKER SFX + HUMAN VOICEOVER!)
+  const handleTestSceneVoice = async () => {
+    if (!currentScene || testingVoice) return;
+    setTestingVoice(true);
+    setExportMsg(isEn ? "🔊 Generating voice preview..." : "🔊 جاري تشغيل صوت المشهد الحالي...");
+    const res = await previewSceneVoice(
+      currentScene.narration,
+      voVoice,
+      isEn ? "warm engaging YouTube whiteboard explainer narrator" : "راوي يوتيوب أنيميشن بورد واضح ومشوّق"
+    );
+    setTestingVoice(false);
+    setExportMsg(
+      res.ok
+        ? isEn
+          ? `✅ Voice playing (${res.durationSec?.toFixed(1)}s)!`
+          : `✅ الصوت شغال تمام (مدة المشهد ${res.durationSec?.toFixed(1)} ثانية)!`
+        : isEn
+        ? "⚠️ Voice server busy — try again in 3 seconds."
+        : "⚠️ سيرفر الصوت مشغول لحظة — جرّب تاني بعد 3 ثواني."
+    );
+  };
+
+  // EXPORT WHITEBOARD ANIMATION MP4 — V40 HARDWARE AUDIO-CLOCK LOCKED SYNC (ZERO DRIFT, ZERO MUSIC!)
   const exportWhiteboardVideo = async () => {
     if (exporting || scenes.length === 0) return;
     const fromIdx = Math.max(0, Math.min(scenes.length - 1, rangeStart - 1));
@@ -888,32 +917,36 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     setIsPlaying(false);
 
     let audioCtx: AudioContext | null = null;
+    let stopKeepAlive: (() => void) | null = null;
     try {
-      audioCtx = new AudioContext();
-      const dest = audioCtx.createMediaStreamDestination();
-      let syncedList: WhiteboardScene[] = [];
+      const unlocked = await createUnlockedExportAudio();
+      audioCtx = unlocked.audioCtx;
+      const dest = unlocked.dest;
+      stopKeepAlive = unlocked.stopKeepAlive;
+
+      const syncedList: WhiteboardScene[] = [];
+      const voiceClips: ScheduledVoiceClip[] = [];
+      const sfxOffsets: number[] = [];
       let totalExportDur = 0;
+      let voicedCount = 0;
 
       if (audioMode === "upload" && uploadedAudioBufRef.current) {
-        setExportMsg(isEn ? "Syncing whiteboard scenes to your voiceover..." : "جاري مزامنة مشاهد السبورة مع صوتك...");
+        setExportMsg(isEn ? "Syncing whiteboard scenes to your voiceover..." : "جاري مزامنة مشاهد السبورة بدقة مع ملف صوتك...");
         const decoded = await audioCtx.decodeAudioData(uploadedAudioBufRef.current.slice(0));
-        totalExportDur = Math.max(4, decoded.duration);
+        totalExportDur = Math.max(4, decoded.duration + 0.3);
         const totalWords = targetScenes.reduce((acc, s) => acc + Math.max(1, s.narration.split(/\s+/).length), 0);
         let cursor = 0;
         for (let i = 0; i < targetScenes.length; i++) {
           const w = Math.max(1, targetScenes[i].narration.split(/\s+/).length);
-          const dur = Math.max(3, (w / totalWords) * totalExportDur);
+          const dur = Math.max(3, (w / totalWords) * decoded.duration);
           syncedList.push({ ...targetScenes[i], durationSec: dur });
-          if (sfxEnabled) playMarkerScribbleSfx(audioCtx, dest, audioCtx.currentTime + cursor + 0.05);
+          sfxOffsets.push(cursor + 0.04);
           cursor += dur;
         }
-        const src = audioCtx.createBufferSource();
-        src.buffer = decoded;
-        src.connect(dest);
-        src.start(audioCtx.currentTime + 0.05);
+        voiceClips.push({ buf: decoded, startSec: 0.05 });
+        voicedCount = targetScenes.length;
       } else {
-        const voiceClips: { buf: AudioBuffer; startSec: number }[] = [];
-        let cursor = 0.2;
+        let cursor = 0;
         for (let i = 0; i < targetScenes.length; i++) {
           if (abortExportRef.current) break;
           const sc = targetScenes[i];
@@ -922,49 +955,41 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
           if (audioMode === "ai" && sc.narration.trim()) {
             setExportMsg(
               isEn
-                ? `🎙️ Voicing whiteboard scene ${i + 1} / ${targetScenes.length}...`
-                : `🎙️ جاري توليد صوت الراوي لمشهد السبورة ${i + 1} من ${targetScenes.length}...`
+                ? `🎙️ Generating voice ${i + 1} / ${targetScenes.length} (auto-retry enabled)...`
+                : `🎙️ جاري توليد صوت المشهد ${i + 1} من ${targetScenes.length} (مع ضمان عدم الانقطاع)...`
             );
             setExportProgress(Math.round(4 + (i / targetScenes.length) * 40));
-            try {
-              const res = await fetch("/api/voiceover", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  text: sc.narration.trim(),
-                  voice: voVoice,
-                  style: isEn ? "warm engaging YouTube whiteboard explainer narrator" : "راوي يوتيوب أنيميشن بورد واضح ومشوّق ومؤثر",
-                }),
-              });
-              if (res.ok) {
-                const arr = await res.arrayBuffer();
-                const dec = await audioCtx.decodeAudioData(arr.slice(0));
-                dur = Math.max(4, Number((dec.duration + 0.55).toFixed(2)));
-                voiceClips.push({ buf: dec, startSec: cursor + 0.18 });
-              }
-            } catch {
-              // fallback duration
+            const dec = await fetchSceneVoiceBuffer(
+              sc.narration.trim(),
+              voVoice,
+              isEn ? "warm engaging YouTube whiteboard explainer narrator" : "راوي يوتيوب أنيميشن بورد واضح ومشوّق",
+              audioCtx
+            );
+            if (dec) {
+              voicedCount++;
+              dur = Math.max(3.8, Number((dec.duration + 0.45).toFixed(2)));
+              voiceClips.push({ buf: dec, startSec: cursor + 0.12 });
             }
+            if (i < targetScenes.length - 1) await waitMs(320);
           }
-          if (sfxEnabled) playMarkerScribbleSfx(audioCtx, dest, audioCtx.currentTime + cursor + 0.04);
+          sfxOffsets.push(cursor + 0.04);
           syncedList.push({ ...sc, durationSec: dur });
           cursor += dur;
         }
-        totalExportDur = Math.max(4, cursor);
-        for (let i = 0; i < voiceClips.length; i++) {
-          const src = audioCtx.createBufferSource();
-          src.buffer = voiceClips[i].buf;
-          src.connect(dest);
-          src.start(audioCtx.currentTime + voiceClips[i].startSec);
-        }
+        totalExportDur = Math.max(4, cursor + 0.25);
       }
 
       if (syncedList.length === 0) throw new Error("No scenes");
 
+      // Re-resume AudioContext right before recording (crucial on Android Chrome after long fetch!)
+      if (audioCtx.state === "suspended") {
+        await audioCtx.resume();
+      }
+
       setExportMsg(
         isEn
-          ? `🖍️ Rendering Whiteboard Video (${formatClock(totalExportDur)}) — Zero Music...`
-          : `🖍️ جاري تصدير فيديو الأنيميشن بورد (${formatClock(totalExportDur)} — بدون موسيقى)...`
+          ? `🖍️ Recording perfectly synced Whiteboard (${formatClock(totalExportDur)} • ${voicedCount}/${syncedList.length} voiced)...`
+          : `🖍️ جاري تسجيل الفيديو بتزامن صوتي 100% (${formatClock(totalExportDur)} • صوت ${voicedCount}/${syncedList.length} مشهد)...`
       );
 
       const W = ratio === "16:9" ? 1280 : 720;
@@ -974,6 +999,9 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       outCv.height = H;
       const ctx = outCv.getContext("2d");
       if (!ctx) throw new Error("Canvas error");
+
+      // Pre-render Frame 0 so video stream starts clean
+      renderWhiteboardFrame(ctx, W, H, 0, syncedList);
 
       const vStream = outCv.captureStream(25);
       const combined = new MediaStream([...vStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
@@ -995,13 +1023,27 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
         rec.onstop = () => resolve(new Blob(chunks, { type: chosen || (isMp4 ? "video/mp4" : "video/webm") }));
       });
 
+      // START RECORDER FIRST, THEN LOCK AUDIO ZERO & SCHEDULE ALL CLIPS + SFX TO EXACT HARDWARE CLOCK!
       rec.start();
-      const startWall = performance.now();
-      let renderedSec = 0;
+      const audioZero = audioCtx.currentTime + 0.14;
 
+      for (let i = 0; i < voiceClips.length; i++) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = voiceClips[i].buf;
+        src.connect(dest);
+        src.start(audioZero + voiceClips[i].startSec);
+      }
+      if (sfxEnabled) {
+        for (let i = 0; i < sfxOffsets.length; i++) {
+          playMarkerScribbleSfx(audioCtx, dest, audioZero + sfxOffsets[i]);
+        }
+      }
+
+      let renderedSec = 0;
+      const activeAudioCtx = audioCtx;
       await new Promise<void>((resolve) => {
-        const step = (now: number) => {
-          const el = (now - startWall) / 1000;
+        const step = () => {
+          const el = Math.max(0, activeAudioCtx.currentTime - audioZero);
           renderedSec = el;
           renderWhiteboardFrame(ctx, W, H, Math.min(el, totalExportDur - 0.02), syncedList);
           setExportProgress(Math.min(99, Math.round(46 + (el / totalExportDur) * 53)));
@@ -1022,9 +1064,13 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       setExportedExt(isMp4 ? "mp4" : "webm");
       setExportProgress(100);
       setExportMsg(
-        isEn
-          ? `✅ Whiteboard Animation Video Ready (${formatClock(finalDur)}, Zero Music)!`
-          : `✅ فيديو الأنيميشن بورد جاهز للرفع على يوتيوب (${formatClock(finalDur)} — بدون موسيقى)!`
+        audioMode === "ai" && voicedCount < syncedList.length
+          ? isEn
+            ? `⚠️ Exported (${formatClock(finalDur)}) — voiced ${voicedCount}/${syncedList.length} scenes. Retry missing scenes if needed.`
+            : `⚠️ تم التصدير (${formatClock(finalDur)}) بصوت ${voicedCount} من ${syncedList.length} مشاهد — لو في مشهد صامت أعد التصدير بعد دقيقة.`
+          : isEn
+          ? `✅ Perfectly Synced Whiteboard Ready (${formatClock(finalDur)} • ${voicedCount}/${syncedList.length} voiced, Zero Music)!`
+          : `✅ فيديو الأنيميشن بورد جاهز بتزامن صوتي مضبوط 100% (${formatClock(finalDur)} — بدون موسيقى)!`
       );
     } catch (err: unknown) {
       setExportMsg(
@@ -1033,6 +1079,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
           : `حدث خطأ في التصدير: ${err instanceof Error ? err.message : "جرب تقسيم المشاهد"}`
       );
     } finally {
+      if (stopKeepAlive) stopKeepAlive();
       if (audioCtx) audioCtx.close().catch(() => {});
       setExporting(false);
     }
@@ -1148,6 +1195,14 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
               }`}
             >
               ✋ {showHand ? (isEn ? "Hand: ON" : "اليد: شغالة") : isEn ? "Hand: OFF" : "اليد: مخفية"}
+            </button>
+            <button
+              type="button"
+              onClick={handleTestSceneVoice}
+              disabled={testingVoice}
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400 text-emerald-200 text-[10px] font-black disabled:opacity-50"
+            >
+              {testingVoice ? "⏳" : isEn ? "🔊 Test Voice" : "🔊 تجربة الصوت"}
             </button>
             <button
               type="button"

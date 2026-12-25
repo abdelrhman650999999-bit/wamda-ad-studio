@@ -469,6 +469,143 @@ export default function Home() {
   const micRecRef = useRef<MediaRecorder | null>(null);
   const micChunksRef = useRef<Blob[]>([]);
 
+  // V28 INFINITY TITANIUM: Cinema Particles + Luxury End-Card + AI Scene Director + Viral Remixer + Visual Timeline
+  const [cinemaParticles, setCinemaParticles] = useState(true);
+  const [cinemaEndCard, setCinemaEndCard] = useState(true);
+  const [magicDirecting, setMagicDirecting] = useState(false);
+  const [magicDirectorMsg, setMagicDirectorMsg] = useState("");
+  const [storyboard, setStoryboard] = useState<{
+    hookScore?: number;
+    recommendedRecipe?: string;
+    scenes: Array<{
+      time: string;
+      shotTitle: string;
+      visualDirection: string;
+      onScreenText: string;
+      voiceLine: string;
+    }>;
+    fullVoiceover: string;
+  } | null>(null);
+  const [storyboardLoading, setStoryboardLoading] = useState(false);
+  const [remixSource, setRemixSource] = useState("");
+  const [remixResult, setRemixResult] = useState<{
+    viralFormula: string;
+    remixes: Array<{ angle: string; hook: string; script: string }>;
+  } | null>(null);
+  const [remixLoading, setRemixLoading] = useState(false);
+
+  const moveClip = (idx: number, delta: number) => {
+    setClips((prev) => {
+      const target = idx + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = prev.slice();
+      const tmp = next[idx];
+      next[idx] = next[target];
+      next[target] = tmp;
+      return next;
+    });
+  };
+
+  const runSceneDirector = async () => {
+    if (!productName.trim()) return;
+    setStoryboardLoading(true);
+    try {
+      const res = await fetch("/api/scene-director", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Scene director failed");
+      if (Array.isArray(data.scenes)) {
+        setStoryboard(data);
+      }
+    } catch {
+      // silent UI fallback
+    } finally {
+      setStoryboardLoading(false);
+    }
+  };
+
+  const runMagicAutoDirector = async () => {
+    if (!productName.trim()) return;
+    setMagicDirecting(true);
+    setMagicDirectorMsg(
+      adLang === "en"
+        ? "🎬 AI Director is crafting 4 high-retention scenes..."
+        : "🎬 المخرج الذكي بيكتب سيناريو 4 مشاهد عالية التحويل..."
+    );
+    setVoiceError("");
+    try {
+      const res = await fetch("/api/scene-director", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Director failed");
+      if (Array.isArray(data.scenes)) {
+        setStoryboard(data);
+      }
+      const scriptText = String(data.fullVoiceover || "").trim();
+      if (scriptText) {
+        setVoiceScript(scriptText);
+        setVoiceEnabled(true);
+        setVoiceAudioUrl("");
+        voiceBytesRef.current = null;
+        if (data.recommendedRecipe === "app3d" || data.recommendedRecipe === "luxury" || data.recommendedRecipe === "tiktok") {
+          applyMasterRecipe(data.recommendedRecipe);
+        } else {
+          applyMasterRecipe("tiktok");
+        }
+        setMagicDirectorMsg(
+          adLang === "en"
+            ? "🎙️ Recording studio broadcast voiceover..."
+            : "🎙️ جاري تسجيل صوت المذيع الاحترافي تلقائياً..."
+        );
+        await fetchVoiceoverBytes(scriptText);
+        setMagicDirectorMsg(
+          adLang === "en"
+            ? "✅ 4-Scene Script + Studio Voice Ready! Tap Start Montage below."
+            : "✅ تم تجهيز 4 مشاهد + صوت المذيع الاحترافي! اضغط ابدأ المونتاج بالأسفل."
+        );
+      }
+    } catch (err: unknown) {
+      setMagicDirectorMsg(
+        err instanceof Error ? `⚠️ ${err.message}` : "⚠️ تعذر تشغيل المخرج التلقائي"
+      );
+    } finally {
+      setMagicDirecting(false);
+    }
+  };
+
+  const runViralRemixer = async () => {
+    if (!remixSource.trim() || !productName.trim()) return;
+    setRemixLoading(true);
+    try {
+      const res = await fetch("/api/viral-remixer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceScript: remixSource,
+          productName,
+          offer,
+          dialect,
+          adLang,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Remixer failed");
+      if (Array.isArray(data.remixes)) {
+        setRemixResult(data);
+      }
+    } catch {
+      // silent UI fallback
+    } finally {
+      setRemixLoading(false);
+    }
+  };
+
   const applyMasterRecipe = (recipe: "tiktok" | "app3d" | "luxury") => {
     if (recipe === "tiktok") {
       setVideoAspect("9:16");
@@ -1963,9 +2100,9 @@ export default function Home() {
     }
   };
 
-  const fetchVoiceoverBytes = async (): Promise<ArrayBuffer> => {
+  const fetchVoiceoverBytes = async (overrideText?: string): Promise<ArrayBuffer> => {
     const selectedVoice = VOICES.find((v) => v.id === voiceId) || VOICES[0];
-    const clean = stripForSpeech(voiceScript);
+    const clean = stripForSpeech(overrideText !== undefined ? overrideText : voiceScript);
     if (!clean) throw new Error("اكتب الكلام اللي المذيع هيقوله الأول");
     const cacheKey = `${selectedVoice.id}::${clean}`;
     if (voiceBytesRef.current && voiceBytesRef.current.key === cacheKey) {
@@ -3469,22 +3606,29 @@ export default function Home() {
             leak.addColorStop(1, "rgba(255,210,140,0)");
             ctx.fillStyle = leak;
             ctx.fillRect(0, 0, W, H);
-            bokeh.forEach((b) => {
-              const by = (b.y - elapsed * b.vy + H * 10) % H;
-              ctx.fillStyle = "rgba(255,255,255,0.08)";
-              ctx.beginPath();
-              ctx.arc(b.x, by, b.r, 0, Math.PI * 2);
-              ctx.fill();
-            });
-            // Cinematic floating ember sparks
-            for (let sp = 0; sp < 14; sp++) {
-              const sx = ((sp * 97 + elapsed * (32 + (sp % 4) * 14)) % (W + 40)) - 20;
-              const sy = H - ((elapsed * (55 + (sp % 5) * 22) + sp * 130) % (H + 60));
-              const sr = 2.5 + (sp % 3) * 1.8;
-              ctx.fillStyle = sp % 2 === 0 ? "rgba(253,224,71,0.55)" : "rgba(192,132,252,0.5)";
-              ctx.beginPath();
-              ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-              ctx.fill();
+            if (cinemaParticles) {
+              bokeh.forEach((b) => {
+                const by = (b.y - elapsed * b.vy + H * 10) % H;
+                ctx.fillStyle = "rgba(255,255,255,0.09)";
+                ctx.beginPath();
+                ctx.arc(b.x, by, b.r, 0, Math.PI * 2);
+                ctx.fill();
+              });
+              // V28 INFINITY: Cinematic multi-depth glowing bokeh & gold/violet/cyan sparks
+              for (let sp = 0; sp < 20; sp++) {
+                const sx = ((sp * 89 + Math.sin(elapsed * 1.5 + sp) * 24 + elapsed * (28 + (sp % 4) * 13)) % (W + 40)) - 20;
+                const sy = H - ((elapsed * (52 + (sp % 5) * 20) + sp * 115) % (H + 60));
+                const sr = 2.2 + (sp % 4) * 1.6;
+                ctx.fillStyle =
+                  sp % 3 === 0
+                    ? "rgba(253,224,71,0.62)"
+                    : sp % 3 === 1
+                    ? "rgba(192,132,252,0.52)"
+                    : "rgba(34,211,238,0.48)";
+                ctx.beginPath();
+                ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
             ctx.restore();
 
@@ -3792,28 +3936,95 @@ export default function Home() {
             const linesOut = wrapLines(ctx, shownText, W - 120).slice(0, 3);
             linesOut.forEach((ln, li) => {
               const isHighlight = karaokeEnabled && li === linesOut.length - 1 && activeWord;
+              if (isHighlight && captionStyle === "hormozi") {
+                // V28 INFINITY: Electric kinetic glow backdrop on active spoken phrase
+                const mw = Math.min(W - 96, ctx.measureText(ln).width + 38);
+                ctx.fillStyle = "rgba(250, 204, 21, 0.22)";
+                ctx.beginPath();
+                ctx.roundRect(W / 2 - mw / 2, ty - 42, mw, 54, 16);
+                ctx.fill();
+              }
               if (captionStyle === "hormozi") {
-                ctx.lineWidth = 10;
+                ctx.lineWidth = 11;
                 ctx.strokeStyle = "#000000";
                 ctx.strokeText(ln, W / 2, ty);
+                ctx.shadowColor = isHighlight ? "rgba(253,224,71,0.85)" : "rgba(0,0,0,0.6)";
+                ctx.shadowBlur = isHighlight ? 18 : 6;
                 ctx.fillStyle = isHighlight ? "#fde047" : "#ffffff";
                 ctx.fillText(ln, W / 2, ty);
+                ctx.shadowBlur = 0;
               } else if (captionStyle === "neon") {
                 ctx.shadowColor = isHighlight ? "#f43f5e" : "#22d3ee";
-                ctx.shadowBlur = 18;
+                ctx.shadowBlur = isHighlight ? 24 : 16;
                 ctx.fillStyle = isHighlight ? "#fde047" : "#e0f2fe";
                 ctx.fillText(ln, W / 2, ty);
                 ctx.shadowBlur = 0;
               } else {
                 ctx.fillStyle = isHighlight ? "#fde047" : "#ffffff";
-                ctx.shadowColor = "rgba(0,0,0,0.85)";
-                ctx.shadowBlur = 10;
+                ctx.shadowColor = isHighlight ? "rgba(253,224,71,0.75)" : "rgba(0,0,0,0.85)";
+                ctx.shadowBlur = isHighlight ? 16 : 10;
                 ctx.fillText(ln, W / 2, ty);
                 ctx.shadowBlur = 0;
               }
               ty += captionStyle === "hormozi" ? 56 : 50;
             });
             ctx.restore();
+
+            // V28 INFINITY: LUXURY ANIMATED END-CARD CTA SLAM (Final 2.0 seconds)
+            if (cinemaEndCard && elapsed > mainSec - 2.0 && mainSec > 4) {
+              const ecProg = Math.min(1, (elapsed - (mainSec - 2.0)) / 0.35);
+              const ecEase = 1 - Math.pow(1 - ecProg, 3);
+              const ctaPulse = 1 + Math.sin(elapsed * 10) * 0.04;
+              ctx.save();
+              ctx.globalAlpha = ecEase;
+              const ecGrad = ctx.createLinearGradient(0, H * 0.62, 0, H);
+              ecGrad.addColorStop(0, "rgba(5,4,14,0)");
+              ecGrad.addColorStop(0.35, "rgba(5,4,14,0.88)");
+              ecGrad.addColorStop(1, "rgba(5,4,14,0.97)");
+              ctx.fillStyle = ecGrad;
+              ctx.fillRect(0, H * 0.62, W, H * 0.38);
+
+              const cardW = Math.min(W - 64, 580);
+              const cardX = (W - cardW) / 2;
+              const cardY = H - 245 + (1 - ecEase) * 60;
+              ctx.fillStyle = "rgba(17, 13, 36, 0.92)";
+              ctx.beginPath();
+              ctx.roundRect(cardX, cardY, cardW, 195, 28);
+              ctx.fill();
+              ctx.strokeStyle = "#fde047";
+              ctx.lineWidth = 2.5;
+              ctx.stroke();
+
+              ctx.direction = adLang === "en" ? "ltr" : "rtl";
+              ctx.textAlign = "center";
+              ctx.fillStyle = "#fde047";
+              ctx.font = "900 22px sans-serif";
+              ctx.fillText("★★★★★  4.9/5", W / 2, cardY + 38);
+
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "900 28px sans-serif";
+              ctx.fillText(productName.slice(0, 30), W / 2, cardY + 84);
+
+              ctx.save();
+              ctx.translate(W / 2, cardY + 144);
+              ctx.scale(ctaPulse, ctaPulse);
+              ctx.fillStyle = videoAccent;
+              ctx.shadowColor = videoAccent;
+              ctx.shadowBlur = 22;
+              ctx.beginPath();
+              ctx.roundRect(-180, -28, 360, 56, 28);
+              ctx.fill();
+              ctx.shadowBlur = 0;
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "900 24px sans-serif";
+              ctx.fillText(
+                adLang === "en" ? "👇 TAP LINK IN BIO NOW" : "👇 اضغط على الرابط الآن",
+                0,
+                9
+              );
+              ctx.restore();
+              ctx.restore();
+            }
 
             if (hasVideoWithAudio && !narratorSpeaking && keepClipAudio) {
               ctx.save();
@@ -6005,16 +6216,37 @@ export default function Home() {
               {/* RESULT TAB 3: VIDEO STUDIO + HUMAN VOICEOVER + SMART SCREEN-RECORDING AUDIO MIXER */}
               {resultTab === "video" && (
               <div className="space-y-4">
-                {/* V26 PRO STUDIO OS: 1-TAP MASTER RECIPES + LIVE REAL-TIME INTERACTIVE PREVIEW STAGE */}
+                {/* V28 INFINITY TITANIUM: 1-TAP AI MAGIC DIRECTOR + LIVE STAGE + VISUAL TIMELINE */}
                 <div className="glass-card rounded-3xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-white">
-                      {isEn ? "⚡ Live Studio Preview & 1-Tap Recipes" : "⚡ معاينة حية فورية وقوالب جاهزة بضغطة"}
+                      {isEn ? "⚡ Live Studio Preview & AI Director" : "⚡ معاينة حية فورية + المخرج الذكي V28"}
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-400/30">
                       {videoAspect} • MP4
                     </span>
                   </div>
+
+                  {/* V28 FLAGSHIP: 1-TAP AI MAGIC DIRECTOR AUTO-PILOT */}
+                  <button
+                    type="button"
+                    onClick={runMagicAutoDirector}
+                    disabled={magicDirecting}
+                    className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-amber-500 text-white text-xs font-black pro-sheen titanium-glow active:scale-[0.98] transition disabled:opacity-60"
+                  >
+                    {magicDirecting
+                      ? isEn
+                        ? "⏳ AI Director Working..."
+                        : "⏳ المخرج الذكي شغال على الإعلان..."
+                      : isEn
+                      ? "⚡ 1-Tap AI Magic Director (4-Scene Script + Voice)"
+                      : "⚡ إخراج سحري بضغطة واحدة (سيناريو 4 مشاهد + صوت المذيع)"}
+                  </button>
+                  {magicDirectorMsg && (
+                    <p className="text-[11px] font-bold text-amber-200 bg-amber-500/10 border border-amber-400/30 rounded-xl px-2.5 py-1.5 text-center">
+                      {magicDirectorMsg}
+                    </p>
+                  )}
 
                   {/* 3 One-Tap Master Recipes */}
                   <div className="grid grid-cols-3 gap-1.5">
@@ -6140,14 +6372,116 @@ export default function Home() {
                           {(voiceScript || activeVariant?.title || "").slice(0, 48)}
                         </p>
                       </div>
+                      {/* V28 Live Preview Sparkles */}
+                      {cinemaParticles && (
+                        <>
+                          <span className="spark-float absolute top-14 right-3 text-[10px] pointer-events-none">✨</span>
+                          <span className="spark-float absolute bottom-14 left-3 text-[9px] pointer-events-none">✦</span>
+                        </>
+                      )}
+                      {/* V28 Live End-Card Pill Preview */}
+                      {cinemaEndCard && (
+                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-amber-400/90 text-black text-[7px] font-black whitespace-nowrap shadow">
+                          {isEn ? "★ 4.9 • TAP LINK" : "★ 4.9 • بطاقة ختام"}
+                        </div>
+                      )}
                       {/* Watermark Preview */}
                       {watermarkHandle.trim() && (
-                        <div className="absolute bottom-1.5 inset-x-0 text-center text-[7px] text-white/70 font-bold">
+                        <div className="absolute bottom-1 inset-x-0 text-center text-[7px] text-white/70 font-bold">
                           {watermarkHandle.trim()}
                         </div>
                       )}
                     </div>
                   </div>
+
+                  {/* V28 Cinema Visual FX Quick Toggles */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setCinemaParticles((v) => !v)}
+                      className={`py-1.5 px-2 rounded-xl text-[10.5px] font-extrabold border transition active:scale-95 ${
+                        cinemaParticles
+                          ? "bg-amber-400/20 border-amber-400/50 text-amber-200"
+                          : "bg-white/5 border-white/10 text-white/55"
+                      }`}
+                    >
+                      {isEn ? "✨ Cinema Sparks" : "✨ جزيئات سينمائية"}: {cinemaParticles ? "ON" : "OFF"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCinemaEndCard((v) => !v)}
+                      className={`py-1.5 px-2 rounded-xl text-[10.5px] font-extrabold border transition active:scale-95 ${
+                        cinemaEndCard
+                          ? "bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200"
+                          : "bg-white/5 border-white/10 text-white/55"
+                      }`}
+                    >
+                      {isEn ? "🏆 Luxury End-Card" : "🏆 بطاقة ختام CTA"}: {cinemaEndCard ? "ON" : "OFF"}
+                    </button>
+                  </div>
+
+                  {/* V28 INFINITY: INTERACTIVE VISUAL SCENE TIMELINE STRIP */}
+                  {clips.length > 0 && (
+                    <div className="rounded-2xl bg-black/45 border border-white/10 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10.5px] font-extrabold text-cyan-200">
+                          {isEn
+                            ? `🎞️ Scene Timeline (${clips.length} clips)`
+                            : `🎞️ تايم لاين المشاهد (${clips.length} لقطات — رتّبهم بضغطة)`}
+                        </span>
+                        <span className="text-[10px] font-bold text-emerald-300">
+                          ⏱️ ~{Math.max(8, clips.length * 4)}s
+                        </span>
+                      </div>
+                      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                        {clips.map((cl, ci) => (
+                          <div
+                            key={cl.id}
+                            className="shrink-0 w-24 rounded-xl bg-white/[0.06] border border-white/15 p-1.5 space-y-1"
+                          >
+                            <div className="relative h-14 rounded-lg overflow-hidden bg-black/70 flex items-center justify-center">
+                              {cl.type === "image" ? (
+                                <img src={cl.url} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <span className="text-lg">🎬</span>
+                              )}
+                              <span className="absolute top-1 left-1 px-1.5 py-0.2 rounded bg-black/80 text-[9px] font-black text-amber-300">
+                                #{ci + 1}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => moveClip(ci, -1)}
+                                disabled={ci === 0}
+                                className="flex-1 py-0.5 rounded bg-white/10 text-[10px] disabled:opacity-25"
+                                title="Move earlier"
+                              >
+                                {isEn ? "◀" : "▶"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => moveClip(ci, 1)}
+                                disabled={ci === clips.length - 1}
+                                className="flex-1 py-0.5 rounded bg-white/10 text-[10px] disabled:opacity-25"
+                                title="Move later"
+                              >
+                                {isEn ? "▶" : "◀"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setClips((prev) => prev.filter((c) => c.id !== cl.id))}
+                                className="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[10px] font-bold"
+                                title="Remove"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               {/* V10 HUMAN AI VOICEOVER + CINEMA AUTO-MONTAGE */}
               <div className="rounded-2xl bg-gradient-to-b from-purple-950/40 to-black border border-purple-500/30 p-4 space-y-3.5">
@@ -6210,13 +6544,13 @@ export default function Home() {
                             key={vi}
                             type="button"
                             onClick={() => {
-                              setSelectedVariant(vi);
+                              setSelectedIdx(vi);
                               setVoiceScript(`${vr.title}. ${vr.body} ${vr.cta}`);
                               setVoiceAudioUrl("");
                               voiceBytesRef.current = null;
                             }}
                             className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border shrink-0 transition ${
-                              selectedVariant === vi
+                              selectedIdx === vi
                                 ? "border-amber-400 bg-amber-400/20 text-amber-200"
                                 : "border-white/10 bg-white/5 text-white/60"
                             }`}
@@ -6498,11 +6832,115 @@ export default function Home() {
 
                 {showProTools && (
                 <div className="space-y-3">
+                {/* V28 INFINITY TITANIUM: 4-SCENE AI COMMERCIAL STORYBOARD DIRECTOR + VIRAL AD REMIXER */}
+                <div className="space-y-2.5 rounded-2xl bg-gradient-to-br from-indigo-950/50 via-purple-950/45 to-cyan-950/40 p-3 border border-cyan-400/30">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black text-cyan-200">
+                      {isEn ? "🎬 V28 AI Scene Director (4-Shot Commercial)" : "🎬 المخرج السينمائي AI (سيناريو 4 مشاهد احترافي)"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={runSceneDirector}
+                      disabled={storyboardLoading}
+                      className="px-2.5 py-1 rounded-xl bg-cyan-500/25 border border-cyan-400/50 text-[10px] font-black text-cyan-100 disabled:opacity-50"
+                    >
+                      {storyboardLoading ? "..." : isEn ? "Generate Shots" : "✨ اكتب المشاهد"}
+                    </button>
+                  </div>
+
+                  {storyboard && (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {storyboard.scenes.map((sc, si) => (
+                          <div key={si} className="rounded-xl bg-black/50 border border-white/10 p-2 space-y-0.5">
+                            <div className="flex items-center justify-between text-[10px]">
+                              <span className="font-black text-amber-300">
+                                {sc.time} — {sc.shotTitle}
+                              </span>
+                              <span className="text-cyan-300 font-bold">{sc.onScreenText}</span>
+                            </div>
+                            <p className="text-[10px] text-white/60">🎥 {sc.visualDirection}</p>
+                            <p className="text-[11px] text-white/95 font-medium">🎙️ {sc.voiceLine}</p>
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVoiceScript(storyboard.fullVoiceover);
+                          setVoiceEnabled(true);
+                          setVoiceAudioUrl("");
+                          voiceBytesRef.current = null;
+                        }}
+                        className="w-full py-2 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-100 text-[11px] font-black"
+                      >
+                        {isEn ? "✅ Apply Storyboard Script to Video Studio" : "✅ طبّق سكريبت المخرج على استوديو الفيديو"}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* V28 VIRAL AD SPY & 3x SUPERIOR REMIXER */}
+                  <div className="pt-2 border-t border-white/10 space-y-2">
+                    <span className="block text-[11px] font-black text-fuchsia-200">
+                      {isEn ? "🧬 Viral Ad Spy & 3x Superior Remixer" : "🧬 ناسخ ومطور الإعلانات الفايرال (هندسة عكسية)"}
+                    </span>
+                    <textarea
+                      rows={2}
+                      value={remixSource}
+                      onChange={(e) => setRemixSource(e.target.value)}
+                      placeholder={
+                        isEn
+                          ? "Paste any viral TikTok/Reels ad script here to remix it 3x stronger for your product..."
+                          : "الزق هنا أي إعلان فايرال شفته على تيك توك أو ريلز عشان نعملك 3 نسخ أقوى منه لمنتجك..."
+                      }
+                      className="w-full rounded-xl bg-black/55 border border-white/15 p-2 text-[11px] outline-none focus:border-fuchsia-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={runViralRemixer}
+                      disabled={remixLoading || !remixSource.trim()}
+                      className="w-full py-2 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/50 text-fuchsia-100 text-[11px] font-black disabled:opacity-45"
+                    >
+                      {remixLoading
+                        ? isEn ? "⏳ Dissecting Viral Formula..." : "⏳ جاري تحليل السر النفسي وتوليد 3 نسخ أقوى..."
+                        : isEn ? "🧬 Remix Into 3 Superior Scripts" : "🧬 حلّل واصنع 3 نسخ أقوى لمنتجي"}
+                    </button>
+                    {remixResult && (
+                      <div className="space-y-1.5">
+                        <p className="text-[10.5px] text-amber-200 bg-amber-500/10 border border-amber-400/25 rounded-lg p-2">
+                          💡 {remixResult.viralFormula}
+                        </p>
+                        {remixResult.remixes.map((rm, ri) => (
+                          <div key={ri} className="rounded-xl bg-black/50 border border-white/10 p-2 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10.5px] font-black text-fuchsia-300">{rm.angle}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setVoiceScript(rm.script);
+                                  setVoiceEnabled(true);
+                                  setVoiceAudioUrl("");
+                                  voiceBytesRef.current = null;
+                                }}
+                                className="px-2 py-0.5 rounded-lg bg-emerald-500/25 border border-emerald-400/40 text-[10px] font-bold text-emerald-200"
+                              >
+                                {isEn ? "Use in Video" : "🎬 استخدم في الفيديو"}
+                              </button>
+                            </div>
+                            <p className="text-[10.5px] text-amber-200 font-bold">⚡ {rm.hook}</p>
+                            <p className="text-[10.5px] text-white/85 leading-relaxed">{rm.script}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 {/* V25 SINGULARITY: LIVE SCARCITY TIMER + 5-PLATFORM PACK + OFFER ARCHITECT + COMMENT MAGNET */}
                 <div className="space-y-2.5 rounded-2xl bg-gradient-to-br from-rose-950/40 via-purple-950/40 to-amber-950/30 p-3 border border-rose-400/25">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-extrabold text-rose-200">
-                      {isEn ? "🚀 V25 Agency Power Suite (20 AI Engines)" : "🚀 أدوات الوكالة الخارقة V25 (20 محرك AI)"}
+                      {isEn ? "🚀 V28 Agency Power Suite (22 AI Engines)" : "🚀 أدوات الوكالة الخارقة V28 (22 محرك AI)"}
                     </span>
                     <label className="flex items-center gap-1.5 text-[10px] font-bold text-amber-200 cursor-pointer">
                       <input

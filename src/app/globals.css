@@ -12,30 +12,42 @@ html {
 }
 
 body {
-  background-color: #05040b;
+  background-color: #04030a;
   background-image:
-    radial-gradient(ellipse 80% 50% at 80% -10%, rgba(139, 92, 246, 0.22), transparent 55%),
-    radial-gradient(ellipse 65% 45% at 10% 18%, rgba(6, 182, 212, 0.11), transparent 50%),
-    radial-gradient(ellipse 50% 40% at 50% 100%, rgba(192, 38, 211, 0.10), transparent 55%),
+    radial-gradient(ellipse 85% 52% at 82% -10%, rgba(139, 92, 246, 0.25), transparent 56%),
+    radial-gradient(ellipse 68% 46% at 8% 16%, rgba(6, 182, 212, 0.14), transparent 52%),
+    radial-gradient(ellipse 56% 42% at 50% 102%, rgba(217, 70, 239, 0.13), transparent 58%),
     linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 34px 34px, 34px 34px;
   background-attachment: fixed;
   color: #f8fafc;
 }
 
 .glass-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.025) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.072) 0%, rgba(255, 255, 255, 0.024) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 20px 50px -24px rgba(0, 0, 0, 0.85);
-  backdrop-filter: blur(22px);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 22px 54px -24px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(24px);
+}
+
+.titanium-glow {
+  box-shadow:
+    0 0 0 1px rgba(251, 191, 36, 0.38),
+    0 12px 34px -10px rgba(168, 85, 247, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 @keyframes sheenMove {
   0% { transform: translateX(-140%) skewX(-20deg); }
   100% { transform: translateX(240%) skewX(-20deg); }
+}
+
+@keyframes floatSpark {
+  0%, 100% { transform: translateY(0px) scale(1); opacity: 0.55; }
+  50% { transform: translateY(-6px) scale(1.18); opacity: 1; }
 }
 
 .pro-sheen {
@@ -48,9 +60,13 @@ body {
   position: absolute;
   inset: 0;
   width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  animation: sheenMove 3.6s ease-in-out infinite;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  animation: sheenMove 3.4s ease-in-out infinite;
   pointer-events: none;
+}
+
+.spark-float {
+  animation: floatSpark 2.8s ease-in-out infinite;
 }
 
 .no-scrollbar::-webkit-scrollbar {

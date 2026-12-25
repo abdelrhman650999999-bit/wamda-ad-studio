@@ -6,6 +6,7 @@ import CinemaMontageStudio from "../components/CinemaMontageStudio";
 import TitanPowerSuite from "../components/TitanPowerSuite";
 import LongFormVideoStudio from "../components/LongFormVideoStudio";
 import ScriptToMotionStudio from "../components/ScriptToMotionStudio";
+import VideoCoverTitleStudio from "../components/VideoCoverTitleStudio";
 
 type Variant = {
   title: string;
@@ -535,7 +536,7 @@ export default function Home() {
 
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
-  const [photoStudioTab, setPhotoStudioTab] = useState<"scriptmotion" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("scriptmotion");
+  const [photoStudioTab, setPhotoStudioTab] = useState<"videocover" | "scriptmotion" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("videocover");
   const [socialProofPopups, setSocialProofPopups] = useState(true);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewTick, setPreviewTick] = useState(0);
@@ -4751,21 +4752,32 @@ ${tags}`;
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
         <section className="max-w-xl mx-auto p-4 space-y-4">
-          {/* V36 YOUTUBE SCRIPT-TO-MOTION GRAPHICS + FULL PRO LAB HUB */}
+          {/* V37 AI VIDEO COVER & TITLE + YOUTUBE SCRIPT-TO-MOTION + FULL PRO LAB HUB */}
           <div className="p-1.5 rounded-2xl bg-white/[0.05] border border-white/15 space-y-1.5">
-            <button
-              type="button"
-              onClick={() => setPhotoStudioTab("scriptmotion")}
-              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black transition active:scale-[0.98] ${
-                photoStudioTab === "scriptmotion"
-                  ? "bg-gradient-to-r from-sky-500 via-indigo-500 to-amber-500 text-white shadow-lg"
-                  : "bg-white/[0.04] text-white/75 hover:text-white"
-              }`}
-            >
-              {isEn
-                ? "📜 YouTube Script → Motion Graphics (2–30+ Min)"
-                : "📜 حوّل أي اسكربت → فيديو موشن جرافيك يوتيوب (2–30 دقيقة)"}
-            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPhotoStudioTab("videocover")}
+                className={`py-2.5 px-2 rounded-xl text-[11px] font-black transition active:scale-[0.98] ${
+                  photoStudioTab === "videocover"
+                    ? "bg-gradient-to-r from-red-500 via-rose-500 to-blue-600 text-white shadow-lg"
+                    : "bg-white/[0.04] text-white/75 hover:text-white"
+                }`}
+              >
+                {isEn ? "🖼️ Video Cover + Title" : "🖼️ غلاف + عنوان فيديو"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPhotoStudioTab("scriptmotion")}
+                className={`py-2.5 px-2 rounded-xl text-[11px] font-black transition active:scale-[0.98] ${
+                  photoStudioTab === "scriptmotion"
+                    ? "bg-gradient-to-r from-sky-500 via-indigo-500 to-amber-500 text-white shadow-lg"
+                    : "bg-white/[0.04] text-white/75 hover:text-white"
+                }`}
+              >
+                {isEn ? "📜 Script → Motion" : "📜 اسكربت → موشن"}
+              </button>
+            </div>
           <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
@@ -4836,6 +4848,12 @@ ${tags}`;
           </div>
 
           </div>
+
+          {photoStudioTab === "videocover" && (
+            <StudioErrorBoundary>
+              <VideoCoverTitleStudio isEn={isEn} adLang={adLang} dialect={dialect} />
+            </StudioErrorBoundary>
+          )}
 
           {photoStudioTab === "scriptmotion" && (
             <StudioErrorBoundary>

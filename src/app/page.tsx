@@ -16,6 +16,15 @@ type ThemeKey = "neon" | "gold" | "fire" | "clean";
 type SceneKey = "marble" | "neon" | "nature" | "apple" | "volcano";
 type TabKey = "studio" | "photoshoot" | "cracker" | "vault" | "pricing";
 type PosterFormat = "story" | "post" | "square";
+type DialectKey = "egyptian" | "gulf" | "msa" | "levantine";
+type ViralHook = { type: string; text: string };
+
+const DIALECTS: Array<{ id: DialectKey; label: string }> = [
+  { id: "egyptian", label: "🇪🇬 مصري بيّاع" },
+  { id: "gulf", label: "🇸🇦 خليجي فخم" },
+  { id: "msa", label: "📰 فصحى راقية" },
+  { id: "levantine", label: "🇱🇧 شامي جذاب" },
+];
 type PlanTier = "starter" | "pro" | "agency" | "lifetime";
 type ActivePlan = {
   tier: PlanTier;
@@ -289,6 +298,11 @@ export default function Home() {
   );
   const [platform, setPlatform] = useState("TikTok");
   const [angle, setAngle] = useState("عرض لا يُفوّت");
+  const [dialect, setDialect] = useState<DialectKey>("egyptian");
+  const [hooksLoading, setHooksLoading] = useState(false);
+  const [hooksError, setHooksError] = useState("");
+  const [viralHooks, setViralHooks] = useState<ViralHook[]>([]);
+  const [landingReadyMsg, setLandingReadyMsg] = useState("");
   const [clips, setClips] = useState<MediaClip[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -578,6 +592,8 @@ export default function Home() {
     setResult(item.result);
     setSelectedIdx(0);
     setCampaignPlan(null);
+    setViralHooks([]);
+    setHooksError("");
     const scriptText = (item.result.videoScript || []).map((s) => s.text).join(" . ");
     setVoiceScript(stripForSpeech(scriptText || item.result.variants?.[0]?.title || ""));
     setTab("studio");
@@ -644,7 +660,7 @@ export default function Home() {
       const res = await fetch("/api/generate-ad", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, offer, platform, angle }),
+        body: JSON.stringify({ productName, offer, platform, angle, dialect }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "فشل توليد الإعلان");
@@ -680,6 +696,147 @@ export default function Home() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const generateViralHooks = async () => {
+    setHooksLoading(true);
+    setHooksError("");
+    try {
+      const res = await fetch("/api/viral-hooks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, platform, dialect }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر توليد الهوكات");
+      setViralHooks(Array.isArray(data.hooks) ? data.hooks : []);
+    } catch (err: unknown) {
+      setHooksError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+    } finally {
+      setHooksLoading(false);
+    }
+  };
+
+  const applyViralHook = (hookText: string) => {
+    if (!result) return;
+    const nextVariants = result.variants.map((v, i) =>
+      i === selectedIdx ? { ...v, title: hookText } : v
+    );
+    const nextScript = (result.videoScript || []).map((s, i) =>
+      i === 0 ? { ...s, text: hookText } : s
+    );
+    setResult({ variants: nextVariants, videoScript: nextScript });
+    const fullSpeech = nextScript.map((s) => s.text).join(" . ");
+    setVoiceScript(stripForSpeech(fullSpeech || hookText));
+    voiceBytesRef.current = null;
+    setVoiceAudioUrl("");
+  };
+
+  const downloadLandingPage = async () => {
+    if (!activeVariant) return;
+    const t = THEMES[theme];
+    const accent = brandColor || t.accent;
+    let heroImgData = "";
+    const firstImg = clips.find((c) => c.type === "image");
+    if (firstImg) {
+      heroImgData = await new Promise<string>((resolve) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = () => {
+          const maxW = 900;
+          const sc = Math.min(1, maxW / im.naturalWidth);
+          const c = document.createElement("canvas");
+          c.width = Math.round(im.naturalWidth * sc);
+          c.height = Math.round(im.naturalHeight * sc);
+          const cx = c.getContext("2d");
+          if (cx) {
+            cx.drawImage(im, 0, 0, c.width, c.height);
+            resolve(c.toDataURL("image/jpeg", 0.85));
+          } else {
+            resolve("");
+          }
+        };
+        im.onerror = () => resolve("");
+        im.src = firstImg.url;
+      });
+    }
+
+    const esc = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const ctaHref = cleanLink || `https://wa.me/${ownerWhatsApp.replace(/[^0-9]/g, "")}`;
+    const bulletsHtml = (result?.videoScript || [])
+      .map(
+        (s) =>
+          `<div class="card"><div class="tag">${esc(s.label)}</div><p>${esc(s.text)}</p></div>`
+      )
+      .join("");
+
+    const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(productName)}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, 'Cairo', sans-serif; background: linear-gradient(160deg, ${t.bg1}, ${t.bg2}); color: #fff; min-height: 100vh; padding-bottom: 96px; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .logo { width: 52px; height: 52px; border-radius: 14px; object-fit: contain; background: rgba(255,255,255,0.08); padding: 6px; border: 1px solid rgba(255,255,255,0.18); }
+  .timer { background: ${accent}; color: #fff; font-weight: 800; font-size: 13px; padding: 8px 14px; border-radius: 999px; }
+  .hero { text-align: center; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 24px; padding: 22px 18px; margin-bottom: 16px; }
+  .hero img { width: 100%; max-height: 360px; object-fit: cover; border-radius: 18px; margin-bottom: 16px; }
+  .offer { display: inline-block; background: rgba(255,255,255,0.12); color: ${t.badge}; font-weight: 800; font-size: 13px; padding: 6px 14px; border-radius: 999px; margin-bottom: 12px; }
+  h1 { font-size: 26px; line-height: 1.35; margin-bottom: 12px; }
+  .body-txt { font-size: 15px; line-height: 1.7; color: rgba(255,255,255,0.85); margin-bottom: 18px; }
+  .btn { display: block; width: 100%; text-align: center; background: ${accent}; color: #fff; text-decoration: none; font-weight: 900; font-size: 17px; padding: 15px; border-radius: 16px; box-shadow: 0 12px 30px rgba(0,0,0,0.35); }
+  .cards { display: grid; gap: 12px; margin-top: 16px; }
+  .card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 14px; }
+  .tag { color: ${t.badge}; font-size: 12px; font-weight: 800; margin-bottom: 6px; }
+  .card p { font-size: 14px; line-height: 1.6; color: rgba(255,255,255,0.9); }
+  .sticky { position: fixed; bottom: 0; inset-inline: 0; background: rgba(7,5,16,0.92); backdrop-filter: blur(10px); padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.12); }
+  .sticky .btn { max-width: 560px; margin: 0 auto; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      ${brandLogo ? `<img src="${brandLogo}" class="logo" alt="Logo" />` : `<div style="font-weight:900;font-size:16px">✦ ${esc(productName.slice(0, 24))}</div>`}
+      <div class="timer">⏳ العرض ينتهي خلال: <span id="cd">14:59</span></div>
+    </div>
+    <div class="hero">
+      ${heroImgData ? `<img src="${heroImgData}" alt="${esc(productName)}" />` : ""}
+      ${offer ? `<div class="offer">🔥 ${esc(offer)}</div>` : ""}
+      <h1>${esc(activeVariant.title)}</h1>
+      <p class="body-txt">${esc(activeVariant.body)}</p>
+      <a class="btn" href="${esc(ctaHref)}" target="_blank" rel="noreferrer">${esc(activeVariant.cta)} ←</a>
+    </div>
+    <div class="cards">${bulletsHtml}</div>
+  </div>
+  <div class="sticky">
+    <a class="btn" href="${esc(ctaHref)}" target="_blank" rel="noreferrer">⚡ ${esc(activeVariant.cta)}</a>
+  </div>
+  <script>
+    var sec = 899;
+    setInterval(function () {
+      if (sec > 0) sec--;
+      var m = String(Math.floor(sec / 60)).padStart(2, "0");
+      var s = String(sec % 60).padStart(2, "0");
+      var el = document.getElementById("cd");
+      if (el) el.textContent = m + ":" + s;
+    }, 1000);
+  </script>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `wamda-landing-${Date.now()}.html`;
+    a.click();
+    setLandingReadyMsg("✅ تم تحميل صفحة الهبوط الجاهزة!");
+    setTimeout(() => setLandingReadyMsg(""), 3000);
   };
 
   const generateCampaignPlan = async () => {
@@ -1696,7 +1853,7 @@ export default function Home() {
               ✦
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V12</h1>
+              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V13</h1>
               <p className="text-xs text-white/60">
                 {activePlan && isPro
                   ? activePlan.remaining === null
@@ -2476,6 +2633,26 @@ export default function Home() {
               </select>
             </div>
 
+            <div className="space-y-1">
+              <p className="text-[11px] font-bold text-white/65">🌍 لهجة الإعلان والجمهور المستهدف:</p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {DIALECTS.map((d) => (
+                  <button
+                    type="button"
+                    key={d.id}
+                    onClick={() => setDialect(d.id)}
+                    className={`py-2 px-1 rounded-xl text-[10px] font-bold border truncate ${
+                      dialect === d.id
+                        ? "bg-purple-600 border-purple-400 text-white"
+                        : "bg-white/5 border-white/10 text-white/70"
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {error && <p className="text-xs text-rose-400">{error}</p>}
 
             <button
@@ -2550,7 +2727,65 @@ export default function Home() {
                       ⬜ مربع 1:1
                     </button>
                   </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      onClick={downloadLandingPage}
+                      className="py-2.5 rounded-xl bg-gradient-to-r from-amber-500/30 to-orange-500/30 border border-amber-400/40 text-amber-200 text-[11px] font-bold"
+                    >
+                      {landingReadyMsg || "🌐 صفحة هبوط جاهزة HTML"}
+                    </button>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(
+                        `${activeVariant.title}\n\n${activeVariant.body}\n\n${activeVariant.cta}${
+                          cleanLink ? `\n👇 ${cleanLink}` : ""
+                        }`
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-center py-2.5 rounded-xl bg-emerald-600/30 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold"
+                    >
+                      📲 مشاركة على واتساب
+                    </a>
+                  </div>
                 </div>
+              </div>
+
+              {/* V13 VIRAL HOOKS FACTORY (10 SCROLL-STOPPING HOOKS) */}
+              <div className="rounded-2xl bg-gradient-to-b from-rose-950/35 to-black border border-rose-500/30 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-sm">🔥 مصنع 10 هوكات فيرال (أول 3 ثواني)</h3>
+                  <button
+                    onClick={generateViralHooks}
+                    disabled={hooksLoading}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 text-xs font-bold shrink-0 disabled:opacity-50"
+                  >
+                    {hooksLoading ? "⏳ جاري التوليد..." : "⚡ ولّد 10 هوكات"}
+                  </button>
+                </div>
+                {hooksError && <p className="text-xs text-rose-400">⚠️ {hooksError}</p>}
+                {viralHooks.length > 0 && (
+                  <div className="space-y-2 max-h-72 overflow-y-auto">
+                    {viralHooks.map((h, i) => (
+                      <div
+                        key={i}
+                        className="bg-black/45 p-2.5 rounded-xl border border-white/10 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 font-bold">
+                            #{i + 1} • {h.type}
+                          </span>
+                          <button
+                            onClick={() => applyViralHook(h.text)}
+                            className="text-[10px] px-2.5 py-1 rounded-lg bg-purple-600 font-bold"
+                          >
+                            ⚡ طبّق في الإعلان والفيديو
+                          </button>
+                        </div>
+                        <p className="text-xs text-white/90 font-bold leading-relaxed">{h.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* V10 CAMPAIGN STRATEGIST */}

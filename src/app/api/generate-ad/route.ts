@@ -1,23 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { supabaseAdmin } from "@/lib/supabase";
+
+const DIALECT_GUIDES: Record<string, string> = {
+  egyptian: "اللهجة المصرية العامية البيّاعة القريبة للناس في مصر (طبيعية، سريعة، ومقنعة بدون تكلف)",
+  gulf: "اللهجة الخليجية الراقية الموجهة لسوق السعودية والإمارات والكويت (واثقة، فخمة، وقوية الإقناع)",
+  msa: "العربية الفصحى العصرية الراقية السلسة المناسبة لجميع الدول العربية",
+  levantine: "اللهجة الشامية الجذابة القريبة لجمهور الأردن ولبنان وسوريا",
+};
 
 export async function POST(req: NextRequest) {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
-        { error: "مفتاح GEMINI_API_KEY غير مضاف في ملف .env.local" },
+        { error: "مفتاح GEMINI_API_KEY غير مضبوط على السيرفر" },
         { status: 500 }
       );
     }
 
     const body = await req.json();
-    const { productName, offer, platform, angle, imageBase64, imageMimeType, userId } = body;
+    const { productName, offer, platform, angle, dialect } = body;
 
     if (!productName) {
       return NextResponse.json({ error: "اسم المنتج مطلوب" }, { status: 400 });
     }
+
+    const dialectInstruction =
+      DIALECT_GUIDES[String(dialect || "egyptian")] || DIALECT_GUIDES.egyptian;
 
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({
@@ -31,6 +40,7 @@ export async function POST(req: NextRequest) {
 - العرض الترويجي: ${offer || "عرض خاص لفترة محدودة"}
 - المنصة المستهدفة: ${platform || "TikTok"}
 - الزاوية البيعية: ${angle || "حل مشكلة فوري"}
+- اللهجة المطلوبة بدقة: ${dialectInstruction}
 
 أرجع النتيجة بصيغة JSON مطابقة تماماً لهذا الهيكل بدون أي نص إضافي:
 {
@@ -39,9 +49,9 @@ export async function POST(req: NextRequest) {
       "title": "عنوان خاطف قصير (أقل من 9 كلمات)",
       "body": "نص إعلاني مقنع (جملتان كحد أقصى)",
       "cta": "نص زر الدعوة للشراء (3 إلى 5 كلمات)",
-      "score": 94,
-      "ctr": "4.8%",
-      "roas": "4.3x"
+      "score": 95,
+      "ctr": "5.1%",
+      "roas": "4.6x"
     }
   ],
   "videoScript": [
@@ -50,34 +60,12 @@ export async function POST(req: NextRequest) {
     { "time": "10 - 15 ث", "label": "الدعوة للشراء", "text": "..." }
   ]
 }
-ملاحظة: أنشئ 3 عناصر داخل مصفوفة variants بأفكار مختلفة لاختبار A/B.`;
+ملاحظة: أنشئ 3 عناصر داخل مصفوفة variants بأفكار وزوايا مختلفة تماماً لاختبار A/B، والتزم باللهجة المطلوبة في كل النصوص والسكريبت.`;
 
-    const parts: Array<string | { inlineData: { data: string; mimeType: string } }> = [prompt];
-    if (imageBase64 && imageMimeType) {
-      parts.push({
-        inlineData: {
-          data: imageBase64,
-          mimeType: imageMimeType,
-        },
-      });
-    }
-
-    const result = await model.generateContent(parts);
-    const rawText = result.response.text();
-    const parsed = JSON.parse(rawText);
-
-    // حفظ الحملة في Supabase تلقائياً في حال ربط قاعدة البيانات
-    if (supabaseAdmin && userId) {
-      await supabaseAdmin.from("ad_campaigns").insert({
-        user_id: userId,
-        product_name: productName,
-        offer: offer || "",
-        platform: platform || "TikTok",
-        angle: angle || "problem",
-        variants: parsed.variants,
-        video_script: parsed.videoScript,
-      });
-    }
+    const result = await model.generateContent(prompt);
+    const rawText = result.response.text().trim();
+    const cleaned = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+    const parsed = JSON.parse(cleaned);
 
     return NextResponse.json(parsed);
   } catch (err: unknown) {

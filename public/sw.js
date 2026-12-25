@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v41-facebook-reels-mp4-fix";
+const CACHE_NAME = "wamda-pro-v43-ultra-cinema-animation";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

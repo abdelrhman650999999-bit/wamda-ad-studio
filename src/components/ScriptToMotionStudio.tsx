@@ -1,6 +1,15 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
+import { exportStandardMp4WithWebCodecs } from "../lib/standardMp4Encoder";
+import {
+  applyCinemaCamera,
+  drawKaraokeSubtitles,
+  drawLiveVoiceWaveform,
+  drawMotionParallaxFx,
+  drawProGlassCard,
+  drawStudioVignette,
+} from "../lib/cinemaVisualFx";
 import {
   CharacterType,
   CharacterPose,
@@ -370,7 +379,7 @@ async function patchMp4Duration(blob: Blob, durationSec: number): Promise<Blob> 
 }
 
 // Pure Procedural Motion Whoosh + Pop SFX (ZERO MUSIC!)
-function playMotionCue(ctx: AudioContext, dest: AudioNode, when: number) {
+function playMotionCue(ctx: BaseAudioContext, dest: AudioNode, when: number) {
   try {
     const dur = 0.24;
     const count = Math.floor(ctx.sampleRate * dur);
@@ -825,6 +834,9 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     ctx.fillStyle = rad;
     ctx.fillRect(0, 0, W, H);
 
+    // 1A. V43 After-Effects 3-Layer Parallax Particles & Volumetric Light Beams
+    drawMotionParallaxFx(ctx, W, H, globalSec, th.accent, th.accent2, th.isLight);
+
     // 1B. V38 Cinema Background Photo (if photoMode === "bgCinema")
     const sceneImg = getCachedImage(sc.photoDataUrl);
     const pMode: PhotoDisplayMode = sc.photoMode || "sideCard";
@@ -832,9 +844,9 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       drawPhotoOverlay(ctx, sceneImg, W, H, "bgCinema", localP, enterP, exitP, th.accent, th.accent2, isWide, isRtl, globalSec);
     }
 
-    // 2. Top Global Progress Bar + Channel Handle
-    const padX = Math.round(W * 0.05);
-    const topY = Math.round(H * 0.036);
+    // 2. Top Global Progress Bar + Channel Handle (Reels 9:16 Safe-Zone Margins!)
+    const padX = Math.round(W * (isWide ? 0.05 : 0.075));
+    const topY = Math.round(H * (isWide ? 0.036 : 0.058));
     drawRoundRect(ctx, padX, topY, W - padX * 2, 6, 3);
     ctx.fillStyle = th.isLight ? "rgba(15,23,42,0.14)" : "rgba(255,255,255,0.15)";
     ctx.fill();
@@ -849,6 +861,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     ctx.fillText(channelHandle.slice(0, 26), padX, topY + 26);
     ctx.textAlign = "right";
     ctx.fillText(`${sc.kicker}  •  ${sIdx + 1}/${list.length}`, W - padX, topY + 26);
+    drawLiveVoiceWaveform(ctx, W / 2, topY + 26, th.accent, globalSec, !th.isLight);
 
     // 3. Main Animated Motion Graphics Stage (auto-adapts width when Side Photo Card is active!)
     const hasSidePhoto = Boolean(sceneImg && sceneImg.complete && sceneImg.naturalWidth > 0 && pMode === "sideCard");
@@ -861,7 +874,8 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
 
     ctx.save();
     ctx.globalAlpha = clamp01(enterP * 1.4) * exitP;
-    const slideOff = (1 - easeOutCubic(enterP)) * 36;
+    applyCinemaCamera(ctx, W, H, localT, sDur, sIdx);
+    const slideOff = (1 - easeOutCubic(enterP)) * 28;
     ctx.translate(0, slideOff);
 
     // Scene Headline at Top of Stage
@@ -884,14 +898,41 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       const cy = bodyTop + bodyH * 0.46;
       const ringR = Math.min(stageW, bodyH) * 0.36;
 
+      // Soft radial glow halo behind hero stat
+      const hGlow = ctx.createRadialGradient(cx, cy, ringR * 0.15, cx, cy, ringR * 1.35);
+      hGlow.addColorStop(0, `${th.accent}38`);
+      hGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = hGlow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR * 1.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer dashed orbital ring + orbiting glowing satellite
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(globalSec * 0.6);
+      ctx.rotate(globalSec * 0.65);
       ctx.strokeStyle = th.accent;
       ctx.lineWidth = 6;
       ctx.setLineDash([28, 16]);
       ctx.beginPath();
       ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = th.accent2;
+      ctx.beginPath();
+      ctx.arc(ringR, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Inner counter-rotating precision ring
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-globalSec * 0.9);
+      ctx.strokeStyle = `${th.accent2}88`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 18]);
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR * 0.82, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
@@ -910,12 +951,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
 
     // LAYOUT 2: ANIMATED 4-BAR INFOGRAPHIC CHART
     else if (sc.layout === "barChart") {
-      drawRoundRect(ctx, stageX, bodyTop, stageW, bodyH, 26);
-      ctx.fillStyle = th.card;
-      ctx.fill();
-      ctx.strokeStyle = `${th.accent}55`;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      drawProGlassCard(ctx, stageX, bodyTop, stageW, bodyH, 26, th.card, `${th.accent}77`, globalSec, 0.2, th.isLight);
 
       const vals = sc.chartValues && sc.chartValues.length >= 4 ? sc.chartValues : [30, 56, 78, 96];
       const padIn = 46;
@@ -960,12 +996,20 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
 
         ctx.save();
         ctx.globalAlpha = sp * exitP;
-        drawRoundRect(ctx, bx, by, boxW, boxH, 22);
-        ctx.fillStyle = th.card;
-        ctx.fill();
-        ctx.strokeStyle = i === 2 ? th.accent2 : th.accent;
-        ctx.lineWidth = 3;
-        ctx.stroke();
+        drawProGlassCard(ctx, bx, by, boxW, boxH, 22, th.card, i === 2 ? th.accent2 : th.accent, globalSec, i * 0.5, th.isLight);
+        if (i < 2 && sp > 0.6) {
+          ctx.strokeStyle = th.accent2;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          if (isWide) {
+            ctx.moveTo(bx + boxW + 2, by + boxH / 2);
+            ctx.lineTo(bx + boxW + gap - 2, by + boxH / 2);
+          } else {
+            ctx.moveTo(bx + boxW / 2, by + boxH + 2);
+            ctx.lineTo(bx + boxW / 2, by + boxH + gap - 2);
+          }
+          ctx.stroke();
+        }
 
         // Step Number Circle
         ctx.beginPath();
@@ -1000,12 +1044,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       for (let i = 0; i < 2; i++) {
         const cx = isWide ? stageX + i * (cardW + gap) : stageX;
         const cy = isWide ? bodyTop + bodyH * 0.1 : bodyTop + i * (cardH + gap);
-        drawRoundRect(ctx, cx, cy, cardW, cardH, 26);
-        ctx.fillStyle = th.card;
-        ctx.fill();
-        ctx.strokeStyle = sides[i].color;
-        ctx.lineWidth = 3.5;
-        ctx.stroke();
+        drawProGlassCard(ctx, cx, cy, cardW, cardH, 26, th.card, sides[i].color, globalSec, i * 0.8, th.isLight);
 
         ctx.font = `900 ${Math.round(Math.min(W, H) * 0.03)}px "Cairo", "Inter", sans-serif`;
         ctx.fillStyle = sides[i].color;
@@ -1024,12 +1063,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
 
     // LAYOUT 5: EDITORIAL QUOTE SPOTLIGHT
     else if (sc.layout === "quoteSpotlight") {
-      drawRoundRect(ctx, stageX + stageW * 0.05, bodyTop + 18, stageW * 0.9, bodyH - 36, 32);
-      ctx.fillStyle = th.card;
-      ctx.fill();
-      ctx.strokeStyle = th.accent2;
-      ctx.lineWidth = 3;
-      ctx.stroke();
+      drawProGlassCard(ctx, stageX + stageW * 0.05, bodyTop + 18, stageW * 0.9, bodyH - 36, 32, th.card, th.accent2, globalSec, 0.4, th.isLight);
 
       ctx.font = `900 ${Math.round(Math.min(W, H) * 0.09)}px serif`;
       ctx.fillStyle = th.accent2;
@@ -1055,9 +1089,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         const ry = bodyTop + 12 + i * (rowH + 16);
         ctx.save();
         ctx.globalAlpha = bp * exitP;
-        drawRoundRect(ctx, stageX, ry, stageW, rowH, 20);
-        ctx.fillStyle = th.card;
-        ctx.fill();
+        drawProGlassCard(ctx, stageX, ry, stageW, rowH, 20, th.card, `${th.accent}66`, globalSec, i * 0.45, th.isLight);
         ctx.fillStyle = th.accent;
         ctx.fillRect(isRtl ? stageX + stageW - 10 : stageX, ry + 14, 10, rowH - 28);
 
@@ -1110,28 +1142,10 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       ctx.restore();
     }
 
-    // 4. Synced Bottom Subtitles
+    // 4. Studio Vignette + Viral Karaoke Word-Highlight Subtitles (Reels Safe-Zone)
+    drawStudioVignette(ctx, W, H, !th.isLight);
     if (subtitlesOn && sc.narration.trim()) {
-      const sub = getSubtitleWindow(sc.narration, localP);
-      if (sub) {
-        const sf = Math.round(Math.min(W, H) * (isWide ? 0.038 : 0.042));
-        ctx.save();
-        ctx.font = `900 ${sf}px "Cairo", "Inter", sans-serif`;
-        ctx.direction = isRtl ? "rtl" : "ltr";
-        const sLines = wrapLines(ctx, sub, W * 0.88, 2);
-        const bh = sLines.length * (sf * 1.32) + 24;
-        const by = H - bh - Math.round(H * 0.036);
-        drawRoundRect(ctx, padX, by, W - padX * 2, bh, 18);
-        ctx.fillStyle = "rgba(0,0,0,0.8)";
-        ctx.fill();
-        ctx.fillStyle = "#fde68a";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        for (let i = 0; i < sLines.length; i++) {
-          ctx.fillText(sLines[i], W / 2, by + 12 + i * (sf * 1.3));
-        }
-        ctx.restore();
-      }
+      drawKaraokeSubtitles(ctx, sc.narration, localP, W, H, th.accent2, isRtl, isWide);
     }
 
     ctx.restore();
@@ -1313,6 +1327,39 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
 
       renderMotionScene(ctx, W, H, 0, syncedList);
 
+      // V42: Standard Non-Fragmented Fast-Start ISO MP4 (100% Facebook Reels / Instagram / TikTok / YouTube compatible!)
+      const fastStd = await exportStandardMp4WithWebCodecs({
+        canvas: outCv,
+        width: W,
+        height: H,
+        fps: 25,
+        totalDurSec: totalExportDur,
+        renderFrame: (t) => renderMotionScene(ctx, W, H, t, syncedList),
+        voiceClips,
+        sfxOffsets,
+        sfxEnabled,
+        playSfx: playMotionCue,
+        onProgress: (p) => setExportProgress(p),
+        shouldAbort: () => abortExportRef.current,
+      });
+
+      if (fastStd) {
+        setExportedUrl(URL.createObjectURL(fastStd.blob));
+        setExportedExt("mp4");
+        setExportProgress(100);
+        setExportMsg(
+          audioMode === "ai" && voicedCount < syncedList.length
+            ? isEn
+              ? `⚠️ Exported Standard Reels MP4 (${formatClock(fastStd.durationSec)}) — voiced ${voicedCount}/${syncedList.length} scenes.`
+              : `⚠️ تم تصدير MP4 قياسي (${formatClock(fastStd.durationSec)}) بصوت ${voicedCount} من ${syncedList.length} مشاهد.`
+            : isEn
+            ? `✅ Reels-Ready Standard MP4 (${formatClock(fastStd.durationSec)} • ${voicedCount}/${syncedList.length} voiced, Zero Music)!`
+            : `✅ فيديو موشن MP4 قياسي جاهز لريلز فيسبوك ويوتيوب 100% (${formatClock(fastStd.durationSec)} — بدون موسيقى)!`
+        );
+        return;
+      }
+
+      // Fallback to MediaRecorder if device lacks WebCodecs
       const vStream = outCv.captureStream(25);
       const combined = new MediaStream([...vStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
       const mimes = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];

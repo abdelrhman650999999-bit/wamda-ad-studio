@@ -1,6 +1,14 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
+import { exportStandardMp4WithWebCodecs } from "../lib/standardMp4Encoder";
+import {
+  applyCinemaCamera,
+  drawKaraokeSubtitles,
+  drawLiveVoiceWaveform,
+  drawStudioVignette,
+  drawWhiteboardStudioAura,
+} from "../lib/cinemaVisualFx";
 import {
   DoodleKey,
   WhiteboardMood,
@@ -288,7 +296,7 @@ async function patchMp4Duration(blob: Blob, durationSec: number): Promise<Blob> 
 }
 
 // Procedural Realistic Marker Scribble SFX (ZERO MUSIC!)
-function playMarkerScribbleSfx(ctx: AudioContext, dest: AudioNode, when: number) {
+function playMarkerScribbleSfx(ctx: BaseAudioContext, dest: AudioNode, when: number) {
   try {
     const dur = 0.52;
     const count = Math.floor(ctx.sampleRate * dur);
@@ -596,9 +604,9 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, W - 10, H - 10);
 
-    // 2. Top Progress Bar + Channel Handle
-    const padX = Math.round(W * 0.05);
-    const topY = Math.round(H * 0.036);
+    // 2. Top Progress Bar + Channel Handle (Reels 9:16 Safe-Zone Margins!)
+    const padX = Math.round(W * (isWide ? 0.05 : 0.075));
+    const topY = Math.round(H * (isWide ? 0.036 : 0.058));
     drawRoundRect(ctx, padX, topY, W - padX * 2, 6, 3);
     ctx.fillStyle = th.isDark ? "rgba(255,255,255,0.15)" : "rgba(15,23,42,0.12)";
     ctx.fill();
@@ -613,9 +621,11 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     ctx.fillText(channelHandle.slice(0, 24), padX, topY + 26);
     ctx.textAlign = "right";
     ctx.fillText(`${sIdx + 1} / ${list.length}`, W - padX, topY + 26);
+    drawLiveVoiceWaveform(ctx, W / 2, topY + 26, moodAccent, globalSec, th.isDark);
 
     ctx.save();
     ctx.globalAlpha = exitAlpha;
+    applyCinemaCamera(ctx, W, H, localT, sDur, sIdx);
 
     // 3. Animated Drawing Phases inside Scene
     // Phase A (0.0 -> 2.1s): Progressive Hand-Drawn Doodle
@@ -633,6 +643,24 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     const doodleCx = isWide ? (isRtl ? W * 0.25 : W * 0.75) : W * 0.5;
     const doodleCy = isWide ? H * 0.48 : H * 0.3;
     const doodleSize = Math.round(Math.min(W, H) * (isWide ? 0.44 : 0.36));
+
+    // V43: Studio Watercolor Aura + Sketchy Double Ring + Living Sparkles + Curved Arrow
+    const arrowTargetX = isWide ? (isRtl ? W * 0.49 : W * 0.51) : W * 0.5;
+    const arrowTargetY = isWide ? H * 0.28 : H * 0.49;
+    drawWhiteboardStudioAura(
+      ctx,
+      doodleCx,
+      doodleCy,
+      doodleSize,
+      doodleP,
+      moodAccent,
+      th.ink,
+      globalSec,
+      th.isDark,
+      arrowTargetX,
+      arrowTargetY,
+      isWide
+    );
 
     // Optional Pinned Polaroid Photo if uploaded for this scene, otherwise Progressive Hand-Drawn Doodle!
     const pinnedImg = getCachedImg(sc.photoDataUrl);
@@ -804,28 +832,10 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
 
     ctx.restore(); // end exitAlpha
 
-    // 8. Synced Subtitles at Bottom
+    // 8. Studio Vignette + Viral Karaoke Word-Highlight Subtitles (Reels Safe-Zone)
+    drawStudioVignette(ctx, W, H, th.isDark);
     if (subtitlesOn && sc.narration.trim()) {
-      const sub = getSubtitleWindow(sc.narration, localP);
-      if (sub) {
-        const sf = Math.round(Math.min(W, H) * (isWide ? 0.036 : 0.04));
-        ctx.save();
-        ctx.font = `900 ${sf}px "Cairo", "Inter", sans-serif`;
-        ctx.direction = isRtl ? "rtl" : "ltr";
-        const sLines = wrapLines(ctx, sub, W * 0.88, 2);
-        const bh = sLines.length * (sf * 1.32) + 22;
-        const by = H - bh - Math.round(H * 0.034);
-        drawRoundRect(ctx, padX, by, W - padX * 2, bh, 16);
-        ctx.fillStyle = "rgba(15,23,42,0.88)";
-        ctx.fill();
-        ctx.fillStyle = "#fde68a";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        for (let i = 0; i < sLines.length; i++) {
-          ctx.fillText(sLines[i], W / 2, by + 11 + i * (sf * 1.3));
-        }
-        ctx.restore();
-      }
+      drawKaraokeSubtitles(ctx, sc.narration, localP, W, H, moodAccent, isRtl, isWide);
     }
 
     ctx.restore();
@@ -1004,6 +1014,39 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       // Pre-render Frame 0 so video stream starts clean
       renderWhiteboardFrame(ctx, W, H, 0, syncedList);
 
+      // V42: Standard Non-Fragmented Fast-Start ISO MP4 (100% Facebook Reels / Instagram / TikTok / YouTube compatible!)
+      const fastStd = await exportStandardMp4WithWebCodecs({
+        canvas: outCv,
+        width: W,
+        height: H,
+        fps: 25,
+        totalDurSec: totalExportDur,
+        renderFrame: (t) => renderWhiteboardFrame(ctx, W, H, t, syncedList),
+        voiceClips,
+        sfxOffsets,
+        sfxEnabled,
+        playSfx: playMarkerScribbleSfx,
+        onProgress: (p) => setExportProgress(p),
+        shouldAbort: () => abortExportRef.current,
+      });
+
+      if (fastStd) {
+        setExportedUrl(URL.createObjectURL(fastStd.blob));
+        setExportedExt("mp4");
+        setExportProgress(100);
+        setExportMsg(
+          audioMode === "ai" && voicedCount < syncedList.length
+            ? isEn
+              ? `⚠️ Exported Standard Reels MP4 (${formatClock(fastStd.durationSec)}) — voiced ${voicedCount}/${syncedList.length} scenes.`
+              : `⚠️ تم تصدير MP4 قياسي (${formatClock(fastStd.durationSec)}) بصوت ${voicedCount} من ${syncedList.length} مشاهد.`
+            : isEn
+            ? `✅ Reels-Ready Standard MP4 (${formatClock(fastStd.durationSec)} • ${voicedCount}/${syncedList.length} voiced, Zero Music)!`
+            : `✅ فيديو MP4 قياسي جاهز لريلز فيسبوك ويوتيوب 100% (${formatClock(fastStd.durationSec)} — بدون موسيقى)!`
+        );
+        return;
+      }
+
+      // Fallback to MediaRecorder if device lacks WebCodecs
       const vStream = outCv.captureStream(25);
       const combined = new MediaStream([...vStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
       const mimes = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];

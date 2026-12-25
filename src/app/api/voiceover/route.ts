@@ -45,16 +45,87 @@ function ensureWav(raw: Uint8Array): Uint8Array {
   return out;
 }
 
+// Split Arabic/English text cleanly into <= 170-char chunks at punctuation or word boundaries
+function splitForFallbackTts(text: string, maxLen = 170): string[] {
+  const chunks: string[] = [];
+  let rest = text.trim();
+  while (rest.length > 0) {
+    if (rest.length <= maxLen) {
+      chunks.push(rest);
+      break;
+    }
+    const slice = rest.slice(0, maxLen);
+    let cut = Math.max(
+      slice.lastIndexOf("."),
+      slice.lastIndexOf("،"),
+      slice.lastIndexOf("!"),
+      slice.lastIndexOf("؟"),
+      slice.lastIndexOf("?")
+    );
+    if (cut < maxLen * 0.4) {
+      cut = slice.lastIndexOf(" ");
+    }
+    if (cut <= 0) cut = maxLen;
+    chunks.push(rest.slice(0, cut + 1).trim());
+    rest = rest.slice(cut + 1).trim();
+  }
+  return chunks.filter((c) => c.length > 0);
+}
+
+// Unlimited 24/7 Free Fallback TTS (Chunked Google TTS MP3 — zero API key, zero daily cap!)
+async function fetchUnlimitedFallbackMp3(text: string): Promise<Uint8Array | null> {
+  const isArabic = /[\u0600-\u06FF]/.test(text);
+  const lang = isArabic ? "ar" : "en";
+  const parts = splitForFallbackTts(text, 170);
+  if (parts.length === 0) return null;
+
+  const mp3Buffers: Uint8Array[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const q = encodeURIComponent(parts[i]);
+    const urls = [
+      `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=${lang}&q=${q}`,
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=${q}`,
+    ];
+    let got: Uint8Array | null = null;
+    for (let u = 0; u < urls.length; u++) {
+      try {
+        const res = await fetch(urls[u], {
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+            Referer: "https://translate.google.com/",
+          },
+        });
+        if (res.ok) {
+          const ab = await res.arrayBuffer();
+          if (ab.byteLength > 200) {
+            got = new Uint8Array(ab);
+            break;
+          }
+        }
+      } catch {
+        // try alternate endpoint
+      }
+    }
+    if (!got) return null;
+    mp3Buffers.push(got);
+  }
+
+  let totalLen = 0;
+  for (let i = 0; i < mp3Buffers.length; i++) totalLen += mp3Buffers[i].length;
+  if (totalLen < 200) return null;
+
+  const merged = new Uint8Array(totalLen);
+  let offset = 0;
+  for (let i = 0; i < mp3Buffers.length; i++) {
+    merged.set(mp3Buffers[i], offset);
+    offset += mp3Buffers[i].length;
+  }
+  return merged;
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json(
-        { error: "مفتاح GEMINI_API_KEY غير مضاف في Vercel" },
-        { status: 500 }
-      );
-    }
-
     const body = await req.json();
     const rawText = String(body.text || "");
     const voice = String(body.voice || "Charon");
@@ -70,27 +141,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "اكتب نص المشهد أولاً" }, { status: 400 });
     }
 
+    const keys: string[] = [];
+    if (process.env.GEMINI_API_KEY) keys.push(process.env.GEMINI_API_KEY);
+    if (process.env.GEMINI_API_KEY_BACKUP) keys.push(process.env.GEMINI_API_KEY_BACKUP);
+
+    // Tier 1 & 2: Gemini Studio Neural TTS (both Flash & Pro have separate daily quotas!)
     const models = [
       "gemini-2.5-flash-preview-tts",
-      "gemini-3.8-flash-tts",
-      "gemini-3.8-flash-lite-tts",
+      "gemini-2.5-pro-preview-tts",
     ];
 
-    let lastErr = "تعذر توليد الصوت حالياً";
+    let lastErr = "تم استهلاك حصة صوت Gemini اليومية";
 
-    for (let m = 0; m < models.length; m++) {
-      const modelName = models[m];
-      const payload = {
-        contents: [{ role: "user", parts: [{ text: cleanText }] }],
-        generationConfig: {
-          responseModalities: ["AUDIO"],
-          speechConfig: {
-            voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
+    for (let k = 0; k < keys.length; k++) {
+      const apiKey = keys[k];
+      for (let m = 0; m < models.length; m++) {
+        const modelName = models[m];
+        const payload = {
+          contents: [{ role: "user", parts: [{ text: cleanText }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
+            },
           },
-        },
-      };
+        };
 
-      for (let retry = 0; retry < 2; retry++) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
         try {
           const res = await fetch(url, {
@@ -100,15 +176,15 @@ export async function POST(req: NextRequest) {
           });
 
           if (res.status === 429 || res.status === 503) {
-            lastErr = `${modelName} rate-limited (${res.status})`;
-            await sleep(1100 * (retry + 1));
+            lastErr = `${modelName} quota (${res.status})`;
+            await sleep(450);
             continue;
           }
 
           if (!res.ok) {
             const errTxt = await res.text();
-            lastErr = `${modelName}: ${errTxt.slice(0, 180)}`;
-            break; // try next model
+            lastErr = `${modelName}: ${errTxt.slice(0, 140)}`;
+            continue;
           }
 
           const data = await res.json();
@@ -128,16 +204,28 @@ export async function POST(req: NextRequest) {
                 headers: {
                   "Content-Type": "audio/wav",
                   "Cache-Control": "no-store",
+                  "X-Voice-Engine": modelName,
                 },
               });
             }
           }
-          break;
         } catch (netErr: unknown) {
           lastErr = netErr instanceof Error ? netErr.message : "Network error";
-          await sleep(600);
         }
       }
+    }
+
+    // Tier 3: Unlimited 24/7 Fallback TTS (Guaranteed Audio even when Gemini TTS daily quota is exhausted!)
+    const fallbackMp3 = await fetchUnlimitedFallbackMp3(cleanText);
+    if (fallbackMp3) {
+      return new Response(fallbackMp3.buffer as ArrayBuffer, {
+        status: 200,
+        headers: {
+          "Content-Type": "audio/mpeg",
+          "Cache-Control": "no-store",
+          "X-Voice-Engine": "unlimited-fallback",
+        },
+      });
     }
 
     return NextResponse.json({ error: lastErr }, { status: 500 });

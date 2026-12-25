@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v45-hardware-aac-remuxer";
+const CACHE_NAME = "wamda-pro-v46-unlimited-voiceover-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
+import LuxuryPortraitStudio from "../components/LuxuryPortraitStudio";
 
 type Variant = {
   title: string;
@@ -529,6 +530,7 @@ export default function Home() {
 
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
+  const [photoStudioTab, setPhotoStudioTab] = useState<"portrait" | "product">("portrait");
   const [socialProofPopups, setSocialProofPopups] = useState(true);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewTick, setPreviewTick] = useState(0);
@@ -4744,6 +4746,46 @@ ${tags}`;
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
         <section className="max-w-xl mx-auto p-4 space-y-4">
+          {/* V30 LUXURY PORTRAIT & 3D PRODUCT STUDIO SWITCHER */}
+          <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white/[0.05] border border-white/15">
+            <button
+              type="button"
+              onClick={() => setPhotoStudioTab("portrait")}
+              className={`py-2.5 px-2 rounded-xl text-xs font-black transition active:scale-95 ${
+                photoStudioTab === "portrait"
+                  ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-black shadow-lg"
+                  : "text-white/70 hover:text-white"
+              }`}
+            >
+              {isEn ? "👑 Luxury Portrait" : "👑 صور شخصية فخمة"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPhotoStudioTab("product")}
+              className={`py-2.5 px-2 rounded-xl text-xs font-black transition active:scale-95 ${
+                photoStudioTab === "product"
+                  ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg"
+                  : "text-white/70 hover:text-white"
+              }`}
+            >
+              {isEn ? "🛍️ 3D Product Studio" : "🛍️ تصوير منتجات 3D"}
+            </button>
+          </div>
+
+          {photoStudioTab === "portrait" && (
+            <StudioErrorBoundary>
+              <LuxuryPortraitStudio
+                isEn={isEn}
+                adLang={adLang}
+                onSendToPresenter={(dataUrl) => {
+                  setPresenterUrl(dataUrl);
+                  setPresenterKind("image");
+                }}
+              />
+            </StudioErrorBoundary>
+          )}
+
+          {photoStudioTab === "product" && (
           <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3.5">
             <h2 className="font-bold text-base">📸 استوديو تصوير المنتجات الفاخر</h2>
             <p className="text-xs text-white/65">
@@ -4843,6 +4885,7 @@ ${tags}`;
               </div>
             )}
           </div>
+          )}
         </section>
       )}
 
@@ -7862,7 +7905,7 @@ ${tags}`;
         <div className="max-w-xl mx-auto grid grid-cols-5 gap-1">
           {[
             { id: "studio", icon: "⚡", label: isEn ? "Studio" : "الاستوديو" },
-            { id: "photoshoot", icon: "📸", label: isEn ? "3D Shot" : "تصوير 3D" },
+            { id: "photoshoot", icon: "📸", label: isEn ? "Portrait" : "تعديل صور" },
             { id: "cracker", icon: "🕵️", label: isEn ? "Spy" : "المنافسين" },
             { id: "vault", icon: "📊", label: isEn ? `Vault (${vault.length})` : `حملاتي (${vault.length})` },
             { id: "pricing", icon: "👑", label: isEn ? "Plans" : "الباقات" },

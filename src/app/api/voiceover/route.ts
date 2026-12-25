@@ -1,11 +1,20 @@
-import { getGeminiApiKeys } from "@/lib/geminiKeyPool";
 import { NextRequest, NextResponse } from "next/server";
+import { getGeminiApiKeys } from "@/lib/geminiKeyPool";
 import { synthesizeEdgeNeuralMp3 } from "@/lib/edgeNeuralTts";
 
 export const maxDuration = 30;
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
 }
 
 function ensureWav(raw: Uint8Array): Uint8Array {
@@ -61,6 +70,133 @@ function organizeSpeechText(rawText: string): string {
     .slice(0, 700);
 }
 
+// ============================================================================
+// TIER 1: ElevenLabs Studio Human Voice (eleven_multilingual_v2 — #1 Realism!)
+// Supports ELEVENLABS_API_KEY, ELEVENLABS_API_KEY_2, ELEVENLABS_API_KEY_3
+// ============================================================================
+function collectElevenLabsKeys(): string[] {
+  const keys: string[] = [];
+  const push = (v?: string) => {
+    const c = (v || "").trim();
+    if (c && keys.indexOf(c) === -1) keys.push(c);
+  };
+  push(process.env.ELEVENLABS_API_KEY);
+  push(process.env.ELEVENLABS_API_KEY_2);
+  push(process.env.ELEVENLABS_API_KEY_3);
+  if (process.env.ELEVENLABS_API_KEYS) {
+    const parts = process.env.ELEVENLABS_API_KEYS.split(",");
+    for (let i = 0; i < parts.length; i++) push(parts[i]);
+  }
+  return keys;
+}
+
+function resolveElevenLabsVoiceId(wamdaVoice: string): string {
+  const custom = (process.env.ELEVENLABS_VOICE_ID || "").trim();
+  if (custom) return custom;
+  const v = (wamdaVoice || "Charon").toLowerCase();
+  if (v === "fenrir") return "ErXwobaYiN019PkySvjV"; // Antoni (deep narrator)
+  if (v === "puck") return "TxGEqnHWrfWFTfGW9XjX"; // Josh (energetic)
+  if (v === "kore") return "21m00Tcm4TlvDq8ikWAM"; // Rachel (warm female)
+  if (v === "zephyr") return "EXAVITQu4vr4xnSDxMaL"; // Bella (calm female)
+  if (v === "sulafat") return "MF3mGyEYCl7XYWbV9V6O"; // Elli (storytelling female)
+  return "pNInz6obpgDQGcFmaJgB"; // Adam (signature YouTube narrator)
+}
+
+async function fetchElevenLabsMp3(text: string, wamdaVoice: string): Promise<Uint8Array | null> {
+  const keys = collectElevenLabsKeys();
+  if (keys.length === 0) return null;
+  const voiceId = resolveElevenLabsVoiceId(wamdaVoice);
+
+  for (let i = 0; i < keys.length; i++) {
+    try {
+      const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+        method: "POST",
+        headers: {
+          "xi-api-key": keys[i],
+          "Content-Type": "application/json",
+          Accept: "audio/mpeg",
+        },
+        body: JSON.stringify({
+          text,
+          model_id: "eleven_multilingual_v2",
+          voice_settings: {
+            stability: 0.48,
+            similarity_boost: 0.78,
+            style: 0.32,
+            use_speaker_boost: true,
+          },
+        }),
+      });
+      if (res.ok) {
+        const ab = await res.arrayBuffer();
+        if (ab.byteLength > 300) return new Uint8Array(ab);
+      }
+    } catch {
+      // try next key
+    }
+  }
+  return null;
+}
+
+// ============================================================================
+// TIER 2: Microsoft Azure Speech Official API (500,000 FREE Neural Chars/Month!)
+// Env vars: AZURE_SPEECH_KEY + AZURE_SPEECH_REGION (default: eastus)
+// ============================================================================
+function resolveAzureVoice(wamdaVoice: string, isArabic: boolean): { voice: string; rate: string } {
+  const v = (wamdaVoice || "Charon").toLowerCase();
+  if (isArabic) {
+    if (v === "kore") return { voice: "ar-EG-SalmaNeural", rate: "+2%" };
+    if (v === "zephyr") return { voice: "ar-SA-ZariyahNeural", rate: "+0%" };
+    if (v === "sulafat") return { voice: "ar-EG-SalmaNeural", rate: "-2%" };
+    if (v === "fenrir") return { voice: "ar-SA-HamedNeural", rate: "-2%" };
+    if (v === "puck") return { voice: "ar-EG-ShakirNeural", rate: "+6%" };
+    return { voice: "ar-EG-ShakirNeural", rate: "+2%" };
+  }
+  if (v === "kore") return { voice: "en-US-AvaMultilingualNeural", rate: "+2%" };
+  if (v === "zephyr") return { voice: "en-US-EmmaMultilingualNeural", rate: "+0%" };
+  if (v === "sulafat") return { voice: "en-US-JennyNeural", rate: "-2%" };
+  if (v === "fenrir") return { voice: "en-US-BrianMultilingualNeural", rate: "-2%" };
+  if (v === "puck") return { voice: "en-US-GuyNeural", rate: "+6%" };
+  return { voice: "en-US-AndrewMultilingualNeural", rate: "+2%" };
+}
+
+async function fetchAzureOfficialMp3(text: string, wamdaVoice: string): Promise<Uint8Array | null> {
+  const key = (process.env.AZURE_SPEECH_KEY || "").trim();
+  if (!key) return null;
+  const region = (process.env.AZURE_SPEECH_REGION || "eastus").trim();
+  const isArabic = /[\u0600-\u06FF]/.test(text);
+  const chosen = resolveAzureVoice(wamdaVoice, isArabic);
+
+  const ssml =
+    `<speak version='1.0' xml:lang='${isArabic ? "ar-EG" : "en-US"}'>` +
+    `<voice name='${chosen.voice}'>` +
+    `<prosody rate='${chosen.rate}'>${escapeXml(text)}</prosody>` +
+    "</voice></speak>";
+
+  try {
+    const res = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+      method: "POST",
+      headers: {
+        "Ocp-Apim-Subscription-Key": key,
+        "Content-Type": "application/ssml+xml",
+        "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3",
+        "User-Agent": "WamdaAdStudioPro",
+      },
+      body: ssml,
+    });
+    if (res.ok) {
+      const ab = await res.arrayBuffer();
+      if (ab.byteLength > 300) return new Uint8Array(ab);
+    }
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
+// ============================================================================
+// TIER 5: 24/7 Unlimited Fallback TTS (Chunked Google TTS MP3 Safety Net)
+// ============================================================================
 function splitForFallbackTts(text: string, maxLen = 170): string[] {
   const chunks: string[] = [];
   let rest = text.trim();
@@ -136,25 +272,6 @@ async function fetchUnlimitedFallbackMp3(text: string): Promise<Uint8Array | nul
   return merged;
 }
 
-function collectGeminiKeys(): string[] {
-  const keys: string[] = [];
-  const pushUnique = (k?: string) => {
-    const clean = (k || "").trim();
-    if (clean && keys.indexOf(clean) === -1) keys.push(clean);
-  };
-  pushUnique(process.env.GEMINI_API_KEY);
-  pushUnique(process.env.GEMINI_API_KEY_2);
-  pushUnique(process.env.GEMINI_API_KEY_3);
-  pushUnique(process.env.GEMINI_API_KEY_4);
-  pushUnique(process.env.GEMINI_API_KEY_5);
-  pushUnique(process.env.GEMINI_API_KEY_BACKUP);
-  if (process.env.GEMINI_API_KEYS) {
-    const list = process.env.GEMINI_API_KEYS.split(",");
-    for (let i = 0; i < list.length; i++) pushUnique(list[i]);
-  }
-  return keys;
-}
-
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -166,8 +283,33 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "اكتب نص المشهد أولاً" }, { status: 400 });
     }
 
-    // TIER 1 (PRIMARY): Microsoft Edge Neural Human Voices (ar-EG-ShakirNeural / SalmaNeural / HamedNeural / en-US-Andrew)
-    // 100% REAL HUMAN NEURAL VOICE — COMPLETELY FREE, UNLIMITED, ZERO DAILY QUOTA!
+    // TIER 1: ElevenLabs (World's #1 Studio Human Voice — active when ELEVENLABS_API_KEY is set)
+    const elMp3 = await fetchElevenLabsMp3(cleanText, voice);
+    if (elMp3) {
+      return new Response(elMp3.buffer as ArrayBuffer, {
+        status: 200,
+        headers: {
+          "Content-Type": "audio/mpeg",
+          "Cache-Control": "no-store",
+          "X-Voice-Engine": "elevenlabs-multilingual-v2",
+        },
+      });
+    }
+
+    // TIER 2: Microsoft Azure Speech Official API (500,000 FREE Neural Chars/Month — active when AZURE_SPEECH_KEY is set)
+    const azMp3 = await fetchAzureOfficialMp3(cleanText, voice);
+    if (azMp3) {
+      return new Response(azMp3.buffer as ArrayBuffer, {
+        status: 200,
+        headers: {
+          "Content-Type": "audio/mpeg",
+          "Cache-Control": "no-store",
+          "X-Voice-Engine": "azure-official-neural",
+        },
+      });
+    }
+
+    // TIER 3: Free Zero-Key Edge Neural Human Voices (ar-EG-ShakirNeural / SalmaNeural / HamedNeural)
     try {
       const neuralMp3 = await synthesizeEdgeNeuralMp3(cleanText, voice, 6500);
       if (neuralMp3 && neuralMp3.length > 300) {
@@ -181,10 +323,10 @@ export async function POST(req: NextRequest) {
         });
       }
     } catch {
-      // fall through seamlessly to Tier 2
+      // fall through
     }
 
-    // TIER 2: Multi-Key Gemini 2.5 Studio Neural TTS (Flash + Pro pools)
+    // TIER 4: Multi-Key Gemini 2.5 Studio Neural TTS (Flash + Pro pools across up to 10+ keys)
     const keys = getGeminiApiKeys();
     const models = ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"];
     let lastErr = "تم استهلاك حصة صوت Gemini اليومية";
@@ -251,7 +393,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // TIER 3: 24/7 Unlimited Fallback TTS (Safety Net)
+    // TIER 5: 24/7 Unlimited Fallback TTS (Safety Net)
     const fallbackMp3 = await fetchUnlimitedFallbackMp3(cleanText);
     if (fallbackMp3) {
       return new Response(fallbackMp3.buffer as ArrayBuffer, {

@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v48-multi-key-all-routes";
+const CACHE_NAME = "wamda-pro-v49-elevenlabs-azure-voice-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

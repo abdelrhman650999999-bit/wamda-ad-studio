@@ -18,6 +18,22 @@ type TabKey = "studio" | "photoshoot" | "cracker" | "vault" | "pricing";
 type PosterFormat = "story" | "post" | "square";
 type DialectKey = "egyptian" | "gulf" | "msa" | "levantine";
 type ViralHook = { type: string; text: string };
+type WeekDayPlan = {
+  day: string;
+  format: string;
+  bestTime: string;
+  goal: string;
+  hook: string;
+  caption: string;
+};
+type CloseReply = { friendlyReply: string; urgentReply: string };
+
+const QUICK_OBJECTIONS = [
+  "السعر غالي شوية",
+  "هفكر وأرجعلك",
+  "مش واثق في الشراء أونلاين",
+  "في خصم لو طلبت دلوقتي؟",
+];
 
 const DIALECTS: Array<{ id: DialectKey; label: string }> = [
   { id: "egyptian", label: "🇪🇬 مصري بيّاع" },
@@ -303,6 +319,21 @@ export default function Home() {
   const [hooksError, setHooksError] = useState("");
   const [viralHooks, setViralHooks] = useState<ViralHook[]>([]);
   const [landingReadyMsg, setLandingReadyMsg] = useState("");
+
+  // V14 ULTRA state: Carousel + 7-Day Calendar + Objection Closer + Profit Calculator
+  const [carouselSlides, setCarouselSlides] = useState<string[]>([]);
+  const [carouselLoading, setCarouselLoading] = useState(false);
+  const [weekPlan, setWeekPlan] = useState<WeekDayPlan[]>([]);
+  const [weekLoading, setWeekLoading] = useState(false);
+  const [weekError, setWeekError] = useState("");
+  const [customerMsg, setCustomerMsg] = useState("");
+  const [closeLoading, setCloseLoading] = useState(false);
+  const [closeError, setCloseError] = useState("");
+  const [closeReply, setCloseReply] = useState<CloseReply | null>(null);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [calcPrice, setCalcPrice] = useState("250");
+  const [calcCost, setCalcCost] = useState("80");
+  const [calcAdBudget, setCalcAdBudget] = useState("300");
   const [clips, setClips] = useState<MediaClip[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -594,6 +625,9 @@ export default function Home() {
     setCampaignPlan(null);
     setViralHooks([]);
     setHooksError("");
+    setCarouselSlides([]);
+    setWeekPlan([]);
+    setWeekError("");
     const scriptText = (item.result.videoScript || []).map((s) => s.text).join(" . ");
     setVoiceScript(stripForSpeech(scriptText || item.result.variants?.[0]?.title || ""));
     setTab("studio");
@@ -837,6 +871,191 @@ export default function Home() {
     a.click();
     setLandingReadyMsg("✅ تم تحميل صفحة الهبوط الجاهزة!");
     setTimeout(() => setLandingReadyMsg(""), 3000);
+  };
+
+  const generateCarouselSlides = async () => {
+    if (!activeVariant) return;
+    setCarouselLoading(true);
+    try {
+      const t = THEMES[theme];
+      const accent = brandColor || t.accent;
+      const logoImg = await loadBrandLogoImage();
+      const firstImg = clips.find((c) => c.type === "image");
+      let prodImg: HTMLImageElement | null = null;
+      if (firstImg) {
+        prodImg = await new Promise<HTMLImageElement | null>((resolve) => {
+          const im = new Image();
+          im.crossOrigin = "anonymous";
+          im.onload = () => resolve(im);
+          im.onerror = () => resolve(null);
+          im.src = firstImg.url;
+        });
+      }
+
+      const s0 = result?.videoScript?.[0]?.text || activeVariant.title;
+      const s1 = result?.videoScript?.[1]?.text || activeVariant.body;
+      const s2 = result?.videoScript?.[2]?.text || activeVariant.cta;
+
+      const slideSpecs = [
+        { tag: "1 / 5 • الغلاف", title: activeVariant.title, sub: offer || productName, showImg: true, isCta: false },
+        { tag: "2 / 5 • المشكلة والحل", title: "ليه الكل بيتكلم عنه؟", sub: s0, showImg: false, isCta: false },
+        { tag: "3 / 5 • القيمة الحقيقية", title: productName.slice(0, 34), sub: s1, showImg: false, isCta: false },
+        { tag: "4 / 5 • العرض الأقوى", title: offer || "عرض لفترة محدودة", sub: activeVariant.body, showImg: true, isCta: false },
+        { tag: "5 / 5 • اطلب الآن", title: activeVariant.cta, sub: s2, showImg: false, isCta: true },
+      ];
+
+      const urls: string[] = [];
+      const W = 1080;
+      const H = 1350;
+
+      for (let idx = 0; idx < slideSpecs.length; idx++) {
+        const sp = slideSpecs[idx];
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) continue;
+
+        const g = ctx.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, t.bg1);
+        g.addColorStop(1, t.bg2);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // Top slide progress bar
+        for (let b = 0; b < 5; b++) {
+          ctx.fillStyle = b <= idx ? accent : "rgba(255,255,255,0.16)";
+          ctx.beginPath();
+          ctx.roundRect(80 + b * 188, 42, 172, 10, 5);
+          ctx.fill();
+        }
+
+        if (logoImg) {
+          drawLogoBadge(ctx, logoImg, 54, 78, 96);
+        }
+
+        ctx.direction = "rtl";
+        ctx.textAlign = "right";
+        ctx.fillStyle = t.badge;
+        ctx.font = "bold 30px sans-serif";
+        ctx.fillText(sp.tag, W - 70, 136);
+
+        let y = 260;
+        if (sp.showImg && prodImg) {
+          const boxW = 920;
+          const boxH = 470;
+          const sc = Math.max(boxW / prodImg.width, boxH / prodImg.height);
+          const dw = prodImg.width * sc;
+          const dh = prodImg.height * sc;
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(80, 210, boxW, boxH, 34);
+          ctx.clip();
+          ctx.drawImage(prodImg, 80 + (boxW - dw) / 2, 210 + (boxH - dh) / 2, dw, dh);
+          ctx.restore();
+          y = 770;
+        } else {
+          y = 430;
+        }
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = t.text;
+        ctx.font = "bold 58px sans-serif";
+        wrapLines(ctx, sp.title, 920)
+          .slice(0, 3)
+          .forEach((line) => {
+            ctx.fillText(line, W / 2, y);
+            y += 76;
+          });
+
+        ctx.fillStyle = "rgba(255,255,255,0.88)";
+        ctx.font = "36px sans-serif";
+        wrapLines(ctx, sp.sub, 880)
+          .slice(0, 4)
+          .forEach((line) => {
+            ctx.fillText(line, W / 2, y + 18);
+            y += 54;
+          });
+
+        if (sp.isCta) {
+          ctx.fillStyle = accent;
+          ctx.beginPath();
+          ctx.roundRect(190, 1040, 700, 104, 52);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 42px sans-serif";
+          ctx.fillText(activeVariant.cta.slice(0, 28), W / 2, 1106);
+          if (cleanLink) {
+            ctx.fillStyle = t.badge;
+            ctx.font = "bold 26px sans-serif";
+            ctx.fillText(cleanLink.replace(/^https?:\/\//, "").slice(0, 48), W / 2, 1215);
+          }
+        } else {
+          ctx.fillStyle = "rgba(255,255,255,0.12)";
+          ctx.beginPath();
+          ctx.roundRect(350, 1185, 380, 72, 36);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 30px sans-serif";
+          ctx.fillText("اسحب للشريحة التالية ←", W / 2, 1232);
+        }
+
+        urls.push(canvas.toDataURL("image/png"));
+      }
+      setCarouselSlides(urls);
+    } finally {
+      setCarouselLoading(false);
+    }
+  };
+
+  const generateWeekPlan = async () => {
+    setWeekLoading(true);
+    setWeekError("");
+    try {
+      const res = await fetch("/api/week-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, platform, dialect }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر بناء خطة الأسبوع");
+      setWeekPlan(Array.isArray(data.days) ? data.days : []);
+    } catch (err: unknown) {
+      setWeekError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+    } finally {
+      setWeekLoading(false);
+    }
+  };
+
+  const generateCloseReply = async (overrideMsg?: string) => {
+    const msg = (overrideMsg !== undefined ? overrideMsg : customerMsg).trim();
+    if (!msg) {
+      setCloseError("اكتب رسالة أو اعتراض العميل الأول");
+      return;
+    }
+    if (overrideMsg !== undefined) setCustomerMsg(overrideMsg);
+    setCloseLoading(true);
+    setCloseError("");
+    try {
+      const res = await fetch("/api/close-sale", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productName,
+          offer,
+          productLink: cleanLink,
+          customerMsg: msg,
+          dialect,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "تعذر تجهيز الرد");
+      setCloseReply(data);
+    } catch (err: unknown) {
+      setCloseError(err instanceof Error ? err.message : "حدث خطأ غير متوقع");
+    } finally {
+      setCloseLoading(false);
+    }
   };
 
   const generateCampaignPlan = async () => {
@@ -1853,7 +2072,7 @@ export default function Home() {
               ✦
             </div>
             <div>
-              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V13</h1>
+              <h1 className="font-bold text-base leading-tight">ومضة ستوديو PRO V14 ULTRA</h1>
               <p className="text-xs text-white/60">
                 {activePlan && isPro
                   ? activePlan.remaining === null
@@ -2786,6 +3005,241 @@ export default function Home() {
                     ))}
                   </div>
                 )}
+              </div>
+
+              {/* V14 ULTRA: 5-SLIDE VISUAL CAROUSEL ENGINE */}
+              <div className="rounded-2xl bg-gradient-to-b from-fuchsia-950/35 to-black border border-fuchsia-500/30 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-sm">🎠 مصنع الكاروسيل (5 شرائح جاهزة)</h3>
+                  <button
+                    onClick={generateCarouselSlides}
+                    disabled={carouselLoading}
+                    className="px-3 py-1.5 rounded-xl bg-fuchsia-600 text-xs font-bold shrink-0 disabled:opacity-50"
+                  >
+                    {carouselLoading ? "⏳ جاري التصميم..." : "✨ صمّم 5 شرائح PNG"}
+                  </button>
+                </div>
+                {carouselSlides.length > 0 && (
+                  <div className="flex gap-2.5 overflow-x-auto pb-2">
+                    {carouselSlides.map((slideUrl, idx) => (
+                      <div
+                        key={idx}
+                        className="w-44 shrink-0 space-y-1.5 bg-black/50 p-2 rounded-xl border border-white/10"
+                      >
+                        <img
+                          src={slideUrl}
+                          alt={`Slide ${idx + 1}`}
+                          className="w-full rounded-lg border border-white/10"
+                        />
+                        <a
+                          href={slideUrl}
+                          download={`wamda-carousel-${idx + 1}.png`}
+                          className="block w-full text-center py-1.5 rounded-lg bg-white text-black font-bold text-[10px]"
+                        >
+                          ⬇️ تحميل شريحة {idx + 1}
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* V14 ULTRA: 7-DAY CONTENT CALENDAR */}
+              <div className="rounded-2xl bg-gradient-to-b from-cyan-950/35 to-black border border-cyan-500/30 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-sm">📅 خطة محتوى 7 أيام كاملة</h3>
+                  <button
+                    onClick={generateWeekPlan}
+                    disabled={weekLoading}
+                    className="px-3 py-1.5 rounded-xl bg-cyan-600 text-black text-xs font-extrabold shrink-0 disabled:opacity-50"
+                  >
+                    {weekLoading ? "⏳ جاري الجدولة..." : "⚡ خطط لي أسبوع كامل"}
+                  </button>
+                </div>
+                {weekError && <p className="text-xs text-rose-400">⚠️ {weekError}</p>}
+                {weekPlan.length > 0 && (
+                  <div className="space-y-2">
+                    <button
+                      onClick={() =>
+                        copyTextHelper(
+                          weekPlan
+                            .map(
+                              (d) =>
+                                `${d.day} (${d.format} - ${d.bestTime})\nالهوك: ${d.hook}\n${d.caption}`
+                            )
+                            .join("\n\n---\n\n"),
+                          "week-all"
+                        )
+                      }
+                      className="w-full py-2 rounded-xl bg-white/10 text-xs font-bold"
+                    >
+                      {copiedTag === "week-all"
+                        ? "✅ تم نسخ خطة الـ 7 أيام بالكامل!"
+                        : "📋 نسخ خطة الأسبوع كله"}
+                    </button>
+                    <div className="space-y-2 max-h-80 overflow-y-auto">
+                      {weekPlan.map((d, i) => (
+                        <div
+                          key={i}
+                          className="bg-black/45 p-3 rounded-xl border border-white/10 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-extrabold text-cyan-300">
+                              {d.day} • {d.format}
+                            </span>
+                            <span className="text-[10px] text-white/55">⏰ {d.bestTime}</span>
+                          </div>
+                          <p className="text-xs font-bold text-amber-200">🎯 {d.hook}</p>
+                          <p className="text-xs text-white/80 leading-relaxed">{d.caption}</p>
+                          <button
+                            onClick={() =>
+                              copyTextHelper(`${d.hook}\n${d.caption}`, `day-${i}`)
+                            }
+                            className="text-[10px] px-2.5 py-1 rounded-lg bg-white/10 font-bold"
+                          >
+                            {copiedTag === `day-${i}` ? "✅ اتنسخ" : "نسخ بوست اليوم"}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* V14 ULTRA: AI OBJECTION CLOSER */}
+              <div className="rounded-2xl bg-gradient-to-b from-emerald-950/35 to-black border border-emerald-500/30 p-4 space-y-3">
+                <h3 className="font-bold text-sm">🤖 مساعد تقفيل البيع الفوري (ردود الاعتراضات)</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_OBJECTIONS.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => generateCloseReply(q)}
+                      className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[10px] font-bold text-emerald-200"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    value={customerMsg}
+                    onChange={(e) => setCustomerMsg(e.target.value)}
+                    placeholder="اكتب أو الصق رسالة العميل هنا..."
+                    className="flex-1 min-w-0 rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs outline-none"
+                  />
+                  <button
+                    onClick={() => generateCloseReply()}
+                    disabled={closeLoading}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-500 text-black font-extrabold text-xs shrink-0 disabled:opacity-50"
+                  >
+                    {closeLoading ? "⏳" : "رد يقفل البيع"}
+                  </button>
+                </div>
+                {closeError && <p className="text-xs text-rose-400">⚠️ {closeError}</p>}
+                {closeReply && (
+                  <div className="space-y-2">
+                    <div className="bg-black/45 p-3 rounded-xl border border-white/10 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-emerald-300">💬 رد ودود وذكي:</span>
+                        <button
+                          onClick={() => copyTextHelper(closeReply.friendlyReply, "cl-f")}
+                          className="text-[10px] px-2 py-0.5 rounded bg-white/10 font-bold"
+                        >
+                          {copiedTag === "cl-f" ? "✅ اتنسخ" : "نسخ"}
+                        </button>
+                      </div>
+                      <p className="text-xs text-white/90 leading-relaxed">{closeReply.friendlyReply}</p>
+                    </div>
+                    <div className="bg-black/45 p-3 rounded-xl border border-white/10 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-amber-300">🔥 رد حاسم بالعرض:</span>
+                        <button
+                          onClick={() => copyTextHelper(closeReply.urgentReply, "cl-u")}
+                          className="text-[10px] px-2 py-0.5 rounded bg-white/10 font-bold"
+                        >
+                          {copiedTag === "cl-u" ? "✅ اتنسخ" : "نسخ"}
+                        </button>
+                      </div>
+                      <p className="text-xs text-white/90 leading-relaxed">{closeReply.urgentReply}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* V14 ULTRA: LIVE AD PROFIT & ROAS CALCULATOR */}
+              <div className="rounded-2xl bg-white/5 border border-white/10 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setCalcOpen((v) => !v)}
+                  className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold"
+                >
+                  <span>🧮 حاسبة الأرباح ونقطة التعادل للإعلان (ROAS)</span>
+                  <span className="text-white/50">{calcOpen ? "▲" : "▼"}</span>
+                </button>
+                {calcOpen && (() => {
+                  const p = Math.max(0, parseFloat(calcPrice) || 0);
+                  const c = Math.max(0, parseFloat(calcCost) || 0);
+                  const ad = Math.max(0, parseFloat(calcAdBudget) || 0);
+                  const margin = p - c;
+                  const breakEven = margin > 0 ? Math.ceil(ad / margin) : 0;
+                  const net15 = margin * 15 - ad;
+                  const net30 = margin * 30 - ad;
+                  const roas15 = ad > 0 ? ((p * 15) / ad).toFixed(1) : "0";
+                  return (
+                    <div className="px-4 pb-4 space-y-3 border-t border-white/10 pt-3">
+                      <div className="grid grid-cols-3 gap-2">
+                        <label className="space-y-1">
+                          <span className="text-[10px] text-white/60 block">سعر البيع</span>
+                          <input
+                            type="number"
+                            value={calcPrice}
+                            onChange={(e) => setCalcPrice(e.target.value)}
+                            className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-xs"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[10px] text-white/60 block">التكلفة</span>
+                          <input
+                            type="number"
+                            value={calcCost}
+                            onChange={(e) => setCalcCost(e.target.value)}
+                            className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-xs"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[10px] text-white/60 block">ميزانية الإعلان</span>
+                          <input
+                            type="number"
+                            value={calcAdBudget}
+                            onChange={(e) => setCalcAdBudget(e.target.value)}
+                            className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-xs"
+                          />
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="bg-black/40 p-2.5 rounded-xl border border-white/10">
+                          <p className="text-[10px] text-white/55">صافي ربح القطعة</p>
+                          <p className="font-extrabold text-emerald-300 mt-0.5">{margin} ج.م</p>
+                        </div>
+                        <div className="bg-black/40 p-2.5 rounded-xl border border-white/10">
+                          <p className="text-[10px] text-white/55">نقطة التعادل (تغطي الإعلان)</p>
+                          <p className="font-extrabold text-amber-300 mt-0.5">{breakEven} بيعة</p>
+                        </div>
+                        <div className="bg-black/40 p-2.5 rounded-xl border border-white/10">
+                          <p className="text-[10px] text-white/55">ربحك الصافي عند 15 بيعة</p>
+                          <p className="font-extrabold text-cyan-300 mt-0.5">
+                            {net15} ج.م (ROAS {roas15}x)
+                          </p>
+                        </div>
+                        <div className="bg-black/40 p-2.5 rounded-xl border border-white/10">
+                          <p className="text-[10px] text-white/55">ربحك الصافي عند 30 بيعة</p>
+                          <p className="font-extrabold text-purple-300 mt-0.5">{net30} ج.م</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* V10 CAMPAIGN STRATEGIST */}

@@ -446,6 +446,15 @@ export default function Home() {
     boostedScript: string;
   } | null>(null);
   const [retentionLoading, setRetentionLoading] = useState(false);
+  // V24 QUANTUM: UGC Face-Cam Presenter + Caption Styles/Position + Viral Thumbnail + AI Director Chat
+  const [presenterUrl, setPresenterUrl] = useState("");
+  const [presenterKind, setPresenterKind] = useState<"image" | "video" | "">("");
+  const [presenterLayout, setPresenterLayout] = useState<"bubble" | "split">("bubble");
+  const [captionStyle, setCaptionStyle] = useState<"hormozi" | "glass" | "neon">("hormozi");
+  const [captionPos, setCaptionPos] = useState<"bottom" | "middle" | "top">("bottom");
+  const [directorQ, setDirectorQ] = useState("");
+  const [directorAns, setDirectorAns] = useState("");
+  const [directorLoading, setDirectorLoading] = useState(false);
 
   const switchAppLang = (lang: AdLang) => {
     setAdLang(lang);
@@ -2006,6 +2015,142 @@ export default function Home() {
     }
   };
 
+  // V24 QUANTUM: Upload/Capture Presenter Face-Cam (Image or Video)
+  const handlePresenterUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (presenterUrl) {
+      try { URL.revokeObjectURL(presenterUrl); } catch {}
+    }
+    setPresenterUrl(URL.createObjectURL(f));
+    setPresenterKind(f.type.startsWith("video/") ? "video" : "image");
+  };
+
+  // V24 QUANTUM: Viral High-CTR Video Thumbnail / Cover Generator (1080x1920 or 1280x720)
+  const exportViralThumbnail = async (wide: boolean) => {
+    if (!activeVariant) return;
+    const W = wide ? 1280 : 1080;
+    const H = wide ? 720 : 1920;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#090418");
+    bg.addColorStop(0.55, "#1f0a3c");
+    bg.addColorStop(1, "#05030b");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Draw first image clip or presenter photo in spotlight if available
+    const firstImgClip = clips.find((c) => c.type === "image");
+    const imgSrc = firstImgClip?.url || (presenterKind === "image" ? presenterUrl : "");
+    if (imgSrc) {
+      const im = await new Promise<HTMLImageElement | null>((res) => {
+        const el = new Image();
+        el.onload = () => res(el);
+        el.onerror = () => res(null);
+        el.src = imgSrc;
+      });
+      if (im) {
+        const sc = Math.max(W / im.naturalWidth, H / im.naturalHeight);
+        ctx.save();
+        ctx.globalAlpha = 0.52;
+        ctx.drawImage(im, (W - im.naturalWidth * sc) / 2, (H - im.naturalHeight * sc) / 2, im.naturalWidth * sc, im.naturalHeight * sc);
+        ctx.restore();
+      }
+    }
+
+    // Dramatic dark vignette + radial spotlight
+    const rad = ctx.createRadialGradient(W / 2, H * 0.45, 60, W / 2, H * 0.45, Math.max(W, H) * 0.72);
+    rad.addColorStop(0, "rgba(139,92,246,0.18)");
+    rad.addColorStop(1, "rgba(4,2,10,0.92)");
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Glowing border frame
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(18, 18, W - 36, H - 36);
+
+    // Top-right HOT badge
+    ctx.save();
+    ctx.translate(W - 190, 115);
+    ctx.rotate(-0.08);
+    ctx.fillStyle = "#f43f5e";
+    ctx.beginPath();
+    ctx.roundRect(-145, -42, 290, 84, 42);
+    ctx.fill();
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.direction = isEn ? "ltr" : "rtl";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 34px sans-serif";
+    ctx.fillText(isEn ? "🔥 MUST WATCH" : "🔥 شاهد الآن", 0, 12);
+    ctx.restore();
+
+    // Giant MrBeast-style high-CTR Hook Headline
+    ctx.direction = isEn ? "ltr" : "rtl";
+    ctx.textAlign = "center";
+    ctx.font = wide ? "900 76px sans-serif" : "900 92px sans-serif";
+    const headlineLines = wrapLines(ctx, activeVariant.title, W - 140).slice(0, 3);
+    const startY = wide ? H * 0.44 : H * 0.42;
+    headlineLines.forEach((ln, idx) => {
+      const y = startY + idx * (wide ? 92 : 114);
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = "#000000";
+      ctx.strokeText(ln, W / 2, y);
+      ctx.fillStyle = idx === 0 ? "#fde047" : "#ffffff";
+      ctx.fillText(ln, W / 2, y);
+    });
+
+    // Bottom Offer CTA Pill
+    ctx.fillStyle = brandColor || "#7c3aed";
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - 340, H - (wide ? 150 : 280), 680, 96, 48);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 38px sans-serif";
+    ctx.fillText((offer || activeVariant.cta).slice(0, 34), W / 2, H - (wide ? 88 : 218));
+
+    const logoIm = await loadBrandLogoImage();
+    if (logoIm) {
+      drawLogoBadge(ctx, logoIm, 52, 52, 110);
+    }
+
+    const a = document.createElement("a");
+    a.download = `wamda-thumbnail-${wide ? "16x9" : "9x16"}-${Date.now()}.png`;
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+  };
+
+  // V24 QUANTUM: AI Creative & Marketing Director Chat
+  const askCreativeDirector = async (customQ?: string) => {
+    const q = (customQ || directorQ).trim();
+    if (!q) return;
+    if (customQ) setDirectorQ(customQ);
+    setDirectorLoading(true);
+    setDirectorAns("");
+    try {
+      const res = await fetch("/api/creative-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, question: q, adLang }),
+      });
+      const data = await res.json();
+      if (res.ok && data.answer) setDirectorAns(data.answer);
+      else setDirectorAns(data.error || "تعذر الرد حالياً");
+    } catch {
+      setDirectorAns("تعذر الاتصال بالمخرج الذكي");
+    } finally {
+      setDirectorLoading(false);
+    }
+  };
+
   // #2: Studio Product Photoshoot
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -2826,6 +2971,30 @@ export default function Home() {
       const videoAccent = brandColor || t.accent;
       const videoLogo = await loadBrandLogoImage();
       const videoQr = await loadQrImage(cleanLink);
+      let presenterAsset: { kind: "image"; el: HTMLImageElement } | { kind: "video"; el: HTMLVideoElement } | null = null;
+      if (presenterUrl && presenterKind === "image") {
+        const pim = await new Promise<HTMLImageElement | null>((res) => {
+          const im = new Image();
+          im.onload = () => res(im);
+          im.onerror = () => res(null);
+          im.src = presenterUrl;
+        });
+        if (pim) presenterAsset = { kind: "image", el: pim };
+      } else if (presenterUrl && presenterKind === "video") {
+        const pv = await new Promise<HTMLVideoElement | null>((res) => {
+          const v = document.createElement("video");
+          v.src = presenterUrl;
+          v.muted = true;
+          v.loop = true;
+          v.playsInline = true;
+          v.onloadeddata = () => res(v);
+          v.onerror = () => res(null);
+        });
+        if (pv) {
+          try { await pv.play(); } catch {}
+          presenterAsset = { kind: "video", el: pv };
+        }
+      }
       if (introSlam) {
         triggerIntroSlamSfx(startAudioAt + 0.02);
       }
@@ -3217,6 +3386,48 @@ export default function Home() {
               }
             }
 
+            // V24 QUANTUM: REAL PERSON / UGC PRESENTER OVERLAY (Audio-Reactive Bubble or Split-Screen!)
+            if (presenterAsset) {
+              const piw = presenterAsset.kind === "image" ? presenterAsset.el.naturalWidth : presenterAsset.el.videoWidth;
+              const pih = presenterAsset.kind === "image" ? presenterAsset.el.naturalHeight : presenterAsset.el.videoHeight;
+              if (piw && pih) {
+                const talkPulse = narratorSpeaking ? 1 + Math.min(0.08, (voiceEnv[envIdx] || 0.04) * 1.4) : 1;
+                if (presenterLayout === "split") {
+                  const splitH = Math.round(H * 0.36);
+                  ctx.save();
+                  ctx.beginPath();
+                  ctx.rect(0, 0, W, splitH);
+                  ctx.clip();
+                  const psc = Math.max(W / piw, splitH / pih);
+                  ctx.drawImage(presenterAsset.el, (W - piw * psc) / 2, (splitH - pih * psc) / 2, piw * psc, pih * psc);
+                  ctx.restore();
+                  ctx.fillStyle = videoAccent;
+                  ctx.fillRect(0, splitH - 3, W, 6);
+                } else {
+                  const br = Math.round(Math.min(W, H) * 0.13);
+                  const bx = adLang === "en" ? W - br - 30 : br + 30;
+                  const by = Math.round(H * 0.32);
+                  ctx.save();
+                  ctx.translate(bx, by);
+                  ctx.scale(talkPulse, talkPulse);
+                  // Audio-reactive glowing ring
+                  ctx.shadowColor = narratorSpeaking ? "#fde047" : videoAccent;
+                  ctx.shadowBlur = narratorSpeaking ? 24 : 12;
+                  ctx.beginPath();
+                  ctx.arc(0, 0, br + 5, 0, Math.PI * 2);
+                  ctx.fillStyle = narratorSpeaking ? "#fde047" : videoAccent;
+                  ctx.fill();
+                  ctx.shadowBlur = 0;
+                  ctx.beginPath();
+                  ctx.arc(0, 0, br, 0, Math.PI * 2);
+                  ctx.clip();
+                  const psc = Math.max((br * 2) / piw, (br * 2) / pih);
+                  ctx.drawImage(presenterAsset.el, (-piw * psc) / 2, (-pih * psc) / 2, piw * psc, pih * psc);
+                  ctx.restore();
+                }
+              }
+            }
+
             // Subtle cinematic opening letterbox reveal (first 0.55s)
             if (elapsed < 0.55) {
               const barH = Math.round((1 - elapsed / 0.55) * 76);
@@ -3354,36 +3565,62 @@ export default function Home() {
               }
             }
 
-            // Kinetic spring pop-in caption card
-            const wordPop = 1 + Math.max(0, 1 - ((sceneLocalProg * words.length) % 1) * 3.5) * 0.035;
+            // V24 QUANTUM: 3 PRO CAPTION STYLES (Hormozi / Apple Glass / Neon) + 3 POSITIONS (bottom / middle / top)
+            const capCenterY = captionPos === "top" ? Math.round(H * 0.25) : captionPos === "middle" ? Math.round(H * 0.54) : H - 255;
+            const wordPop = 1 + Math.max(0, 1 - ((sceneLocalProg * words.length) % 1) * 3.5) * (captionStyle === "hormozi" ? 0.065 : 0.03);
             ctx.save();
-            ctx.translate(W / 2, H - 255);
+            ctx.translate(W / 2, capCenterY);
             ctx.scale(wordPop, wordPop);
-            ctx.translate(-W / 2, -(H - 255));
-            ctx.fillStyle = "rgba(6,5,14,0.68)";
-            ctx.beginPath();
-            ctx.roundRect(42, H - 360, W - 84, 210, 28);
-            ctx.fill();
-            ctx.strokeStyle = videoAccent;
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
+            ctx.translate(-W / 2, -capCenterY);
+
+            if (captionStyle === "glass") {
+              ctx.fillStyle = "rgba(8,6,18,0.74)";
+              ctx.beginPath();
+              ctx.roundRect(42, capCenterY - 98, W - 84, 196, 28);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(255,255,255,0.22)";
+              ctx.lineWidth = 2;
+              ctx.stroke();
+            } else if (captionStyle === "neon") {
+              ctx.fillStyle = "rgba(5,4,16,0.62)";
+              ctx.beginPath();
+              ctx.roundRect(42, capCenterY - 98, W - 84, 196, 28);
+              ctx.fill();
+              ctx.shadowColor = "#22d3ee";
+              ctx.shadowBlur = 20;
+              ctx.strokeStyle = "#22d3ee";
+              ctx.lineWidth = 3;
+              ctx.stroke();
+              ctx.shadowBlur = 0;
+            }
 
             ctx.direction = adLang === "en" ? "ltr" : "rtl";
-            ctx.font = "bold 36px sans-serif";
-            let ty = H - 290;
+            ctx.font = captionStyle === "hormozi" ? "900 42px sans-serif" : "bold 36px sans-serif";
+            let ty = capCenterY - 30;
             const activeWord = words[Math.max(0, visibleCount - 1)] || "";
-            const linesOut = wrapLines(ctx, shownText, W - 140).slice(0, 3);
+            const linesOut = wrapLines(ctx, shownText, W - 120).slice(0, 3);
             linesOut.forEach((ln, li) => {
-              if (karaokeEnabled && li === linesOut.length - 1 && activeWord) {
-                ctx.fillStyle = "#fde047";
+              const isHighlight = karaokeEnabled && li === linesOut.length - 1 && activeWord;
+              if (captionStyle === "hormozi") {
+                ctx.lineWidth = 10;
+                ctx.strokeStyle = "#000000";
+                ctx.strokeText(ln, W / 2, ty);
+                ctx.fillStyle = isHighlight ? "#fde047" : "#ffffff";
+                ctx.fillText(ln, W / 2, ty);
+              } else if (captionStyle === "neon") {
+                ctx.shadowColor = isHighlight ? "#f43f5e" : "#22d3ee";
+                ctx.shadowBlur = 18;
+                ctx.fillStyle = isHighlight ? "#fde047" : "#e0f2fe";
+                ctx.fillText(ln, W / 2, ty);
+                ctx.shadowBlur = 0;
               } else {
-                ctx.fillStyle = "#ffffff";
+                ctx.fillStyle = isHighlight ? "#fde047" : "#ffffff";
+                ctx.shadowColor = "rgba(0,0,0,0.85)";
+                ctx.shadowBlur = 10;
+                ctx.fillText(ln, W / 2, ty);
+                ctx.shadowBlur = 0;
               }
-              ctx.shadowColor = "rgba(0,0,0,0.85)";
-              ctx.shadowBlur = 10;
-              ctx.fillText(ln, W / 2, ty);
-              ctx.shadowBlur = 0;
-              ty += 52;
+              ty += captionStyle === "hormozi" ? 56 : 50;
             });
             ctx.restore();
 
@@ -5836,6 +6073,145 @@ export default function Home() {
                     ⚠️ {voiceError}
                   </p>
                 )}
+
+                {/* V24 QUANTUM: UGC FACE-CAM PRESENTER + CAPTION PRO STYLES + VIRAL THUMBNAIL + AI DIRECTOR */}
+                <div className="space-y-2.5 rounded-2xl bg-gradient-to-br from-cyan-950/45 to-indigo-950/35 p-3 border border-cyan-400/25">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-cyan-200">
+                      {isEn ? "👤 Add Real Person / Face-Cam (Free UGC)" : "👤 إظهار شخص / كاميرا المذيع في الفيديو (مجاني)"}
+                    </span>
+                    {presenterUrl && (
+                      <button
+                        type="button"
+                        onClick={() => { setPresenterUrl(""); setPresenterKind(""); }}
+                        className="text-[10px] text-rose-300 font-bold"
+                      >
+                        {isEn ? "Remove ✕" : "إزالة ✕"}
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <label className="text-center py-2 px-2 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-[10.5px] font-extrabold text-cyan-100 cursor-pointer">
+                      {isEn ? "🎥 Upload Person Video/Photo" : "🎥 ارفع فيديو أو صورة شخص"}
+                      <input type="file" accept="video/*,image/*" onChange={handlePresenterUpload} className="hidden" />
+                    </label>
+                    <label className="text-center py-2 px-2 rounded-xl bg-purple-500/20 border border-purple-400/40 text-[10.5px] font-extrabold text-purple-100 cursor-pointer">
+                      {isEn ? "📸 Record Selfie Cam" : "📸 صوّر نفسك بالكاميرا"}
+                      <input type="file" accept="video/*" capture="user" onChange={handlePresenterUpload} className="hidden" />
+                    </label>
+                  </div>
+                  {presenterUrl && (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPresenterLayout("bubble")}
+                        className={`py-1.5 rounded-xl text-[10.5px] font-extrabold border ${
+                          presenterLayout === "bubble" ? "border-amber-400 bg-amber-400/20 text-amber-200" : "border-white/10 bg-black/40 text-white/60"
+                        }`}
+                      >
+                        {isEn ? "⭕ Glowing Bubble (PiP)" : "⭕ فقاعة مذيع مضيئة"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPresenterLayout("split")}
+                        className={`py-1.5 rounded-xl text-[10.5px] font-extrabold border ${
+                          presenterLayout === "split" ? "border-amber-400 bg-amber-400/20 text-amber-200" : "border-white/10 bg-black/40 text-white/60"
+                        }`}
+                      >
+                        {isEn ? "📱 Split-Screen UGC" : "📱 شاشة مقسومة UGC"}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Caption Style + Position */}
+                  <div className="pt-1.5 border-t border-white/10 space-y-1.5">
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: "hormozi", ar: "🟡 هورموزي", en: "🟡 Hormozi" },
+                          { id: "glass", ar: "💎 زجاجي", en: "💎 Glass" },
+                          { id: "neon", ar: "🔥 نيون", en: "🔥 Neon" },
+                        ] as const
+                      ).map((cs) => (
+                        <button
+                          key={cs.id}
+                          type="button"
+                          onClick={() => setCaptionStyle(cs.id)}
+                          className={`py-1.5 rounded-lg text-[10px] font-extrabold border ${
+                            captionStyle === cs.id ? "border-amber-400 bg-amber-400/20 text-amber-200" : "border-white/10 bg-black/40 text-white/60"
+                          }`}
+                        >
+                          {isEn ? cs.en : cs.ar}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: "bottom", ar: "⬇️ كلام تحت", en: "⬇️ Bottom" },
+                          { id: "middle", ar: "⏺️ كلام وسط", en: "⏺️ Middle" },
+                          { id: "top", ar: "⬆️ كلام فوق", en: "⬆️ Top" },
+                        ] as const
+                      ).map((cp) => (
+                        <button
+                          key={cp.id}
+                          type="button"
+                          onClick={() => setCaptionPos(cp.id)}
+                          className={`py-1 rounded-lg text-[10px] font-bold border ${
+                            captionPos === cp.id ? "border-cyan-400 bg-cyan-500/20 text-cyan-200" : "border-white/10 bg-black/40 text-white/55"
+                          }`}
+                        >
+                          {isEn ? cp.en : cp.ar}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Viral Thumbnail Export + AI Creative Director */}
+                  <div className="pt-1.5 border-t border-white/10 grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => exportViralThumbnail(false)}
+                      className="py-2 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 font-extrabold text-[10.5px]"
+                    >
+                      {isEn ? "🖼️ Cover 9:16 (Reels)" : "🖼️ غلاف فيرال 9:16"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => exportViralThumbnail(true)}
+                      className="py-2 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 font-extrabold text-[10.5px]"
+                    >
+                      {isEn ? "🖼️ Cover 16:9 (YT)" : "🖼️ غلاف يوتيوب 16:9"}
+                    </button>
+                  </div>
+
+                  <div className="pt-1.5 border-t border-white/10 space-y-1.5">
+                    <p className="text-[11px] font-extrabold text-purple-200">
+                      {isEn ? "🤖 Ask AI Creative Director" : "🤖 اسأل المخرج الإبداعي الذكي عن حملتك"}
+                    </p>
+                    <div className="flex gap-1.5">
+                      <input
+                        value={directorQ}
+                        onChange={(e) => setDirectorQ(e.target.value)}
+                        placeholder={isEn ? "e.g. Best daily budget? Or 5 pinned comments..." : "مثال: أصرف كام يومياً؟ أو اكتب 5 تعليقات مثبتة تبيع..."}
+                        className="flex-1 rounded-xl bg-black/50 border border-white/15 px-2.5 py-1.5 text-[11px] outline-none focus:border-purple-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => askCreativeDirector()}
+                        disabled={directorLoading}
+                        className="px-3 py-1.5 rounded-xl bg-purple-600 text-white font-extrabold text-[11px] shrink-0 disabled:opacity-50"
+                      >
+                        {directorLoading ? "..." : isEn ? "Ask" : "اسأل"}
+                      </button>
+                    </div>
+                    {directorAns && (
+                      <div className="text-[11px] leading-relaxed bg-black/55 p-2.5 rounded-xl border border-purple-400/30 text-white/90 whitespace-pre-wrap">
+                        {directorAns}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
                 {/* V23 APEX: VIDEO ASPECT RATIO (9:16 / 1:1 / 16:9) + @HANDLE WATERMARK */}
                 <div className="space-y-2 rounded-2xl bg-black/40 p-3 border border-white/10">

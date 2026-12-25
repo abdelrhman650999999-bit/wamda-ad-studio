@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Cairo } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 
 const cairo = Cairo({
@@ -14,8 +15,11 @@ export const metadata: Metadata = {
     "حوّل رابط أو صورة منتجك إلى حملة إعلانية كاملة بمذيع بشري وتصوير استوديو 3D في ثوانٍ.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icon-512.png",
   },
   appleWebApp: {
     capable: true,
@@ -39,6 +43,9 @@ export default function RootLayout({
     <html lang="ar" dir="rtl" className={cairo.variable}>
       <body className="font-cairo antialiased min-h-screen bg-[#070510] text-white">
         {children}
+        <Script id="wamda-sw-register" strategy="afterInteractive">
+          {`if ("serviceWorker" in navigator) { window.addEventListener("load", function() { navigator.serviceWorker.register("/sw.js").catch(function() {}); }); }`}
+        </Script>
       </body>
     </html>
   );

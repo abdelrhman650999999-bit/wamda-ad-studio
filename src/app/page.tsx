@@ -464,6 +464,10 @@ export default function Home() {
   const [commentMagnet, setCommentMagnet] = useState<{ pinned: string[]; replies: Array<{ comment: string; reply: string }> } | null>(null);
   const [commentLoading, setCommentLoading] = useState(false);
   const [showProTools, setShowProTools] = useState(false);
+  // V27 OMEGA: Built-in Studio Mic Recorder + A/B Hook Switcher + Studio Broadcast Mastering + SRT Export
+  const [micRecording, setMicRecording] = useState(false);
+  const micRecRef = useRef<MediaRecorder | null>(null);
+  const micChunksRef = useRef<Blob[]>([]);
 
   const applyMasterRecipe = (recipe: "tiktok" | "app3d" | "luxury") => {
     if (recipe === "tiktok") {
@@ -506,6 +510,66 @@ export default function Home() {
       setKaraokeEnabled(true);
       setShowWaveform(true);
     }
+  };
+
+  // V27 OMEGA: Built-in Studio Microphone Voiceover Recorder (Record your own real voice!)
+  const toggleMicRecording = async () => {
+    if (micRecording && micRecRef.current) {
+      try { micRecRef.current.stop(); } catch {}
+      setMicRecording(false);
+      return;
+    }
+    setVoiceError("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      micChunksRef.current = [];
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) micChunksRef.current.push(e.data);
+      };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        const blob = new Blob(micChunksRef.current, { type: rec.mimeType || "audio/webm" });
+        const arr = await blob.arrayBuffer();
+        const spoken = stripForSpeech(voiceScript) || activeVariant?.title || productName;
+        const selectedVoice = VOICES.find((v) => v.id === voiceId) || VOICES[0];
+        voiceBytesRef.current = { key: `${selectedVoice.id}::${spoken}`, bytes: arr.slice(0) };
+        setVoiceAudioUrl(URL.createObjectURL(blob));
+      };
+      micRecRef.current = rec;
+      rec.start();
+      setMicRecording(true);
+    } catch {
+      setVoiceError(isEn ? "Microphone permission denied" : "يرجى السماح بصلاحية الميكروفون للتسجيل بصوتك");
+    }
+  };
+
+  // V27 OMEGA: Export Pro .SRT Subtitles File (Ready for YouTube / CapCut / Premiere)
+  const exportSrtSubtitles = () => {
+    const spoken = stripForSpeech(voiceScript) || activeVariant?.body || productName;
+    const words = spoken.split(/\s+/).filter(Boolean);
+    if (words.length === 0) return;
+    const fmt = (sec: number) => {
+      const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+      const s = String(Math.floor(sec % 60)).padStart(2, "0");
+      const ms = String(Math.floor((sec % 1) * 1000)).padStart(3, "0");
+      return `${h}:${m}:${s},${ms}`;
+    };
+    const chunkSize = 5;
+    const chunks: string[] = [];
+    for (let i = 0; i < words.length; i += chunkSize) {
+      chunks.push(words.slice(i, i + chunkSize).join(" "));
+    }
+    const perChunk = 2.1;
+    const srt = chunks
+      .map((line, idx) => `${idx + 1}\n${fmt(idx * perChunk)} --> ${fmt((idx + 1) * perChunk)}\n${line}\n`)
+      .join("\n");
+    const blob = new Blob([srt], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.download = `wamda-subtitles-${Date.now()}.srt`;
+    a.href = URL.createObjectURL(blob);
+    a.click();
   };
 
   const switchAppLang = (lang: AdLang) => {
@@ -2754,7 +2818,31 @@ export default function Home() {
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const audioCtx = new AudioCtx();
     audioCtx.resume().catch(() => {});
-    const dest = audioCtx.createMediaStreamDestination();
+    const rawDest = audioCtx.createMediaStreamDestination();
+    // V27 OMEGA: Broadcast Studio Mastering Chain (Warm EQ + Presence Boost + Dynamics Compressor — ZERO clipping!)
+    const masterBus = audioCtx.createGain();
+    masterBus.gain.value = 1.05;
+    const warmEq = audioCtx.createBiquadFilter();
+    warmEq.type = "lowshelf";
+    warmEq.frequency.value = 180;
+    warmEq.gain.value = 2.0;
+    const presenceEq = audioCtx.createBiquadFilter();
+    presenceEq.type = "peaking";
+    presenceEq.frequency.value = 3200;
+    presenceEq.Q.value = 1.1;
+    presenceEq.gain.value = 2.5;
+    const compressor = audioCtx.createDynamicsCompressor();
+    compressor.threshold.value = -16;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 4.5;
+    compressor.attack.value = 0.005;
+    compressor.release.value = 0.14;
+    masterBus.connect(warmEq);
+    warmEq.connect(presenceEq);
+    presenceEq.connect(compressor);
+    compressor.connect(rawDest);
+    const dest = masterBus as unknown as MediaStreamAudioDestinationNode;
+    (dest as unknown as { stream: MediaStream }).stream = rawDest.stream;
 
     const keepOsc = audioCtx.createOscillator();
     const keepGain = audioCtx.createGain();
@@ -6110,6 +6198,57 @@ export default function Home() {
                       placeholder="الكلام اللي المذيع هيقوله في الفيديو..."
                       className="w-full rounded-xl bg-black/60 border border-white/15 p-2.5 text-xs leading-relaxed outline-none focus:border-purple-400"
                     />
+
+                    {/* V27 OMEGA: 3-HOOK A/B QUICK SWITCHER + STUDIO MIC RECORDER + SRT EXPORT */}
+                    {result?.variants && result.variants.length > 1 && (
+                      <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                        <span className="text-[10px] text-white/55 font-bold shrink-0">
+                          {isEn ? "A/B Hook:" : "تبديل الهوك:"}
+                        </span>
+                        {result.variants.map((vr, vi) => (
+                          <button
+                            key={vi}
+                            type="button"
+                            onClick={() => {
+                              setSelectedVariant(vi);
+                              setVoiceScript(`${vr.title}. ${vr.body} ${vr.cta}`);
+                              setVoiceAudioUrl("");
+                              voiceBytesRef.current = null;
+                            }}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border shrink-0 transition ${
+                              selectedVariant === vi
+                                ? "border-amber-400 bg-amber-400/20 text-amber-200"
+                                : "border-white/10 bg-white/5 text-white/60"
+                            }`}
+                          >
+                            {isEn ? `Hook ${vi + 1}` : `هوك ${vi + 1}`}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={toggleMicRecording}
+                        className={`py-2 px-2 rounded-xl text-[11px] font-extrabold border transition ${
+                          micRecording
+                            ? "bg-rose-600 border-rose-400 text-white animate-pulse"
+                            : "bg-rose-500/15 border-rose-400/35 text-rose-200"
+                        }`}
+                      >
+                        {micRecording
+                          ? isEn ? "⏹️ Stop Recording" : "⏹️ إيقاف التسجيل"
+                          : isEn ? "🎤 Record Your Voice" : "🎤 سجّل بصوتك الحقيقي"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={exportSrtSubtitles}
+                        className="py-2 px-2 rounded-xl bg-cyan-500/15 border border-cyan-400/35 text-cyan-200 text-[11px] font-extrabold"
+                      >
+                        {isEn ? "📝 Export .SRT" : "📝 تحميل ترجمة .SRT"}
+                      </button>
+                    </div>
 
                     <button
                       onClick={previewVoiceover}

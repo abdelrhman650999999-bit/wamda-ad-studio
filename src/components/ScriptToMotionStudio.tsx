@@ -25,9 +25,21 @@ import {
   ScheduledVoiceClip,
   createUnlockedExportAudio,
   fetchSceneVoiceBuffer,
+  mixVoiceClipsToSingleMasterBuffer,
   previewSceneVoice,
   waitMs,
 } from "../lib/audioSyncEngine";
+import {
+  TransitionStyleKey,
+  CaptionStyleKey,
+  applyCinematicTransition,
+  drawTransitionFlashOverlay,
+  playCinemaTransitionSfx,
+  drawChapterProgressBar,
+  drawTalkingCharacterV51,
+  drawStyledSubtitlesV51,
+  drawExtraMotionLayoutV51,
+} from "../lib/cinemaUpgradesV51";
 
 type ChannelThemeKey =
   | "kurzgesagt"

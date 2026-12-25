@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v52-cinema-blackscreen-fix-pro";
+const CACHE_NAME = "wamda-pro-v53-verified-cinema-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

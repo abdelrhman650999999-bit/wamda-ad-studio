@@ -433,6 +433,19 @@ export default function Home() {
   const isEn = adLang === "en";
   const [editorPreset, setEditorPreset] = useState<"capcut" | "apple" | "cinema">("capcut");
   const [sfxPack, setSfxPack] = useState<"hollywood" | "viral" | "apple">("hollywood");
+  const [videoAspect, setVideoAspect] = useState<"9:16" | "1:1" | "16:9">("9:16");
+  const [watermarkHandle, setWatermarkHandle] = useState("");
+  const [dialogueLines, setDialogueLines] = useState<Array<{ speaker: string; voice: string; text: string }>>([]);
+  const [dialogueLoading, setDialogueLoading] = useState(false);
+  const [dialogueAudioLoading, setDialogueAudioLoading] = useState(false);
+  const [retentionAudit, setRetentionAudit] = useState<{
+    hookScore: number;
+    holdScore: number;
+    ctaScore: number;
+    verdict: string;
+    boostedScript: string;
+  } | null>(null);
+  const [retentionLoading, setRetentionLoading] = useState(false);
 
   const switchAppLang = (lang: AdLang) => {
     setAdLang(lang);
@@ -1872,6 +1885,127 @@ export default function Home() {
     }
   };
 
+  // V23 APEX: Dual-Speaker Viral Podcast Ad Engine (2 real voices stitched into 1 WAV!)
+  const encodePcmToWav = (samples: Float32Array, sampleRate: number): ArrayBuffer => {
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off: number, s: string) => {
+      for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+    };
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, samples.length * 2, true);
+    let offset = 44;
+    for (let i = 0; i < samples.length; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      offset += 2;
+    }
+    return buffer;
+  };
+
+  const generateDialogueAd = async () => {
+    setDialogueLoading(true);
+    setVoiceError("");
+    try {
+      const res = await fetch("/api/dialogue-ad", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productName, offer, dialect, adLang }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed");
+      const lines = Array.isArray(data.lines) ? data.lines : [];
+      setDialogueLines(lines);
+      if (lines.length > 0) {
+        setVoiceScript(lines.map((l: { text: string }) => l.text).join(" "));
+      }
+    } catch (err: unknown) {
+      setVoiceError(err instanceof Error ? err.message : "تعذر توليد حوار المذيعين");
+    } finally {
+      setDialogueLoading(false);
+    }
+  };
+
+  const recordDualSpeakerAudio = async () => {
+    if (dialogueLines.length === 0) return;
+    setDialogueAudioLoading(true);
+    setVoiceError("");
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const decoded: AudioBuffer[] = [];
+      for (let i = 0; i < dialogueLines.length; i++) {
+        const ln = dialogueLines[i];
+        const res = await fetch("/api/voiceover", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: ln.text, voice: ln.voice || (i % 2 === 0 ? "Fenrir" : "Zephyr") }),
+        });
+        if (!res.ok) throw new Error("تعذر تسجيل أحد أصوات الحوار");
+        const arr = await res.arrayBuffer();
+        const buf = await ctx.decodeAudioData(arr.slice(0));
+        decoded.push(buf);
+      }
+      const sr = decoded[0].sampleRate;
+      const gapSamples = Math.floor(sr * 0.16);
+      let totalLen = 0;
+      decoded.forEach((b, idx) => {
+        totalLen += b.length + (idx < decoded.length - 1 ? gapSamples : 0);
+      });
+      const merged = new Float32Array(totalLen);
+      let pos = 0;
+      decoded.forEach((b, idx) => {
+        merged.set(b.getChannelData(0), pos);
+        pos += b.length + (idx < decoded.length - 1 ? gapSamples : 0);
+      });
+      const wavBuf = encodePcmToWav(merged, sr);
+      const fullSpoken = stripForSpeech(dialogueLines.map((l) => l.text).join(" "));
+      setVoiceScript(fullSpoken);
+      const selectedVoice = VOICES.find((v) => v.id === voiceId) || VOICES[0];
+      voiceBytesRef.current = { key: `${selectedVoice.id}::${fullSpoken}`, bytes: wavBuf.slice(0) };
+      setVoiceAudioUrl(URL.createObjectURL(new Blob([wavBuf], { type: "audio/wav" })));
+      try { ctx.close(); } catch {}
+    } catch (err: unknown) {
+      setVoiceError(err instanceof Error ? err.message : "تعذر دمج صوتي الحوار");
+    } finally {
+      setDialogueAudioLoading(false);
+    }
+  };
+
+  const runRetentionAudit = async () => {
+    setRetentionLoading(true);
+    try {
+      const res = await fetch("/api/retention-audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productName,
+          offer,
+          script: voiceScript || activeVariant?.body || "",
+          adLang,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) setRetentionAudit(data);
+    } catch {}
+    finally {
+      setRetentionLoading(false);
+    }
+  };
+
   // #2: Studio Product Photoshoot
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -2551,8 +2685,8 @@ export default function Home() {
         }
       }
 
-      const W = 720;
-      const H = 1280;
+      const W = videoAspect === "16:9" ? 1280 : videoAspect === "1:1" ? 900 : 720;
+      const H = videoAspect === "16:9" ? 720 : videoAspect === "1:1" ? 900 : 1280;
       const canvas = document.createElement("canvas");
       canvas.width = W;
       canvas.height = H;
@@ -3196,6 +3330,16 @@ export default function Home() {
               ctx.font = "bold 20px sans-serif";
               ctx.textAlign = "center";
               ctx.fillText("🔊 صوت التسجيل مباشر", W - 137, 173);
+              ctx.restore();
+            }
+
+            if (watermarkHandle.trim()) {
+              ctx.save();
+              ctx.direction = "ltr";
+              ctx.textAlign = "center";
+              ctx.fillStyle = "rgba(255,255,255,0.62)";
+              ctx.font = "bold 20px sans-serif";
+              ctx.fillText(watermarkHandle.trim().slice(0, 26), W / 2, H - 30);
               ctx.restore();
             }
 
@@ -5622,6 +5766,132 @@ export default function Home() {
                     ⚠️ {voiceError}
                   </p>
                 )}
+
+                {/* V23 APEX: VIDEO ASPECT RATIO (9:16 / 1:1 / 16:9) + @HANDLE WATERMARK */}
+                <div className="space-y-2 rounded-2xl bg-black/40 p-3 border border-white/10">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-white/85">
+                      {isEn ? "📐 Video Aspect Ratio" : "📐 مقاس الفيديو (تيك توك / فيد / يوتيوب)"}
+                    </span>
+                    <div className="flex gap-1">
+                      {(["9:16", "1:1", "16:9"] as const).map((ar) => (
+                        <button
+                          key={ar}
+                          type="button"
+                          onClick={() => setVideoAspect(ar)}
+                          className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition ${
+                            videoAspect === ar
+                              ? "border-purple-400 bg-purple-600/40 text-white"
+                              : "border-white/10 bg-white/5 text-white/60"
+                          }`}
+                        >
+                          {ar}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <input
+                    value={watermarkHandle}
+                    onChange={(e) => setWatermarkHandle(e.target.value)}
+                    placeholder={isEn ? "Optional watermark (e.g. @wamdastudio)" : "علامة مائية اختيارية لحسابك (مثال: @wamda.pro)"}
+                    dir="ltr"
+                    className="w-full rounded-xl bg-black/50 border border-white/10 px-3 py-1.5 text-[11px] text-white/90 outline-none focus:border-purple-400"
+                  />
+                </div>
+
+                {/* V23 APEX: DUAL-SPEAKER VIRAL PODCAST AD STUDIO + RETENTION HEATMAP */}
+                <div className="space-y-2.5 rounded-2xl bg-gradient-to-br from-violet-950/50 to-fuchsia-950/30 p-3 border border-violet-400/25">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-violet-200">
+                      {isEn ? "🎙️ Dual-Speaker Podcast Ad (2 Real Voices)" : "🎙️ إعلان حوار مذيعين (أقوى ترند فيرال)"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={generateDialogueAd}
+                      disabled={dialogueLoading}
+                      className="px-2.5 py-1 rounded-xl bg-violet-500 text-white text-[10px] font-extrabold disabled:opacity-50"
+                    >
+                      {dialogueLoading
+                        ? isEn ? "Writing..." : "جاري الكتابة..."
+                        : isEn ? "✨ Generate Dialogue" : "✨ اكتب حوار مذيعين"}
+                    </button>
+                  </div>
+                  {dialogueLines.length > 0 && (
+                    <div className="space-y-1.5">
+                      {dialogueLines.map((dl, di) => (
+                        <div
+                          key={di}
+                          className="text-[11px] bg-black/45 px-2.5 py-1.5 rounded-xl border border-white/10 flex gap-2 items-start"
+                        >
+                          <span className={di % 2 === 0 ? "text-amber-300 font-black shrink-0" : "text-cyan-300 font-black shrink-0"}>
+                            {di % 2 === 0 ? (isEn ? "Host A:" : "مذيع 1:") : (isEn ? "Host B:" : "مذيع 2:")}
+                          </span>
+                          <span className="text-white/90">{dl.text}</span>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={recordDualSpeakerAudio}
+                        disabled={dialogueAudioLoading}
+                        className="w-full py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 text-black font-black text-[11px] disabled:opacity-50"
+                      >
+                        {dialogueAudioLoading
+                          ? isEn ? "🎙️ Recording 2 Voices..." : "⏳ جاري تسجيل ودمج الصوتين..."
+                          : isEn ? "🎙️ Record Both Voices for Video" : "🎙️ سجّل الحوار بصوتين حقيقيين للفيديو"}
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="pt-2 border-t border-white/10 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold text-amber-200">
+                        {isEn ? "⚡ Viral Retention Heatmap" : "⚡ فحص قوة الفيرال والثواني الحاسمة"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={runRetentionAudit}
+                        disabled={retentionLoading}
+                        className="px-2.5 py-1 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold disabled:opacity-50"
+                      >
+                        {retentionLoading
+                          ? isEn ? "Auditing..." : "جاري الفحص..."
+                          : isEn ? "🔍 Audit Script" : "🔍 افحص السكريبت"}
+                      </button>
+                    </div>
+                    {retentionAudit && (
+                      <div className="space-y-2 bg-black/45 p-2.5 rounded-xl border border-white/10">
+                        <div className="grid grid-cols-3 gap-1.5 text-center">
+                          <div className="bg-white/5 rounded-lg p-1.5">
+                            <p className="text-[9px] text-white/60">0-3s Hook</p>
+                            <p className="text-xs font-black text-emerald-300">{retentionAudit.hookScore}%</p>
+                          </div>
+                          <div className="bg-white/5 rounded-lg p-1.5">
+                            <p className="text-[9px] text-white/60">3-8s Hold</p>
+                            <p className="text-xs font-black text-cyan-300">{retentionAudit.holdScore}%</p>
+                          </div>
+                          <div className="bg-white/5 rounded-lg p-1.5">
+                            <p className="text-[9px] text-white/60">8-15s CTA</p>
+                            <p className="text-xs font-black text-amber-300">{retentionAudit.ctaScore}%</p>
+                          </div>
+                        </div>
+                        <p className="text-[10.5px] text-white/80">{retentionAudit.verdict}</p>
+                        {retentionAudit.boostedScript && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVoiceScript(retentionAudit.boostedScript);
+                              setVoiceAudioUrl("");
+                              voiceBytesRef.current = null;
+                            }}
+                            className="w-full py-1.5 rounded-lg bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 font-extrabold text-[10.5px]"
+                          >
+                            {isEn ? "⚡ Apply 99% Viral Boosted Script" : "⚡ طبّق النسخة الفيرال 99% للمذيع والفيديو"}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
                 {/* V22 PRO EDITOR PRESET & DISTINCTIVE SOUND DESIGN PACKS (ZERO MUSIC) */}
                 <div className="space-y-2 pt-1">

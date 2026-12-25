@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v40-perfect-audio-sync";
+const CACHE_NAME = "wamda-pro-v41-facebook-reels-mp4-fix";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

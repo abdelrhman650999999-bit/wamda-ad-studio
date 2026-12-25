@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
+import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import {
   DoodleKey,
   WhiteboardMood,
@@ -1059,7 +1060,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       rec.stop();
       let blob = await doneP;
       const finalDur = Math.max(3.5, Math.min(renderedSec, totalExportDur));
-      if (isMp4) blob = await patchMp4Duration(blob, finalDur);
+      if (isMp4) blob = await fixMp4DurationForReels(blob, finalDur);
       setExportedUrl(URL.createObjectURL(blob));
       setExportedExt(isMp4 ? "mp4" : "webm");
       setExportProgress(100);

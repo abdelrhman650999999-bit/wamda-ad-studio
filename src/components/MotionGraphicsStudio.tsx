@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
+import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import {
   CharacterType,
   CharacterPose,
@@ -1401,7 +1402,7 @@ export default function MotionGraphicsStudio({
     recorder.stop();
     let finalBlob = await donePromise;
     if (isMp4) {
-      finalBlob = await patchMp4Duration(finalBlob, exportTotal);
+      finalBlob = await fixMp4DurationForReels(finalBlob, exportTotal);
     }
     const url = URL.createObjectURL(finalBlob);
     setExportedUrl(url);

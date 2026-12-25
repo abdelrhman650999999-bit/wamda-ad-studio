@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
+import { fixMp4DurationForReels } from "../lib/mp4Fix";
 
 type CoverPlatformKey = "yt169" | "fb169" | "fb916" | "fb11";
 type CoverStyleKey = "mrbeast" | "fbViral" | "documentary" | "goldVip" | "neonShock";
@@ -651,7 +652,7 @@ export default function VideoCoverTitleStudio({ isEn, adLang, dialect }: Props) 
       vid.pause();
       rec.stop();
       let blob = await doneP;
-      if (isMp4) blob = await patchMp4Duration(blob, totalDur);
+      if (isMp4) blob = await fixMp4DurationForReels(blob, totalDur);
       setMergedVideoUrl(URL.createObjectURL(blob));
       setMergedExt(isMp4 ? "mp4" : "webm");
       setMergeProgress(100);

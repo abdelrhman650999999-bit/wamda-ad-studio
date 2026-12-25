@@ -18,7 +18,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { productName, offer, platform, dialect } = await req.json();
+    const { productName, offer, platform, dialect , adLang } = await req.json();
+    const isEn = adLang === "en";
     if (!productName) {
       return NextResponse.json({ error: "اسم المنتج مطلوب" }, { status: 400 });
     }
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
 }
 ملاحظة: يجب أن تحتوي مصفوفة scenes على 5 مشاهد متسلسلة: هوك، المشكلة، تجربة المنتج، النتيجة/الإثبات، والدعوة للشراء.`;
 
-    const res = await model.generateContent(prompt);
+    const res = await model.generateContent(isEn ? `${prompt}\n\nIMPORTANT: Write ALL output text values strictly in natural, punchy American English (keep all JSON keys identical).` : prompt);
     const raw = res.response.text().trim();
     const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
     const data = JSON.parse(cleaned);

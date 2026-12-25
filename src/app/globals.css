@@ -12,15 +12,47 @@ html {
 }
 
 body {
-  background-color: #06050d;
+  background-color: #05040b;
   background-image:
-    radial-gradient(circle at 85% 0%, rgba(139, 92, 246, 0.14), transparent 42%),
-    radial-gradient(circle at 12% 20%, rgba(192, 38, 211, 0.08), transparent 38%);
+    radial-gradient(ellipse 80% 50% at 80% -10%, rgba(139, 92, 246, 0.22), transparent 55%),
+    radial-gradient(ellipse 65% 45% at 10% 18%, rgba(6, 182, 212, 0.11), transparent 50%),
+    radial-gradient(ellipse 50% 40% at 50% 100%, rgba(192, 38, 211, 0.10), transparent 55%),
+    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
   background-attachment: fixed;
   color: #f8fafc;
 }
 
-/* Hide scrollbars cleanly on horizontal chip strips */
+.glass-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.025) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 20px 50px -24px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(22px);
+}
+
+@keyframes sheenMove {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  100% { transform: translateX(240%) skewX(-20deg); }
+}
+
+.pro-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.pro-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: sheenMove 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

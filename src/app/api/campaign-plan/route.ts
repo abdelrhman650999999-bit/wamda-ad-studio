@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
+    const isEn = body.adLang === "en";
     const { productName, offer, platform } = body;
 
     if (!productName) {
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
   ]
 }`;
 
-    const result = await model.generateContent(prompt);
+    const result = await model.generateContent(isEn ? `${prompt}\n\nIMPORTANT: Write ALL output text values strictly in natural, punchy American English (keep all JSON keys identical).` : prompt);
     const parsed = JSON.parse(result.response.text());
     return NextResponse.json(parsed);
   } catch (err: unknown) {

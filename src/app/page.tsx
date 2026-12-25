@@ -414,6 +414,23 @@ export default function Home() {
 
   // V17 INFINITY state: Language, Niche, Video Mode (Karaoke + Before/After), Follow-up Sequence, Cloud License & Pay Link
   const [adLang, setAdLang] = useState<AdLang>("ar");
+  const isEn = adLang === "en";
+  const [editorPreset, setEditorPreset] = useState<"capcut" | "apple" | "cinema">("capcut");
+  const [sfxPack, setSfxPack] = useState<"hollywood" | "viral" | "apple">("hollywood");
+
+  const switchAppLang = (lang: AdLang) => {
+    setAdLang(lang);
+    try {
+      localStorage.setItem("wamda_lang", lang);
+    } catch {}
+    if (lang === "en" && productName === "تطبيق أكاديمية الاستماع الأمريكي") {
+      setProductName("American Listening Pro App");
+      setOffer("50% OFF — Pro Plan for $5 instead of $10");
+    } else if (lang === "ar" && productName === "American Listening Pro App") {
+      setProductName("تطبيق أكاديمية الاستماع الأمريكي");
+      setOffer("خصم 50% — اشتراك Pro بـ 100 بدلاً من 200");
+    }
+  };
   const [activeNiche, setActiveNiche] = useState("");
   const [videoMode, setVideoMode] = useState<VideoMode>("cinema");
   const [karaokeEnabled, setKaraokeEnabled] = useState(true);
@@ -1066,7 +1083,7 @@ export default function Home() {
       const res = await fetch("/api/viral-hooks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, offer, platform, dialect }),
+        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "تعذر توليد الهوكات");
@@ -1240,7 +1257,7 @@ export default function Home() {
       const res = await fetch("/api/ugc-script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, offer, platform, dialect }),
+        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "تعذر إنشاء سكريبت الـ UGC");
@@ -1465,17 +1482,17 @@ export default function Home() {
         fetch("/api/viral-hooks", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ productName, offer, platform, dialect }),
+          body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
         }),
         fetch("/api/campaign-plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ productName, offer, platform }),
+          body: JSON.stringify({ productName, offer, platform, adLang }),
         }),
         fetch("/api/week-plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ productName, offer, platform, dialect }),
+          body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
         }),
       ]);
 
@@ -1730,7 +1747,7 @@ export default function Home() {
       const res = await fetch("/api/week-plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, offer, platform, dialect }),
+        body: JSON.stringify({ productName, offer, platform, dialect, adLang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "تعذر بناء خطة الأسبوع");
@@ -1780,7 +1797,7 @@ export default function Home() {
       const res = await fetch("/api/campaign-plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productName, offer, platform }),
+        body: JSON.stringify({ productName, offer, platform, adLang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "فشل إعداد خطة الإطلاق");
@@ -2282,70 +2299,136 @@ export default function Home() {
     keepGain.connect(audioCtx.destination);
     keepOsc.start();
 
-    // Pure Cinema SFX ONLY (NO MUSIC!)
+    // V22 PRO SOUND DESIGNER ENGINE (100% ZERO MUSIC — Stereo Air Whoosh, Trailer Riser, Shutter, Taptic, Crystal Ping)
+    let panSide = -1;
+    const makeStereoOut = (atTime: number) => {
+      try {
+        if (typeof audioCtx.createStereoPanner === "function") {
+          const panner = audioCtx.createStereoPanner();
+          panSide = -panSide;
+          panner.pan.setValueAtTime(panSide * 0.55, atTime);
+          panner.pan.linearRampToValueAtTime(-panSide * 0.55, atTime + 0.28);
+          panner.connect(dest);
+          return panner;
+        }
+      } catch {}
+      return dest;
+    };
+
+    const triggerIntroSlamSfx = (atTime: number) => {
+      const out = makeStereoOut(atTime);
+      const riseDur = sfxPack === "viral" ? 0.24 : 0.48;
+      const rBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * riseDur), audioCtx.sampleRate);
+      const rCh = rBuf.getChannelData(0);
+      let rb = 0;
+      for (let i = 0; i < rCh.length; i++) {
+        const w = Math.random() * 2 - 1;
+        rb = 0.96 * rb + w * 0.08;
+        rCh[i] = rb * 2.1;
+      }
+      const rSrc = audioCtx.createBufferSource();
+      rSrc.buffer = rBuf;
+      const rFilt = audioCtx.createBiquadFilter();
+      rFilt.type = "bandpass";
+      rFilt.frequency.setValueAtTime(180, atTime);
+      rFilt.frequency.exponentialRampToValueAtTime(sfxPack === "apple" ? 1400 : 2800, atTime + riseDur);
+      rFilt.Q.value = 2.0;
+      const rGain = audioCtx.createGain();
+      rGain.gain.setValueAtTime(0.001, atTime);
+      rGain.gain.exponentialRampToValueAtTime(sfxPack === "apple" ? 0.22 : 0.36, atTime + riseDur * 0.9);
+      rGain.gain.exponentialRampToValueAtTime(0.001, atTime + riseDur);
+      rSrc.connect(rFilt);
+      rFilt.connect(rGain);
+      rGain.connect(out);
+      rSrc.start(atTime);
+
+      const hitAt = atTime + riseDur * 0.85;
+      const sub = audioCtx.createOscillator();
+      const sg = audioCtx.createGain();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(sfxPack === "apple" ? 135 : 108, hitAt);
+      sub.frequency.exponentialRampToValueAtTime(sfxPack === "apple" ? 48 : 28, hitAt + 0.45);
+      sg.gain.setValueAtTime(0.001, hitAt);
+      sg.gain.linearRampToValueAtTime(sfxPack === "apple" ? 0.32 : 0.56, hitAt + 0.02);
+      sg.gain.exponentialRampToValueAtTime(0.001, hitAt + 0.48);
+      sub.connect(sg);
+      sg.connect(dest);
+      sub.start(hitAt);
+      sub.stop(hitAt + 0.5);
+
+      const ping = audioCtx.createOscillator();
+      const pg = audioCtx.createGain();
+      ping.type = "sine";
+      ping.frequency.setValueAtTime(sfxPack === "apple" ? 1760 : 2200, hitAt);
+      ping.frequency.exponentialRampToValueAtTime(1180, hitAt + 0.14);
+      pg.gain.setValueAtTime(0.001, hitAt);
+      pg.gain.linearRampToValueAtTime(0.11, hitAt + 0.01);
+      pg.gain.exponentialRampToValueAtTime(0.001, hitAt + 0.16);
+      ping.connect(pg);
+      pg.connect(out);
+      ping.start(hitAt);
+      ping.stop(hitAt + 0.18);
+    };
+
     const triggerCutSfx = (atTime: number, ducked: boolean) => {
-      const volScale = ducked ? 0.22 : 0.55;
-      const dur = 0.34;
-      const buf = audioCtx.createBuffer(
-        1,
-        Math.floor(audioCtx.sampleRate * dur),
-        audioCtx.sampleRate
-      );
+      const volScale = ducked ? 0.2 : sfxPack === "apple" ? 0.42 : 0.62;
+      const out = makeStereoOut(atTime);
+      const dur = sfxPack === "viral" ? 0.2 : sfxPack === "apple" ? 0.28 : 0.36;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
       const ch = buf.getChannelData(0);
-      let b0 = 0,
-        b1 = 0,
-        b2 = 0;
+      let b0 = 0, b1 = 0, b2 = 0;
       for (let i = 0; i < ch.length; i++) {
         const w = Math.random() * 2 - 1;
         b0 = 0.997 * b0 + w * 0.029;
         b1 = 0.985 * b1 + w * 0.032;
         b2 = 0.95 * b2 + w * 0.048;
-        ch[i] = (b0 + b1 + b2 + w * 0.02) * 1.6;
+        ch[i] = (b0 + b1 + b2 + w * (sfxPack === "viral" ? 0.06 : 0.02)) * 1.65;
       }
       const noise = audioCtx.createBufferSource();
       noise.buffer = buf;
       const filter = audioCtx.createBiquadFilter();
       filter.type = "bandpass";
-      filter.frequency.setValueAtTime(320, atTime);
-      filter.frequency.exponentialRampToValueAtTime(1600, atTime + 0.14);
-      filter.frequency.exponentialRampToValueAtTime(240, atTime + dur);
-      filter.Q.value = 1.4;
+      filter.frequency.setValueAtTime(sfxPack === "viral" ? 500 : 280, atTime);
+      filter.frequency.exponentialRampToValueAtTime(sfxPack === "viral" ? 2600 : 1850, atTime + dur * 0.42);
+      filter.frequency.exponentialRampToValueAtTime(220, atTime + dur);
+      filter.Q.value = sfxPack === "apple" ? 1.1 : 1.7;
       const g = audioCtx.createGain();
       g.gain.setValueAtTime(0.001, atTime);
-      g.gain.linearRampToValueAtTime(0.42 * volScale, atTime + 0.11);
+      g.gain.linearRampToValueAtTime(0.46 * volScale, atTime + dur * 0.32);
       g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
       noise.connect(filter);
       filter.connect(g);
-      g.connect(dest);
+      g.connect(out);
       noise.start(atTime);
 
       const sub = audioCtx.createOscillator();
       const sg = audioCtx.createGain();
       sub.type = "sine";
-      sub.frequency.setValueAtTime(88, atTime);
-      sub.frequency.exponentialRampToValueAtTime(34, atTime + 0.38);
+      sub.frequency.setValueAtTime(sfxPack === "apple" ? 120 : 96, atTime);
+      sub.frequency.exponentialRampToValueAtTime(32, atTime + 0.32);
       sg.gain.setValueAtTime(0.001, atTime);
-      sg.gain.linearRampToValueAtTime(0.48 * volScale, atTime + 0.03);
-      sg.gain.exponentialRampToValueAtTime(0.001, atTime + 0.42);
+      sg.gain.linearRampToValueAtTime(0.46 * volScale, atTime + 0.022);
+      sg.gain.exponentialRampToValueAtTime(0.001, atTime + 0.35);
       sub.connect(sg);
       sg.connect(dest);
       sub.start(atTime);
-      sub.stop(atTime + 0.44);
+      sub.stop(atTime + 0.37);
     };
 
     const triggerPopSfx = (atTime: number) => {
+      const out = makeStereoOut(atTime);
       const pop = audioCtx.createOscillator();
       const pg = audioCtx.createGain();
-      pop.type = "triangle";
-      pop.frequency.setValueAtTime(520, atTime);
-      pop.frequency.exponentialRampToValueAtTime(170, atTime + 0.08);
+      pop.type = sfxPack === "apple" ? "sine" : "triangle";
+      pop.frequency.setValueAtTime(sfxPack === "viral" ? 740 : sfxPack === "apple" ? 1120 : 580, atTime);
+      pop.frequency.exponentialRampToValueAtTime(sfxPack === "apple" ? 640 : 180, atTime + 0.075);
       pg.gain.setValueAtTime(0.001, atTime);
-      pg.gain.linearRampToValueAtTime(0.16, atTime + 0.012);
-      pg.gain.exponentialRampToValueAtTime(0.001, atTime + 0.09);
+      pg.gain.linearRampToValueAtTime(sfxPack === "apple" ? 0.13 : 0.19, atTime + 0.01);
+      pg.gain.exponentialRampToValueAtTime(0.001, atTime + 0.085);
       pop.connect(pg);
-      pg.connect(dest);
+      pg.connect(out);
       pop.start(atTime);
-      pop.stop(atTime + 0.1);
+      pop.stop(atTime + 0.095);
     };
 
     try {
@@ -2519,6 +2602,9 @@ export default function Home() {
       const videoAccent = brandColor || t.accent;
       const videoLogo = await loadBrandLogoImage();
       const videoQr = await loadQrImage(cleanLink);
+      if (introSlam) {
+        triggerIntroSlamSfx(startAudioAt + 0.02);
+      }
       if (motionStickers) {
         triggerPopSfx(startAudioAt + 0.35);
         triggerPopSfx(startAudioAt + Math.max(1.2, mainSec * 0.55));
@@ -2889,15 +2975,95 @@ export default function Home() {
               drawLogoBadge(ctx, videoLogo, 28, 56, 78);
             }
 
-            ctx.direction = "rtl";
+            // V22 PRO EDITOR VISUAL FX: RGB Chromatic Split Flash (CapCut Pro) + Glass Sheen (Apple) + Anamorphic Flare (Cinema)
+            if (editorPreset === "capcut" && transT < 0.22) {
+              const gAlpha = (1 - transT / 0.22) * 0.26;
+              ctx.save();
+              ctx.globalCompositeOperation = "screen";
+              ctx.fillStyle = `rgba(0, 240, 255, ${gAlpha})`;
+              ctx.fillRect(8, 0, W, H);
+              ctx.fillStyle = `rgba(255, 0, 110, ${gAlpha})`;
+              ctx.fillRect(-8, 0, W, H);
+              ctx.restore();
+            }
+            if (editorPreset === "apple" || editorPreset === "cinema") {
+              const sheenX = ((elapsed * 420) % (W + 460)) - 230;
+              ctx.save();
+              const sheenGrad = ctx.createLinearGradient(sheenX - 110, 0, sheenX + 110, H * 0.65);
+              sheenGrad.addColorStop(0, "rgba(255,255,255,0)");
+              sheenGrad.addColorStop(0.5, editorPreset === "cinema" ? "rgba(253,224,71,0.12)" : "rgba(255,255,255,0.13)");
+              sheenGrad.addColorStop(1, "rgba(255,255,255,0)");
+              ctx.fillStyle = sheenGrad;
+              ctx.fillRect(0, 0, W, H);
+              ctx.restore();
+            }
+            if (editorPreset === "cinema") {
+              ctx.fillStyle = "rgba(0,0,0,0.88)";
+              ctx.fillRect(0, 0, W, 38);
+              ctx.fillRect(0, H - 38, W, 38);
+              const fl = ctx.createLinearGradient(0, H * 0.28, W, H * 0.28);
+              fl.addColorStop(0, "rgba(251,191,36,0)");
+              fl.addColorStop(0.5, "rgba(251,191,36,0.22)");
+              fl.addColorStop(1, "rgba(251,191,36,0)");
+              ctx.fillStyle = fl;
+              ctx.fillRect(0, H * 0.28, W, 4);
+            }
+
+            // V22 REELS / STORY MULTI-SEGMENT TIMELINE PROGRESS BAR
+            const segCount = Math.max(1, sceneCount);
+            const segGap = 8;
+            const segW = (W - 48 - segGap * (segCount - 1)) / segCount;
+            for (let sgIdx = 0; sgIdx < segCount; sgIdx++) {
+              const sx = 24 + sgIdx * (segW + segGap);
+              ctx.fillStyle = "rgba(255,255,255,0.22)";
+              ctx.beginPath();
+              ctx.roundRect(sx, 18, segW, 5, 3);
+              ctx.fill();
+              const fillRatio = sgIdx < sIdx ? 1 : sgIdx === sIdx ? Math.min(1, localT / sceneSec) : 0;
+              if (fillRatio > 0) {
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.roundRect(sx, 18, segW * fillRatio, 5, 3);
+                ctx.fill();
+              }
+            }
+
+            // V22 BILINGUAL PRO LOWER-THIRD MOTION RIBBON
+            if (elapsed > 1.1 && elapsed < mainSec - 0.6) {
+              const ltEase = Math.min(1, (elapsed - 1.1) / 0.35);
+              const easeOut = 1 - Math.pow(1 - ltEase, 3);
+              ctx.save();
+              ctx.globalAlpha = easeOut;
+              const slideOff = (1 - easeOut) * (adLang === "en" ? -140 : 140);
+              ctx.translate(slideOff, 0);
+              ctx.fillStyle = "rgba(8, 6, 18, 0.78)";
+              ctx.beginPath();
+              ctx.roundRect(36, 134, W - 72, 62, 18);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(255,255,255,0.16)";
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+              ctx.fillStyle = videoAccent;
+              ctx.beginPath();
+              ctx.roundRect(adLang === "en" ? 48 : W - 56, 146, 8, 38, 4);
+              ctx.fill();
+              ctx.direction = adLang === "en" ? "ltr" : "rtl";
+              ctx.textAlign = adLang === "en" ? "left" : "right";
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "800 22px sans-serif";
+              ctx.fillText(productName.slice(0, 30), adLang === "en" ? 70 : W - 70, 173);
+              ctx.restore();
+            }
+
+            ctx.direction = adLang === "en" ? "ltr" : "rtl";
             ctx.textAlign = "center";
             ctx.fillStyle = videoAccent;
             ctx.beginPath();
-            ctx.roundRect(140, 68, W - 280, 56, 28);
+            ctx.roundRect(130, 56, W - 260, 54, 27);
             ctx.fill();
             ctx.fillStyle = "#ffffff";
-            ctx.font = "bold 26px sans-serif";
-            ctx.fillText((offer || productName).slice(0, 32), W / 2, 105);
+            ctx.font = "bold 25px sans-serif";
+            ctx.fillText((offer || productName).slice(0, 34), W / 2, 92);
 
             const capIdx = Math.min(
               captions.length - 1,
@@ -3193,11 +3359,11 @@ export default function Home() {
   };
 
   return (
-    <main dir="rtl" className="min-h-screen text-white font-sans pb-28">
-      {/* LUXURY MINIMALIST TOP HEADER */}
-      <header className="sticky top-0 z-30 backdrop-blur-xl bg-[#06050d]/80 border-b border-white/[0.08]">
-        <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+    <main dir={isEn ? "ltr" : "rtl"} className="min-h-screen text-white font-sans pb-28">
+      {/* V22 WORLD-CLASS OBSIDIAN GLASS HEADER */}
+      <header className="sticky top-0 z-30 backdrop-blur-2xl bg-[#05040b]/82 border-b border-white/[0.09] shadow-[0_10px_30px_-15px_rgba(0,0,0,0.8)]">
+        <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
             <div
               onClick={() => {
                 const next = logoTaps + 1;
@@ -3209,21 +3375,27 @@ export default function Home() {
                   setLogoTaps(next);
                 }
               }}
-              className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 flex items-center justify-center text-lg font-black shadow-lg shadow-purple-600/30 ring-1 ring-white/20 select-none cursor-pointer active:scale-95 transition"
+              className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-500 flex items-center justify-center text-lg font-black shadow-lg shadow-purple-600/35 ring-1 ring-white/25 select-none cursor-pointer active:scale-95 transition"
             >
               ✦
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <h1 className="font-extrabold text-[15px] tracking-tight">ومضة ستوديو</h1>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gradient-to-r from-amber-400 to-yellow-300 text-black font-black">
+                <h1 className="font-extrabold text-[15px] tracking-tight bg-gradient-to-r from-white via-white to-purple-200 bg-clip-text text-transparent">
+                  {isEn ? "Wamda Studio" : "ومضة ستوديو"}
+                </h1>
+                <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gradient-to-r from-amber-300 to-yellow-400 text-black font-black shadow-sm">
                   PRO
                 </span>
               </div>
-              <p className="text-[11px] text-white/55 mt-0.5">
+              <p className="text-[10.5px] text-white/55 mt-0.5">
                 {activePlan && isPro
                   ? activePlan.remaining === null
-                    ? `${activePlan.name} 👑`
+                    ? isEn
+                      ? "Lifetime VIP 👑"
+                      : `${activePlan.name} 👑`
+                    : isEn
+                    ? `${activePlan.remaining} campaigns left`
                     : `${activePlan.name} • متبقي ${activePlan.remaining} حملة${
                         activePlan.expiresAt
                           ? ` (${Math.max(
@@ -3232,24 +3404,49 @@ export default function Home() {
                             )} يوم)`
                           : ""
                       }`
+                  : isEn
+                  ? `Free credits: ${freeLeft} / 3`
                   : `الرصيد المجاني: ${freeLeft} / 3`}
               </p>
             </div>
           </div>
 
-          {!isPro ? (
-            <button
-              type="button"
-              onClick={() => setTab("pricing")}
-              className="px-3 py-1.5 rounded-full bg-white text-black text-[11px] font-extrabold shadow-sm active:scale-95 transition"
-            >
-              ترقية 👑
-            </button>
-          ) : (
-            <span className="text-[10px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/25">
-              حساب مفعّل ✓
-            </span>
-          )}
+          <div className="flex items-center gap-1.5">
+            <div className="flex bg-white/[0.06] p-0.5 rounded-full border border-white/10">
+              <button
+                type="button"
+                onClick={() => switchAppLang("ar")}
+                className={`px-2 py-1 rounded-full text-[10px] font-extrabold transition ${
+                  !isEn ? "bg-purple-600 text-white shadow" : "text-white/55 hover:text-white"
+                }`}
+              >
+                AR
+              </button>
+              <button
+                type="button"
+                onClick={() => switchAppLang("en")}
+                className={`px-2 py-1 rounded-full text-[10px] font-extrabold transition ${
+                  isEn ? "bg-cyan-400 text-black shadow" : "text-white/55 hover:text-white"
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
+            {!isPro ? (
+              <button
+                type="button"
+                onClick={() => setTab("pricing")}
+                className="px-2.5 py-1.5 rounded-full bg-white text-black text-[10.5px] font-extrabold shadow-sm active:scale-95 transition"
+              >
+                {isEn ? "Pro 👑" : "ترقية 👑"}
+              </button>
+            ) : (
+              <span className="text-[10px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/25">
+                {isEn ? "VIP ✓" : "مفعّل ✓"}
+              </span>
+            )}
+          </div>
         </div>
       </header>
 
@@ -3890,15 +4087,15 @@ export default function Home() {
               </button>
             )}
           </div>
-          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
+          <div className="glass-card rounded-3xl p-4 space-y-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="font-extrabold text-sm text-white/95">
-                ✨ بيانات المنتج والميديا
+              <h2 className="font-extrabold text-sm text-white/95 tracking-tight">
+                {isEn ? "✨ Product & Media Studio" : "✨ بيانات المنتج والميديا"}
               </h2>
-              <div className="flex gap-1 bg-black/40 p-0.5 rounded-xl border border-white/10">
+              <div className="flex gap-1 bg-black/50 p-0.5 rounded-xl border border-white/10">
                 <button
                   type="button"
-                  onClick={() => setAdLang("ar")}
+                  onClick={() => switchAppLang("ar")}
                   className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition ${
                     adLang === "ar" ? "bg-purple-600 text-white" : "text-white/60"
                   }`}
@@ -3907,17 +4104,17 @@ export default function Home() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setAdLang("en")}
+                  onClick={() => switchAppLang("en")}
                   className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition ${
-                    adLang === "en" ? "bg-cyan-500 text-black" : "text-white/60"
+                    adLang === "en" ? "bg-cyan-400 text-black" : "text-white/60"
                   }`}
                 >
                   🇺🇸 EN
                 </button>
               </div>
             </div>
-            <label className="block w-full text-center py-2.5 rounded-xl border border-dashed border-purple-400/50 bg-purple-500/10 text-xs font-bold cursor-pointer">
-              📤 أضف صور أو فيديوهات ({clips.length} / 6)
+            <label className="block w-full text-center py-3 rounded-2xl border border-dashed border-violet-400/45 bg-violet-500/[0.09] hover:bg-violet-500/[0.15] text-xs font-bold cursor-pointer transition">
+              {isEn ? `📤 Upload Photos or Videos (${clips.length} / 6)` : `📤 أضف صور أو فيديوهات (${clips.length} / 6)`}
               <input
                 type="file"
                 accept="image/*,video/*"
@@ -4244,7 +4441,7 @@ export default function Home() {
                 disabled={loading || autopilotRunning}
                 className="w-full py-3 rounded-xl bg-white/10 border border-white/15 font-bold text-xs disabled:opacity-50"
               >
-                {loading ? "⏳ جاري كتابة الإعلان..." : "✨ توليد سريع للإعلان فقط"}
+                {loading ? "⏳ جاري كتابة الإعلان..." : isEn ? "✨ Quick Generate Ad Copy" : "✨ توليد سريع للإعلان فقط"}
               </button>
               <button
                 onClick={runFullAutopilot}
@@ -4253,7 +4450,7 @@ export default function Home() {
               >
                 {autopilotRunning
                   ? "⚡ الطيار الآلي شغّال..."
-                  : "🚀 الطيار الآلي: حملة كاملة بضغطة واحدة"}
+                  : isEn ? "🚀 Autopilot: Full Campaign in 1 Tap" : "🚀 الطيار الآلي: حملة كاملة بضغطة واحدة"}
               </button>
             </div>
             {autopilotStep && (
@@ -4267,10 +4464,10 @@ export default function Home() {
               <div className="sticky top-[65px] z-20 p-1 rounded-2xl bg-[#0e0b1d]/95 backdrop-blur-xl border border-white/10 shadow-xl grid grid-cols-4 gap-1">
                 {(
                   [
-                    { id: "ad", label: "✨ الإعلان" },
-                    { id: "design", label: "🎨 التصميم" },
-                    { id: "video", label: "🎬 الفيديو" },
-                    { id: "growth", label: "📈 الخطة" },
+                    { id: "ad", label: isEn ? "✨ Ad" : "✨ الإعلان" },
+                    { id: "design", label: isEn ? "🎨 Design" : "🎨 التصميم" },
+                    { id: "video", label: isEn ? "🎬 Video" : "🎬 الفيديو" },
+                    { id: "growth", label: isEn ? "📈 Growth" : "📈 الخطة" },
                   ] as Array<{ id: ResultTabKey; label: string }>
                 ).map((rt) => (
                   <button
@@ -5360,14 +5557,69 @@ export default function Home() {
                   </p>
                 )}
 
+                {/* V22 PRO EDITOR PRESET & DISTINCTIVE SOUND DESIGN PACKS (ZERO MUSIC) */}
+                <div className="space-y-2 pt-1">
+                  <p className="text-[11px] font-extrabold text-purple-200">
+                    {isEn ? "🎬 Pro Editor Montage Style" : "🎬 ستايل المونتاج الاحترافي (أفضل الممنتجين)"}
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "capcut", ar: "🔥 فيرال CapCut", en: "🔥 Viral Pro" },
+                        { id: "apple", ar: "🍏 إعلان Apple", en: "🍏 Apple Ad" },
+                        { id: "cinema", ar: "🎬 سينما فخمة", en: "🎬 Cinema" },
+                      ] as const
+                    ).map((ep) => (
+                      <button
+                        key={ep.id}
+                        type="button"
+                        onClick={() => setEditorPreset(ep.id)}
+                        className={`py-2 px-1.5 rounded-xl text-[10.5px] font-extrabold border transition ${
+                          editorPreset === ep.id
+                            ? "border-fuchsia-400 bg-gradient-to-r from-purple-600/40 to-fuchsia-600/35 text-white shadow"
+                            : "border-white/10 bg-black/40 text-white/60"
+                        }`}
+                      >
+                        {isEn ? ep.en : ep.ar}
+                      </button>
+                    ))}
+                  </div>
+
+                  <p className="text-[11px] font-extrabold text-cyan-200 pt-1">
+                    {isEn ? "🔊 Distinctive SFX Sound Pack (Zero Music)" : "🔊 باقة المؤثرات الصوتية المميزة (بدون موسيقى)"}
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "hollywood", ar: "🎬 هوليوود 3D", en: "🎬 Hollywood" },
+                        { id: "viral", ar: "⚡ فيرال سريع", en: "⚡ Viral Snap" },
+                        { id: "apple", ar: "💎 أبل ناعم", en: "💎 Apple Clean" },
+                      ] as const
+                    ).map((sp) => (
+                      <button
+                        key={sp.id}
+                        type="button"
+                        onClick={() => setSfxPack(sp.id)}
+                        className={`py-2 px-1.5 rounded-xl text-[10.5px] font-extrabold border transition ${
+                          sfxPack === sp.id
+                            ? "border-cyan-400 bg-cyan-500/25 text-cyan-100 shadow"
+                            : "border-white/10 bg-black/40 text-white/60"
+                        }`}
+                      >
+                        {isEn ? sp.en : sp.ar}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <button
                   onClick={generateCinemaVideo}
                   disabled={rendering}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-black font-extrabold text-sm disabled:opacity-50"
+                  className="pro-sheen w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-black font-black text-sm shadow-lg shadow-emerald-500/25 disabled:opacity-50 active:scale-[0.99] transition"
                 >
                   {rendering
                     ? `${renderStatus} (${renderProgress}%)`
-                    : "🎥 اصنع الفيديو الآن (بدون موسيقى)"}
+                    : isEn ? "🎥 Render Pro MP4 Video (No Music)" : "🎥 اصنع الفيديو الآن (بدون موسيقى)"}
                 </button>
 
                 {videoUrl && (
@@ -5383,7 +5635,7 @@ export default function Home() {
                       download={`wamda-ad-${Date.now()}.${videoExt}`}
                       className="block w-full text-center py-2.5 rounded-xl bg-purple-600 font-bold text-xs"
                     >
-                      ⬇️ تحميل الفيديو ({videoExt.toUpperCase()}) على موبايلك
+                      {isEn ? `⬇️ Download ${videoExt.toUpperCase()} Video` : `⬇️ تحميل الفيديو (${videoExt.toUpperCase()}) على موبايلك`}
                     </a>
                   </div>
                 )}
@@ -5396,14 +5648,14 @@ export default function Home() {
       )}
 
       {/* NATIVE-STYLE FLOATING LUXURY BOTTOM NAVIGATION BAR */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-xl bg-[#080612]/92 border-t border-white/10 px-2 py-2">
+      <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-[#06040e]/88 border-t border-white/[0.11] shadow-[0_-10px_35px_-12px_rgba(0,0,0,0.9)] px-2 py-2">
         <div className="max-w-xl mx-auto grid grid-cols-5 gap-1">
           {[
-            { id: "studio", icon: "⚡", label: "الاستوديو" },
-            { id: "photoshoot", icon: "📸", label: "تصوير 3D" },
-            { id: "cracker", icon: "🕵️", label: "المنافسين" },
-            { id: "vault", icon: "📊", label: `حملاتي (${vault.length})` },
-            { id: "pricing", icon: "👑", label: "الباقات" },
+            { id: "studio", icon: "⚡", label: isEn ? "Studio" : "الاستوديو" },
+            { id: "photoshoot", icon: "📸", label: isEn ? "3D Shot" : "تصوير 3D" },
+            { id: "cracker", icon: "🕵️", label: isEn ? "Spy" : "المنافسين" },
+            { id: "vault", icon: "📊", label: isEn ? `Vault (${vault.length})` : `حملاتي (${vault.length})` },
+            { id: "pricing", icon: "👑", label: isEn ? "Plans" : "الباقات" },
           ].map((item) => {
             const active = tab === item.id;
             return (

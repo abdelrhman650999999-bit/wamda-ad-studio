@@ -18,7 +18,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { productName, offer, productLink, customerMsg, dialect } = await req.json();
+    const { productName, offer, productLink, customerMsg, dialect , adLang } = await req.json();
+    const isEn = adLang === "en";
     if (!customerMsg || !String(customerMsg).trim()) {
       return NextResponse.json({ error: "اكتب رسالة أو اعتراض العميل الأول" }, { status: 400 });
     }
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
   "urgentReply": "رد أقوى يبرز قيمة العرض والخصم ويشجع على الطلب الآن"
 }`;
 
-    const res = await model.generateContent(prompt);
+    const res = await model.generateContent(isEn ? `${prompt}\n\nIMPORTANT: Write ALL output text values strictly in natural, punchy American English (keep all JSON keys identical).` : prompt);
     const raw = res.response.text().trim();
     const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
     const data = JSON.parse(cleaned);

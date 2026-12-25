@@ -420,6 +420,8 @@ export default function Home() {
   const [colorGrade, setColorGrade] = useState<ColorGrade>("vivid");
   const [videoPace, setVideoPace] = useState<VideoPace>("fast");
   const [showWaveform, setShowWaveform] = useState(true);
+  const [introSlam, setIntroSlam] = useState(true);
+  const [motionStickers, setMotionStickers] = useState(true);
 
   // V18: Smart Screen-Recording Audio Mixer (ZERO MUSIC!)
   const [keepClipAudio, setKeepClipAudio] = useState(true);
@@ -2331,6 +2333,21 @@ export default function Home() {
       sub.stop(atTime + 0.44);
     };
 
+    const triggerPopSfx = (atTime: number) => {
+      const pop = audioCtx.createOscillator();
+      const pg = audioCtx.createGain();
+      pop.type = "triangle";
+      pop.frequency.setValueAtTime(520, atTime);
+      pop.frequency.exponentialRampToValueAtTime(170, atTime + 0.08);
+      pg.gain.setValueAtTime(0.001, atTime);
+      pg.gain.linearRampToValueAtTime(0.16, atTime + 0.012);
+      pg.gain.exponentialRampToValueAtTime(0.001, atTime + 0.09);
+      pop.connect(pg);
+      pg.connect(dest);
+      pop.start(atTime);
+      pop.stop(atTime + 0.1);
+    };
+
     try {
       let voiceBuffer: AudioBuffer | null = null;
       if (voiceEnabled && stripForSpeech(voiceScript)) {
@@ -2501,6 +2518,11 @@ export default function Home() {
       const t = THEMES[theme];
       const videoAccent = brandColor || t.accent;
       const videoLogo = await loadBrandLogoImage();
+      const videoQr = await loadQrImage(cleanLink);
+      if (motionStickers) {
+        triggerPopSfx(startAudioAt + 0.35);
+        triggerPopSfx(startAudioAt + Math.max(1.2, mainSec * 0.55));
+      }
       const captions = [
         activeVariant.title,
         ...(result?.videoScript?.map((s) => s.text) || [activeVariant.body]),
@@ -2754,7 +2776,114 @@ export default function Home() {
               ctx.arc(b.x, by, b.r, 0, Math.PI * 2);
               ctx.fill();
             });
+            // Cinematic floating ember sparks
+            for (let sp = 0; sp < 14; sp++) {
+              const sx = ((sp * 97 + elapsed * (32 + (sp % 4) * 14)) % (W + 40)) - 20;
+              const sy = H - ((elapsed * (55 + (sp % 5) * 22) + sp * 130) % (H + 60));
+              const sr = 2.5 + (sp % 3) * 1.8;
+              ctx.fillStyle = sp % 2 === 0 ? "rgba(253,224,71,0.55)" : "rgba(192,132,252,0.5)";
+              ctx.beginPath();
+              ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+              ctx.fill();
+            }
             ctx.restore();
+
+            // V21 KINETIC INTRO HOOK SLAM (0.0s - 1.15s) — stops scroll immediately!
+            if (introSlam && elapsed < 1.15) {
+              const ip = elapsed / 1.15;
+              const slamScale = ip < 0.25 ? 1.65 - (ip / 0.25) * 0.65 : 1.0 + Math.sin(ip * Math.PI) * 0.04;
+              const slamAlpha = ip > 0.78 ? Math.max(0, 1 - (ip - 0.78) / 0.22) : 1;
+              ctx.save();
+              ctx.globalAlpha = slamAlpha;
+              ctx.fillStyle = "rgba(6,4,14,0.48)";
+              ctx.fillRect(0, 0, W, H);
+              ctx.translate(W / 2, H * 0.42);
+              ctx.scale(slamScale, slamScale);
+              ctx.direction = adLang === "en" ? "ltr" : "rtl";
+              ctx.textAlign = "center";
+              ctx.fillStyle = "#fde047";
+              ctx.font = "900 54px sans-serif";
+              ctx.shadowColor = "rgba(0,0,0,0.9)";
+              ctx.shadowBlur = 18;
+              wrapLines(ctx, activeVariant.title, W - 120)
+                .slice(0, 2)
+                .forEach((ln, li) => {
+                  ctx.fillText(ln, 0, -20 + li * 68);
+                });
+              ctx.shadowBlur = 0;
+              ctx.restore();
+            }
+
+            // V21 ANIMATED MOTION GRAPHICS STICKERS (Trust 5-Stars + Pulsing Offer Ribbon + Bouncing Link Arrow)
+            if (motionStickers && elapsed >= 1.0) {
+              // Top-left rotating Offer Badge
+              const pulse = 1 + Math.sin(elapsed * 7) * 0.05;
+              ctx.save();
+              ctx.translate(W - 110, 215);
+              ctx.rotate(-0.08 + Math.sin(elapsed * 3.5) * 0.04);
+              ctx.scale(pulse, pulse);
+              ctx.fillStyle = "#f43f5e";
+              ctx.beginPath();
+              ctx.roundRect(-84, -26, 168, 52, 26);
+              ctx.fill();
+              ctx.strokeStyle = "#fde047";
+              ctx.lineWidth = 2.5;
+              ctx.stroke();
+              ctx.direction = adLang === "en" ? "ltr" : "rtl";
+              ctx.textAlign = "center";
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "900 22px sans-serif";
+              ctx.fillText(adLang === "en" ? "🔥 HOT DEAL" : "🔥 عرض خاص", 0, 8);
+              ctx.restore();
+
+              // Mid-video 5-Star Social Proof Pill
+              if (elapsed > mainSec * 0.35 && elapsed < mainSec * 0.85) {
+                const slideIn = Math.min(1, (elapsed - mainSec * 0.35) / 0.35);
+                ctx.save();
+                ctx.globalAlpha = slideIn;
+                ctx.translate((1 - slideIn) * -120, 0);
+                ctx.fillStyle = "rgba(10,8,22,0.78)";
+                ctx.beginPath();
+                ctx.roundRect(28, 152, 210, 44, 22);
+                ctx.fill();
+                ctx.strokeStyle = "rgba(253,224,71,0.65)";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#fde047";
+                ctx.font = "bold 20px sans-serif";
+                ctx.fillText("⭐⭐⭐⭐⭐ 4.9/5", 133, 181);
+                ctx.restore();
+              }
+
+              // Final 2.8s bouncing CTA Arrow pill
+              if (elapsed > mainSec - 2.8) {
+                const bounceY = Math.sin(elapsed * 10) * 6;
+                ctx.save();
+                ctx.fillStyle = videoAccent;
+                ctx.beginPath();
+                ctx.roundRect(W / 2 - 150, H - 122 + bounceY, 300, 48, 24);
+                ctx.fill();
+                ctx.direction = adLang === "en" ? "ltr" : "rtl";
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 24px sans-serif";
+                ctx.fillText(
+                  adLang === "en" ? "👇 TAP LINK NOW" : "👇 اضغط على الرابط الآن",
+                  W / 2,
+                  H - 90 + bounceY
+                );
+                ctx.restore();
+              }
+            }
+
+            // Subtle cinematic opening letterbox reveal (first 0.55s)
+            if (elapsed < 0.55) {
+              const barH = Math.round((1 - elapsed / 0.55) * 76);
+              ctx.fillStyle = "#000000";
+              ctx.fillRect(0, 0, W, barH);
+              ctx.fillRect(0, H - barH, W, barH);
+            }
 
             if (videoLogo) {
               drawLogoBadge(ctx, videoLogo, 28, 56, 78);
@@ -2878,13 +3007,21 @@ export default function Home() {
               ctx.fillText(offer.slice(0, 40), W / 2, 620);
             }
 
+            const ctaPulse = 1 + Math.sin(elapsed * 9) * 0.035;
+            ctx.save();
+            ctx.translate(W / 2, 758);
+            ctx.scale(ctaPulse, ctaPulse);
+            ctx.shadowColor = videoAccent;
+            ctx.shadowBlur = 28;
             ctx.fillStyle = videoAccent;
             ctx.beginPath();
-            ctx.roundRect(90, 710, W - 180, 96, 48);
+            ctx.roundRect(-(W - 180) / 2, -48, W - 180, 96, 48);
             ctx.fill();
+            ctx.shadowBlur = 0;
             ctx.fillStyle = "#ffffff";
             ctx.font = "bold 36px sans-serif";
-            ctx.fillText(activeVariant.cta.slice(0, 28), W / 2, 770);
+            ctx.fillText(activeVariant.cta.slice(0, 28), 0, 12);
+            ctx.restore();
 
             if (cleanLink) {
               ctx.fillStyle = "rgba(255,255,255,0.92)";
@@ -2892,8 +3029,16 @@ export default function Home() {
               ctx.fillText(
                 cleanLink.replace(/^https?:\/\//, "").slice(0, 44),
                 W / 2,
-                875
+                870
               );
+            }
+
+            if (videoQr) {
+              ctx.fillStyle = "#ffffff";
+              ctx.beginPath();
+              ctx.roundRect(W / 2 - 86, 920, 172, 172, 22);
+              ctx.fill();
+              ctx.drawImage(videoQr, W / 2 - 74, 932, 148, 148);
             }
             ctx.restore();
           }
@@ -5171,6 +5316,24 @@ export default function Home() {
                       checked={showWaveform}
                       onChange={(e) => setShowWaveform(e.target.checked)}
                       className="accent-cyan-400 w-3.5 h-3.5"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between bg-black/40 px-2.5 py-2 rounded-xl border border-white/10 text-[11px] font-bold cursor-pointer">
+                    <span>💥 انترو خاطف</span>
+                    <input
+                      type="checkbox"
+                      checked={introSlam}
+                      onChange={(e) => setIntroSlam(e.target.checked)}
+                      className="accent-fuchsia-400 w-3.5 h-3.5"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between bg-black/40 px-2.5 py-2 rounded-xl border border-white/10 text-[11px] font-bold cursor-pointer">
+                    <span>🔥 ملصقات حركة</span>
+                    <input
+                      type="checkbox"
+                      checked={motionStickers}
+                      onChange={(e) => setMotionStickers(e.target.checked)}
+                      className="accent-rose-400 w-3.5 h-3.5"
                     />
                   </label>
                 </div>

@@ -8,6 +8,7 @@ import {
   type QuranAutoMontageModeV78,
   type QuranVisualizerStyleV78,
 } from "./quranReelsPresetsV78";
+import type { QuranFrameStyleV79, QuranTextPosV79 } from "./quranProToolsV79";
 
 export type QuranBackdropIdV77 =
   | "starry_night"
@@ -17,7 +18,11 @@ export type QuranBackdropIdV77 =
   | "makkah_gold"
   | "madinah_arabesque"
   | "kaaba_silk"
-  | "mushaf_ivory";
+  | "mushaf_ivory"
+  | "desert_dunes"
+  | "aurora_sky"
+  | "candle_mihrab"
+  | "misty_mountains";
 
 export type QuranTextStyleIdV77 =
   | "golden_silk"
@@ -26,7 +31,10 @@ export type QuranTextStyleIdV77 =
   | "mushaf_plaque"
   | "cinema_wave"
   | "calligraphy_gold_ink"
-  | "neon_emerald_glow";
+  | "neon_emerald_glow"
+  | "royal_diwani_frame"
+  | "karaoke_underline"
+  | "floating_cinema_blur";
 
 export interface QuranBackdropMetaV77 {
   id: QuranBackdropIdV77;
@@ -136,6 +144,50 @@ export const QURAN_BACKDROPS_V77: QuranBackdropMetaV77[] = [
     textSub: "#5c4d35",
     isLight: true,
   },
+  {
+    id: "desert_dunes",
+    icon: "🏜️",
+    ar: "كثبان الصحراء تحت الهلال",
+    en: "Crescent Desert Dunes",
+    accent: "#f59e0b",
+    accentSoft: "rgba(245,158,11,0.24)",
+    textPrimary: "#fffbeb",
+    textSub: "#fde68a",
+    isLight: false,
+  },
+  {
+    id: "aurora_sky",
+    icon: "🌌",
+    ar: "الشفق القطبي والنجوم",
+    en: "Emerald Aurora Sky",
+    accent: "#2dd4bf",
+    accentSoft: "rgba(45,212,191,0.22)",
+    textPrimary: "#f0fdfa",
+    textSub: "#99f6e4",
+    isLight: false,
+  },
+  {
+    id: "candle_mihrab",
+    icon: "🕌",
+    ar: "محراب الفوانيس المضيئة",
+    en: "Lantern Mihrab Glow",
+    accent: "#fbbf24",
+    accentSoft: "rgba(251,191,36,0.26)",
+    textPrimary: "#fffdf5",
+    textSub: "#fde68a",
+    isLight: false,
+  },
+  {
+    id: "misty_mountains",
+    icon: "⛰️",
+    ar: "جبال الضباب وشروق الفجر",
+    en: "Misty Dawn Mountains",
+    accent: "#e2b857",
+    accentSoft: "rgba(226,184,87,0.22)",
+    textPrimary: "#f8fafc",
+    textSub: "#cbd5e1",
+    isLight: false,
+  },
 ];
 
 export const QURAN_TEXT_STYLES_V77: QuranTextStyleMetaV77[] = [
@@ -146,6 +198,9 @@ export const QURAN_TEXT_STYLES_V77: QuranTextStyleMetaV77[] = [
   { id: "cinema_wave", icon: "〰️", ar: "سينمائي + موجة التلاوة", en: "Cinema + Voice Wave" },
   { id: "calligraphy_gold_ink", icon: "🖋️", ar: "حبر ذهبي فاخر", en: "Gilded Gold Ink" },
   { id: "neon_emerald_glow", icon: "💚", ar: "توهج زمردي هادئ", en: "Serene Emerald Glow" },
+  { id: "royal_diwani_frame", icon: "👑", ar: "الإطار العثماني الملكي", en: "Royal Ottoman Banner" },
+  { id: "karaoke_underline", icon: "⚡", ar: "خط ذهبي متتبع للآية", en: "Liquid Gold Underline" },
+  { id: "floating_cinema_blur", icon: "🎬", ar: "سينمائي ضبابي ناعم", en: "Cinematic Soft Reveal" },
 ];
 
 export function getQuranBackdropV77(id: QuranBackdropIdV77): QuranBackdropMetaV77 {
@@ -270,6 +325,22 @@ export function drawAnimatedQuranBackdropV77(
   } else if (backdropId === "kaaba_silk") {
     g.addColorStop(0, "#030304");
     g.addColorStop(1, "#100e0b");
+  } else if (backdropId === "desert_dunes") {
+    g.addColorStop(0, "#0f0c1d");
+    g.addColorStop(0.52, "#2c1b33");
+    g.addColorStop(1, "#5c3024");
+  } else if (backdropId === "aurora_sky") {
+    g.addColorStop(0, "#020b14");
+    g.addColorStop(0.55, "#05222b");
+    g.addColorStop(1, "#091829");
+  } else if (backdropId === "candle_mihrab") {
+    g.addColorStop(0, "#090604");
+    g.addColorStop(0.58, "#1f1208");
+    g.addColorStop(1, "#0f0905");
+  } else if (backdropId === "misty_mountains") {
+    g.addColorStop(0, "#0a1120");
+    g.addColorStop(0.55, "#1e293b");
+    g.addColorStop(1, "#334155");
   } else {
     g.addColorStop(0, "#fbf6ea");
     g.addColorStop(1, "#ede0c2");
@@ -413,6 +484,115 @@ export function drawAnimatedQuranBackdropV77(
     sheen.addColorStop(1, "rgba(180,130,40,0)");
     ctx.fillStyle = sheen;
     ctx.fillRect(0, 0, W, H);
+    } else if (backdropId === "desert_dunes") {
+    // Glowing twilight crescent moon + 3 layered gently drifting golden sand dunes
+    const mx = W * 0.78;
+    const my = H * 0.17;
+    const mg = ctx.createRadialGradient(mx, my, 8, mx, my, W * 0.22);
+    mg.addColorStop(0, "rgba(253,230,138,0.38)");
+    mg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = mg;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let d = 0; d < 3; d++) {
+      const baseY = H * (0.72 + d * 0.085);
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 24) {
+        const y = baseY + Math.sin(x * 0.0055 + globalSec * (0.28 + d * 0.12) + d * 2.1) * (26 - d * 5);
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = d === 0 ? "rgba(180,83,9,0.22)" : d === 1 ? "rgba(146,64,14,0.32)" : "rgba(69,26,3,0.48)";
+      ctx.fill();
+    }
+  } else if (backdropId === "aurora_sky") {
+    // Flowing emerald-teal & golden aurora ribbons + stars
+    for (let i = 0; i < 36; i++) {
+      const sx = (i * 211 + 29) % W;
+      const sy = (i * 107 + 19) % Math.round(H * 0.72);
+      ctx.fillStyle = "#ffffff";
+      ctx.globalAlpha = 0.2 + 0.55 * Math.abs(Math.sin(globalSec * 0.9 + i));
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.0 + (i % 2) * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let r = 0; r < 3; r++) {
+      ctx.beginPath();
+      const baseY = H * (0.24 + r * 0.11);
+      ctx.moveTo(0, baseY);
+      for (let x = 0; x <= W; x += 30) {
+        const y = baseY + Math.sin(x * 0.006 + globalSec * (0.65 + r * 0.2) + r * 1.7) * 44;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, baseY + 130);
+      ctx.lineTo(0, baseY + 130);
+      ctx.closePath();
+      const ag = ctx.createLinearGradient(0, baseY - 30, 0, baseY + 130);
+      ag.addColorStop(0, "rgba(45,212,191,0)");
+      ag.addColorStop(0.5, r % 2 === 0 ? "rgba(45,212,191,0.16)" : "rgba(52,211,153,0.13)");
+      ag.addColorStop(1, "rgba(45,212,191,0)");
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = ag;
+      ctx.fill();
+    }
+  } else if (backdropId === "candle_mihrab") {
+    // Pointed Islamic Mihrab arch + 2 softly flickering warm golden lantern halos
+    ctx.strokeStyle = "rgba(251,191,36,0.22)";
+    ctx.lineWidth = 2.5;
+    const mw = W * 0.72;
+    const mx0 = (W - mw) / 2;
+    ctx.beginPath();
+    ctx.moveTo(mx0, H * 0.92);
+    ctx.lineTo(mx0, H * 0.34);
+    ctx.quadraticCurveTo(mx0, H * 0.14, W / 2, H * 0.08);
+    ctx.quadraticCurveTo(mx0 + mw, H * 0.14, mx0 + mw, H * 0.34);
+    ctx.lineTo(mx0 + mw, H * 0.92);
+    ctx.stroke();
+
+    for (let l = 0; l < 2; l++) {
+      const lx = l === 0 ? W * 0.22 : W * 0.78;
+      const ly = H * 0.26 + Math.sin(globalSec * 1.3 + l) * 6;
+      const flicker = 0.22 + 0.08 * Math.sin(globalSec * 5.2 + l * 2);
+      const lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, W * 0.22);
+      lg.addColorStop(0, `rgba(251,191,36,${flicker})`);
+      lg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = lg;
+      ctx.fillRect(0, 0, W, H);
+    }
+  } else if (backdropId === "misty_mountains") {
+    // Warm dawn glow behind 3 layered misty mountain ridges + drifting fog
+    const glow = ctx.createRadialGradient(W * 0.5, H * 0.62, 10, W * 0.5, H * 0.62, W * 0.65);
+    glow.addColorStop(0, "rgba(251,191,36,0.26)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let m = 0; m < 3; m++) {
+      const baseY = H * (0.64 + m * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 36) {
+        const ridge = Math.abs(Math.sin(x * 0.0042 + m * 1.9)) * (56 - m * 12) + Math.cos(x * 0.011 + m) * 14;
+        ctx.lineTo(x, baseY - ridge);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = m === 0 ? "rgba(30,41,59,0.55)" : m === 1 ? "rgba(15,23,42,0.72)" : "rgba(7,11,22,0.88)";
+      ctx.fill();
+    }
+    for (let f = 0; f < 5; f++) {
+      const fx = (((f * 260 + globalSec * (14 + f * 4)) % (W + 320)) - 160);
+      const fy = H * (0.66 + (f % 3) * 0.07);
+      const fg = ctx.createRadialGradient(fx, fy, 10, fx, fy, 130);
+      fg.addColorStop(0, "rgba(226,232,240,0.12)");
+      fg.addColorStop(1, "rgba(226,232,240,0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 130, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // Soft rising golden light motes for Makkah Gold, Kaaba Silk, Madinah
@@ -459,6 +639,11 @@ export function renderQuranVerseStageV77(opts: {
   voiceLevel?: number;
   surahNumber?: number;
   introOverlayProgress?: number; // 0..1 during opening 2.2s intro card
+  outroOverlayProgress?: number; // 0..1 during closing 2.0s outro card
+  fontScale?: number; // 0.8..1.35
+  textPos?: QuranTextPosV79; // top | center | bottom
+  frameStyle?: QuranFrameStyleV79; // ornate | minimal | none
+  subTextSecond?: string; // optional English line when Dual Tafsir + English is active
 }): void {
   const { ctx, W, H, globalSec } = opts;
   const effectiveBackdrop = resolveMontageBackdropV78(
@@ -481,27 +666,32 @@ export function renderQuranVerseStageV77(opts: {
   const uiFont = '"Cairo", "Tajawal", sans-serif';
   const pad = Math.round(Math.min(W, H) * 0.042);
 
-  // Ornamental Double Islamic Frame + 4 Rotating Corner Stars
-  ctx.save();
-  ctx.strokeStyle = meta.accent;
-  ctx.globalAlpha = 0.56;
-  ctx.lineWidth = 2.4;
-  drawRoundedBox(ctx, pad, pad, W - pad * 2, H - pad * 2, 28);
-  ctx.stroke();
+  // Ornamental Frame (V79: supports ornate / minimal / none)
+  const frameMode = opts.frameStyle || "ornate";
+  if (frameMode !== "none") {
+    ctx.save();
+    ctx.strokeStyle = meta.accent;
+    ctx.globalAlpha = frameMode === "minimal" ? 0.34 : 0.56;
+    ctx.lineWidth = frameMode === "minimal" ? 1.5 : 2.4;
+    drawRoundedBox(ctx, pad, pad, W - pad * 2, H - pad * 2, 28);
+    ctx.stroke();
 
-  ctx.globalAlpha = 0.24;
-  ctx.lineWidth = 1.2;
-  drawRoundedBox(ctx, pad + 10, pad + 10, W - (pad + 10) * 2, H - (pad + 10) * 2, 22);
-  ctx.stroke();
+    if (frameMode === "ornate") {
+      ctx.globalAlpha = 0.24;
+      ctx.lineWidth = 1.2;
+      drawRoundedBox(ctx, pad + 10, pad + 10, W - (pad + 10) * 2, H - (pad + 10) * 2, 22);
+      ctx.stroke();
 
-  const starR = Math.round(Math.min(W, H) * 0.026);
-  const starOff = pad + starR + 14;
-  const starRot = globalSec * 0.12;
-  drawIslamicStar(ctx, starOff, starOff, starR, meta.accent, 0.5, starRot);
-  drawIslamicStar(ctx, W - starOff, starOff, starR, meta.accent, 0.5, -starRot);
-  drawIslamicStar(ctx, starOff, H - starOff, starR, meta.accent, 0.5, -starRot);
-  drawIslamicStar(ctx, W - starOff, H - starOff, starR, meta.accent, 0.5, starRot);
-  ctx.restore();
+      const starR = Math.round(Math.min(W, H) * 0.026);
+      const starOff = pad + starR + 14;
+      const starRot = globalSec * 0.12;
+      drawIslamicStar(ctx, starOff, starOff, starR, meta.accent, 0.5, starRot);
+      drawIslamicStar(ctx, W - starOff, starOff, starR, meta.accent, 0.5, -starRot);
+      drawIslamicStar(ctx, starOff, H - starOff, starR, meta.accent, 0.5, -starRot);
+      drawIslamicStar(ctx, W - starOff, H - starOff, starR, meta.accent, 0.5, starRot);
+    }
+    ctx.restore();
+  }
 
   // Top Gilded Surah Plaque
   const topY = Math.round(H * (isWide ? 0.118 : 0.112));
@@ -534,8 +724,9 @@ export function renderQuranVerseStageV77(opts: {
     const maxTextW = W - pad * 3.8;
     const availableH = H * (opts.subText ? 0.39 : 0.54);
 
-    let fontSize = Math.round(Math.min(W, H) * (isWide ? 0.068 : isSquare ? 0.058 : 0.072));
-    const minFont = Math.round(Math.min(W, H) * 0.03);
+    const fScale = Math.max(0.78, Math.min(1.38, typeof opts.fontScale === "number" ? opts.fontScale : 1));
+    let fontSize = Math.round(Math.min(W, H) * (isWide ? 0.068 : isSquare ? 0.058 : 0.072) * fScale);
+    const minFont = Math.round(Math.min(W, H) * 0.028);
     let lines: string[] = [];
 
     while (fontSize >= minFont) {
@@ -547,7 +738,15 @@ export function renderQuranVerseStageV77(opts: {
 
     const lineH = fontSize * 1.62;
     const blockH = lines.length * lineH;
-    const centerBaseY = opts.subText ? H * 0.42 : H * 0.48;
+    const posMode = opts.textPos || "center";
+    const centerBaseY =
+      posMode === "top"
+        ? H * (opts.subText ? 0.32 : 0.34)
+        : posMode === "bottom"
+        ? H * (opts.subText ? 0.50 : 0.60)
+        : opts.subText
+        ? H * 0.42
+        : H * 0.48;
     const startY = centerBaseY - blockH / 2 + lineH / 2;
 
     ctx.save();
@@ -558,7 +757,7 @@ export function renderQuranVerseStageV77(opts: {
     ctx.textBaseline = "middle";
 
     // STYLE 4: Classical Gilded Mushaf Plaque behind text
-    if (opts.textStyle === "mushaf_plaque") {
+    if (opts.textStyle === "mushaf_plaque" || opts.textStyle === "royal_diwani_frame") {
       const boxW = Math.min(W - pad * 2.8, maxTextW + 56);
       const boxH = blockH + 64;
       const boxX = W / 2 - boxW / 2;
@@ -675,6 +874,61 @@ export function renderQuranVerseStageV77(opts: {
         ctx.fillText(lines[i], W / 2, startY + i * lineH);
       }
       ctx.shadowBlur = 0;
+    } else if (opts.textStyle === "royal_diwani_frame") {
+      // Double Ottoman gilded plaque + crisp white-gold calligraphy
+      const boxW = Math.min(W - pad * 2.5, maxTextW + 64);
+      const boxH = blockH + 74;
+      drawRoundedBox(ctx, W / 2 - boxW / 2 + 8, centerBaseY - boxH / 2 + 8, boxW - 16, boxH - 16, 22);
+      ctx.strokeStyle = meta.accent;
+      ctx.globalAlpha = baseAlpha * 0.55;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.globalAlpha = baseAlpha;
+      if (!meta.isLight) {
+        ctx.shadowColor = meta.accent;
+        ctx.shadowBlur = 14;
+      }
+      ctx.fillStyle = meta.textPrimary;
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], W / 2, startY + i * lineH);
+      }
+      ctx.shadowBlur = 0;
+    } else if (opts.textStyle === "karaoke_underline") {
+      // Crisp Mushaf lines + smooth RTL liquid-gold tracking underline
+      if (!meta.isLight) {
+        ctx.shadowColor = "rgba(0,0,0,0.8)";
+        ctx.shadowBlur = 16;
+      }
+      ctx.fillStyle = meta.textPrimary;
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], W / 2, startY + i * lineH);
+      }
+      ctx.shadowBlur = 0;
+      const activeIdxL = Math.min(lines.length - 1, Math.floor(verseProg * lines.length));
+      const lineProg = clamp01(verseProg * lines.length - activeIdxL);
+      const lw = ctx.measureText(lines[activeIdxL]).width;
+      const uy = startY + activeIdxL * lineH + fontSize * 0.56;
+      const uRight = W / 2 + lw / 2;
+      ctx.fillStyle = meta.accent;
+      ctx.shadowColor = meta.accent;
+      ctx.shadowBlur = 12;
+      drawRoundedBox(ctx, uRight - lw * lineProg, uy, Math.max(8, lw * lineProg), 4, 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    } else if (opts.textStyle === "floating_cinema_blur") {
+      // Reverent cinematic scale-in + subtle top/bottom film letterbox vignette
+      const scaleIn = 0.94 + 0.06 * easeOutCubic(clamp01(opts.localT / 0.9));
+      ctx.save();
+      ctx.translate(W / 2, centerBaseY);
+      ctx.scale(scaleIn, scaleIn);
+      ctx.translate(-W / 2, -centerBaseY);
+      ctx.shadowColor = meta.isLight ? "rgba(0,0,0,0.18)" : meta.accent;
+      ctx.shadowBlur = 22;
+      ctx.fillStyle = meta.textPrimary;
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], W / 2, startY + i * lineH);
+      }
+      ctx.restore();
     } else {
       // mushaf_plaque OR cinema_wave
       if (!meta.isLight) {
@@ -734,6 +988,20 @@ export function renderQuranVerseStageV77(opts: {
       for (let i = 0; i < subLines.length; i++) {
         ctx.fillText(subLines[i], W / 2, sy);
         sy += subFontSz * 1.5;
+      }
+
+      if (opts.subTextSecond) {
+        ctx.direction = "ltr";
+        const enFontSz = Math.max(14, Math.round(subFontSz * 0.86));
+        ctx.font = `600 ${enFontSz}px ${uiFont}`;
+        const enLines = wrapLines(ctx, opts.subTextSecond, maxTextW * 0.9).slice(0, 2);
+        const enY0 = subBoxY + subBoxH + 14 + enFontSz * 0.7;
+        ctx.fillStyle = meta.textPrimary;
+        ctx.globalAlpha = baseAlpha * 0.85;
+        for (let k = 0; k < enLines.length; k++) {
+          ctx.fillText(enLines[k], W / 2, enY0 + k * (enFontSz * 1.4));
+        }
+        ctx.globalAlpha = baseAlpha;
       }
     }
 
@@ -827,6 +1095,39 @@ export function renderQuranVerseStageV77(opts: {
     ctx.font = `700 ${Math.round(Math.min(W, H) * 0.032)}px ${uiFont}`;
     ctx.fillStyle = meta.textSub;
     ctx.fillText(`تلاوة خاشعة بصوت القارئ: ${opts.qariNameAr}`, W / 2, H * 0.62);
+    ctx.restore();
+  }
+
+  // V79: Optional 2.0s Graceful Outro Card (Sadaqah Jariyah & Channel Credit)
+  if (typeof opts.outroOverlayProgress === "number" && opts.outroOverlayProgress > 0 && opts.outroOverlayProgress <= 1) {
+    const op = opts.outroOverlayProgress;
+    const oAlpha = op < 0.25 ? op / 0.25 : 1;
+    ctx.save();
+    ctx.globalAlpha = clamp01(oAlpha);
+    ctx.fillStyle = meta.isLight ? "rgba(251,246,234,0.94)" : "rgba(4,8,18,0.9)";
+    ctx.fillRect(pad + 14, pad + 14, W - (pad + 14) * 2, H - (pad + 14) * 2);
+
+    ctx.direction = "rtl";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 ${Math.round(Math.min(W, H) * 0.058)}px ${mushafFont}`;
+    ctx.fillStyle = meta.accent;
+    ctx.fillText(opts.surahNameAr, W / 2, H * 0.40);
+
+    ctx.font = `700 ${Math.round(Math.min(W, H) * 0.034)}px ${uiFont}`;
+    ctx.fillStyle = meta.textPrimary;
+    ctx.fillText(`بصوت القارئ: ${opts.qariNameAr}`, W / 2, H * 0.49);
+
+    ctx.font = `700 ${Math.round(Math.min(W, H) * 0.03)}px ${uiFont}`;
+    ctx.fillStyle = meta.textSub;
+    ctx.fillText("شارك التلاوة مع من تحب لتكون صدقة جارية 🤍", W / 2, H * 0.58);
+
+    if (opts.showHandle && opts.channelHandle) {
+      ctx.direction = "ltr";
+      ctx.font = `800 ${Math.round(Math.min(W, H) * 0.032)}px ${uiFont}`;
+      ctx.fillStyle = meta.accent;
+      ctx.fillText(opts.channelHandle, W / 2, H * 0.67);
+    }
     ctx.restore();
   }
 

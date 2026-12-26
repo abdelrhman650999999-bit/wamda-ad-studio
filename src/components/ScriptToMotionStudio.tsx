@@ -49,6 +49,16 @@ import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 import AnimTitanV75Bar from "./AnimTitanV75Bar";
 import {
+  DEFAULT_ANIM_EMPIRE_V87,
+  AnimEmpireConfigV87,
+  AnimPresetV87,
+  drawAnimWorldBgV87,
+  drawSpeechBubbleV87,
+  drawAnimCinemaFxV87,
+  drawAnimTransitionV87,
+  getCharacterEntranceV87,
+} from "../lib/animEmpireV87";
+import {
   DEFAULT_V75_FLAGS,
   V75AnimTitanFlags,
   applyCinemaCameraRigV75,
@@ -471,6 +481,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
   const [themeKey, setThemeKey] = useState<ChannelThemeKey>("kurzgesagt");
   const [worldPreset, setWorldPreset] = useState<WorldChannelPresetV65>("kurzgesagt");
   const [v75Flags, setV75Flags] = useState<V75AnimTitanFlags>(DEFAULT_V75_FLAGS);
+  const [v87Config, setV87Config] = useState<AnimEmpireConfigV87>(DEFAULT_ANIM_EMPIRE_V87);
   const v75EnvelopesRef = useRef<Record<number, Float32Array>>({});
   const [ratio, setRatio] = useState<"16:9" | "9:16">("16:9");
   const [channelHandle, setChannelHandle] = useState("@MyMotionChannel");
@@ -1093,6 +1104,9 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     }
     drawMotionUltraBackdropV58(ctx, W, H, globalSec, th.accent, th.accent2);
     drawWorldClassAtmosphereV65(ctx, W, H, globalSec, localT, worldPreset, th.accent, th.accent2, !th.isLight);
+    if (v87Config.worldBg !== "auto") {
+      drawAnimWorldBgV87(ctx, W, H, globalSec, v87Config.worldBg, th.accent, th.accent2, Boolean(th.isLight));
+    }
     if (v75Flags.parallaxDepth) {
       drawParallaxDepthLayerV75(ctx, W, H, globalSec, th.accent, th.accent2, !th.isLight);
     }
@@ -1372,10 +1386,15 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       const v75Energy = v75Flags.audioLipSync
         ? sampleVoiceEnergyV75(v75EnvelopesRef.current[sIdx], localT)
         : undefined;
+      const ent87 = getCharacterEntranceV87(localT, v87Config.springEntrance);
+      ctx.save();
+      ctx.globalAlpha *= ent87.alpha;
+      ctx.translate(charX, charY + ent87.offsetY);
+      ctx.scale(ent87.scaleX, ent87.scaleY);
       drawAnimatedCharacter(
         ctx,
-        charX,
-        charY,
+        0,
+        0,
         charSize,
         activeChar,
         v75Pose,
@@ -1384,6 +1403,21 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         th.accent2,
         v75Energy
       );
+      ctx.restore();
+      if (v87Config.speechBubbles) {
+        drawSpeechBubbleV87(
+          ctx,
+          W,
+          H,
+          localT,
+          sDur,
+          `${sc.headline || ""} ${sc.narration || ""}`,
+          v87Config.artStyle,
+          isRtl,
+          charX,
+          charY - charSize * 0.68
+        );
+      }
       ctx.restore();
     }
 
@@ -1413,8 +1447,10 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         drawKineticInfographicOverlayV75(ctx, W, H, localT, `${sc.headline || ""} ${sc.narration || ""}`, th.accent, th.accent2, !th.isLight, isRtl);
       }
       drawWorldClassTransitionOverlayV65(ctx, W, H, localT, sIdx, worldPreset, th.accent, th.accent2);
+      drawAnimCinemaFxV87(ctx, W, H, globalSec, localT, v87Config, th.accent, th.accent2, `${sc.headline || ""} ${sc.narration || ""}`);
       if (v75Flags.cameraRig) {
         drawCinemaTransitionV75(ctx, W, H, localT, sIdx, th.accent);
+        drawAnimTransitionV87(ctx, W, H, localT, v87Config.transition, th.accent, th.accent2);
       }
       drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
       drawViralFreeWatermarkV58(ctx, W, H, globalSec, Boolean(th.isLight));
@@ -1952,7 +1988,17 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
           </div>
         </div>
 
-        <AnimTitanV75Bar isEn={isEn} flags={v75Flags} onChange={setV75Flags} />
+        <AnimTitanV75Bar
+          isEn={isEn}
+          flags={v75Flags}
+          onChange={setV75Flags}
+          v87={v87Config}
+          onChangeV87={setV87Config}
+          onApplyPreset={(preset: AnimPresetV87) => {
+            setDefaultCharacter(preset.character);
+            setShowCharacters(preset.character !== "none");
+          }}
+        />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {(Object.keys(CHANNEL_THEMES) as ChannelThemeKey[]).map((k) => (
             <button

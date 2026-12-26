@@ -40,6 +40,17 @@ import { consumePendingStudioScript, loadBrandBrain } from "../lib/brandBrain";
 import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 import AnimTitanV75Bar from "./AnimTitanV75Bar";
+import { drawAnimatedCharacter } from "../lib/motionCharacters";
+import { detectEmotionPoseV75 } from "../lib/worldClassAnimTitanV75";
+import {
+  DEFAULT_ANIM_EMPIRE_V87,
+  AnimEmpireConfigV87,
+  drawAnimWorldBgV87,
+  drawSpeechBubbleV87,
+  drawAnimCinemaFxV87,
+  drawAnimTransitionV87,
+  getCharacterEntranceV87,
+} from "../lib/animEmpireV87";
 import {
   DEFAULT_V75_FLAGS,
   V75AnimTitanFlags,
@@ -415,6 +426,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
   const [boardKey, setBoardKey] = useState<BoardThemeKey>("whiteboard");
   const [worldPreset, setWorldPreset] = useState<WorldChannelPresetV65>("dahih_aj");
   const [v75Flags, setV75Flags] = useState<V75AnimTitanFlags>(DEFAULT_V75_FLAGS);
+  const [v87Config, setV87Config] = useState<AnimEmpireConfigV87>(DEFAULT_ANIM_EMPIRE_V87);
   const [ratio, setRatio] = useState<"16:9" | "9:16">("16:9");
   const [showHand, setShowHand] = useState(true);
   const [preferVectorDoodles, setPreferVectorDoodles] = useState(true);
@@ -953,6 +965,9 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       applyCinemaCameraRigV75(ctx, W, H, localT, sDur, sIdx, `${sc.title || ""} ${sc.narration || ""}`);
     }
     drawWorldClassAtmosphereV65(ctx, W, H, globalSec, localT, worldPreset, moodAccent, th.highlight || "#38bdf8", th.isDark);
+    if (v87Config.worldBg !== "auto") {
+      drawAnimWorldBgV87(ctx, W, H, globalSec, v87Config.worldBg, moodAccent, th.highlight || "#38bdf8", !th.isDark);
+    }
     if (v75Flags.parallaxDepth) {
       drawParallaxDepthLayerV75(ctx, W, H, globalSec, moodAccent, th.highlight || "#38bdf8", th.isDark);
     }
@@ -1223,8 +1238,28 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       if (showTalkingAvatar) {
         drawTalkingCharacterV51(ctx, W, H, localT, sDur, sc.narration || "", moodAccent, !th.isDark);
       }
+      if (v87Config.whiteboardHost !== "none") {
+        const hostSize = Math.round(Math.min(W, H) * (isWide ? 0.23 : 0.22));
+        const hostX = isRtl ? Math.round(W * 0.14) : Math.round(W * 0.86);
+        const hostY = H - (subtitlesOn ? Math.round(H * 0.24) : Math.round(H * 0.14));
+        const ent87 = getCharacterEntranceV87(localT, v87Config.springEntrance);
+        const wbPose = detectEmotionPoseV75(`${sc.title || ""} ${sc.narration || ""}`, "explaining");
+        ctx.save();
+        ctx.globalAlpha = ent87.alpha;
+        ctx.translate(hostX, hostY + ent87.offsetY);
+        ctx.scale(ent87.scaleX, ent87.scaleY);
+        drawAnimatedCharacter(ctx, 0, 0, hostSize, v87Config.whiteboardHost, wbPose, globalSec, moodAccent, th.highlight || "#38bdf8");
+        ctx.restore();
+        if (v87Config.speechBubbles) {
+          drawSpeechBubbleV87(ctx, W, H, localT, sDur, `${sc.title || ""} ${sc.narration || ""}`, v87Config.artStyle, isRtl, hostX, hostY - hostSize * 0.68);
+        }
+      } else if (v87Config.speechBubbles) {
+        drawSpeechBubbleV87(ctx, W, H, localT, sDur, `${sc.title || ""} ${sc.narration || ""}`, v87Config.artStyle, isRtl);
+      }
       if (subtitlesOn && (sc.narration || "").trim()) {
-        if (captionStyle === "hormozi" || captionStyle === "highlighter" || captionStyle === "cinema") {
+        if (v75Flags.wordPopCaptions) {
+          drawKineticWordCaptionsV75(ctx, sc.narration || "", localT, sDur, W, H, moodAccent, isRtl);
+        } else if (captionStyle === "hormozi" || captionStyle === "highlighter" || captionStyle === "cinema") {
           drawStyledSubtitlesV51(ctx, W, H, sc.narration || "", localT, sDur, moodAccent, captionStyle, !th.isDark);
         } else {
           drawKaraokeSubtitles(ctx, sc.narration || "", localP, W, H, moodAccent, isRtl, isWide);
@@ -1240,12 +1275,11 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       if (v75Flags.kineticInfographic) {
         drawKineticInfographicOverlayV75(ctx, W, H, localT, `${sc.title || ""} ${sc.narration || ""}`, moodAccent, th.highlight || "#38bdf8", th.isDark, isRtl);
       }
-      if (subtitlesOn && v75Flags.wordPopCaptions && (sc.narration || "").trim()) {
-        drawKineticWordCaptionsV75(ctx, sc.narration || "", localT, sDur, W, H, moodAccent, isRtl);
-      }
+      drawAnimCinemaFxV87(ctx, W, H, globalSec, localT, v87Config, moodAccent, th.highlight || "#38bdf8", `${sc.title || ""} ${sc.narration || ""}`);
       drawWorldClassTransitionOverlayV65(ctx, W, H, localT, sIdx, worldPreset, moodAccent, th.highlight || "#38bdf8");
       if (v75Flags.cameraRig) {
         drawCinemaTransitionV75(ctx, W, H, localT, sIdx, moodAccent);
+        drawAnimTransitionV87(ctx, W, H, localT, v87Config.transition, moodAccent, th.highlight || "#38bdf8");
       }
       drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, moodAccent);
       drawViralFreeWatermarkV58(ctx, W, H, globalSec, !th.isDark);
@@ -1857,7 +1891,14 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
           </div>
         </div>
 
-        <AnimTitanV75Bar isEn={isEn} flags={v75Flags} onChange={setV75Flags} />
+        <AnimTitanV75Bar
+          isEn={isEn}
+          flags={v75Flags}
+          onChange={setV75Flags}
+          v87={v87Config}
+          onChangeV87={setV87Config}
+          showWhiteboardHost
+        />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {(Object.keys(BOARD_THEMES) as BoardThemeKey[]).map((k) => (
             <button

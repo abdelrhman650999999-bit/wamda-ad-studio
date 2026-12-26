@@ -36,6 +36,7 @@ import {
   drawStyledSubtitlesV51,
 } from "../lib/cinemaUpgradesV51";
 import { consumePendingStudioScript, loadBrandBrain } from "../lib/brandBrain";
+import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
 import {
   BoardLayoutKey,
   BOARD_LAYOUT_CYCLE,
@@ -1108,6 +1109,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
         drawChapterProgressBar(ctx, W, H, globalSec, durs, sIdx, sc.title || "", moodAccent, !th.isDark);
       }
       drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, moodAccent);
+      drawViralFreeWatermarkV58(ctx, W, H, globalSec, !th.isDark);
     } catch {
       // Never allow an overlay error to blank the canvas
     }

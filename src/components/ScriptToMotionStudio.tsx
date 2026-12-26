@@ -41,6 +41,11 @@ import {
   drawExtraMotionLayoutV51,
 } from "../lib/cinemaUpgradesV51";
 import { consumePendingStudioScript, loadBrandBrain } from "../lib/brandBrain";
+import {
+  drawMotionUltraBackdropV58,
+  drawMotionSceneBadgeV58,
+} from "../lib/motionUltraFxV58";
+import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
 
 type ChannelThemeKey =
   | "kurzgesagt"
@@ -1057,7 +1062,9 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     ctx.save();
     ctx.globalAlpha = clamp01(enterP * 1.4) * exitP;
     applyCinemaCamera(ctx, W, H, localT, sDur, sIdx);
+    drawMotionUltraBackdropV58(ctx, W, H, globalSec, th.accent, th.accent2);
     applyCinematicTransition(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
+    drawMotionSceneBadgeV58(ctx, W, H, sIdx, list.length, localT, th.accent);
     const slideOff = (1 - easeOutCubic(enterP)) * 28;
     ctx.translate(0, slideOff);
 
@@ -1359,6 +1366,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         drawChapterProgressBar(ctx, W, H, globalSec, durs, sIdx, sc.headline || "", th.accent, false);
       }
       drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
+      drawViralFreeWatermarkV58(ctx, W, H, globalSec, Boolean(th.isLight));
     } catch {
       // Never allow an overlay error to blank the canvas
     }

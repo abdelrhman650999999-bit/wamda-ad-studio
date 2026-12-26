@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v74-creator-empire-suite-pro";
+const CACHE_NAME = "wamda-pro-v75-world-class-animation-titan";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

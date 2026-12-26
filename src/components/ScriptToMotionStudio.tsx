@@ -47,6 +47,20 @@ import {
 } from "../lib/motionUltraFxV58";
 import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
+import AnimTitanV75Bar from "./AnimTitanV75Bar";
+import {
+  DEFAULT_V75_FLAGS,
+  V75AnimTitanFlags,
+  applyCinemaCameraRigV75,
+  drawCinemaTransitionV75,
+  playAnimTitanSfxV75,
+  extractVoiceEnvelopeV75,
+  sampleVoiceEnergyV75,
+  detectEmotionPoseV75,
+  drawKineticInfographicOverlayV75,
+  drawKineticWordCaptionsV75,
+  drawParallaxDepthLayerV75,
+} from "../lib/worldClassAnimTitanV75";
 import {
   WORLD_CHANNEL_PRESETS_V65,
   drawWorldClassAtmosphereV65,
@@ -1072,8 +1086,14 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     ctx.save();
     ctx.globalAlpha = clamp01(enterP * 1.4) * exitP;
     applyCinemaCamera(ctx, W, H, localT, sDur, sIdx);
+    if (v75Flags.cameraRig) {
+      applyCinemaCameraRigV75(ctx, W, H, localT, sDur, sIdx, `${sc.headline || ""} ${sc.narration || ""}`);
+    }
     drawMotionUltraBackdropV58(ctx, W, H, globalSec, th.accent, th.accent2);
     drawWorldClassAtmosphereV65(ctx, W, H, globalSec, localT, worldPreset, th.accent, th.accent2, !th.isLight);
+    if (v75Flags.parallaxDepth) {
+      drawParallaxDepthLayerV75(ctx, W, H, globalSec, th.accent, th.accent2, !th.isLight);
+    }
     applyCinematicTransition(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
     drawMotionSceneBadgeV58(ctx, W, H, sIdx, list.length, localT, th.accent);
     const slideOff = (1 - easeOutCubic(enterP)) * 28;
@@ -1344,16 +1364,23 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       const charY = H - (subtitlesOn ? Math.round(H * 0.24) : Math.round(H * 0.14));
       ctx.save();
       ctx.globalAlpha = clamp01(enterP * 1.4) * exitP;
+      const v75Pose = v75Flags.audioLipSync
+        ? detectEmotionPoseV75(sc.narration || sc.headline || "", sc.characterPose || "explaining")
+        : sc.characterPose || "explaining";
+      const v75Energy = v75Flags.audioLipSync
+        ? sampleVoiceEnergyV75(v75EnvelopesRef.current[sIdx], localT)
+        : undefined;
       drawAnimatedCharacter(
         ctx,
         charX,
         charY,
         charSize,
         activeChar,
-        sc.characterPose || "explaining",
+        v75Pose,
         globalSec,
         th.accent,
-        th.accent2
+        th.accent2,
+        v75Energy
       );
       ctx.restore();
     }
@@ -1365,7 +1392,9 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         drawTalkingCharacterV51(ctx, W, H, localT, sDur, sc.narration || "", th.accent, false);
       }
       if (subtitlesOn && (sc.narration || "").trim()) {
-        if (captionStyle === "hormozi" || captionStyle === "highlighter" || captionStyle === "cinema") {
+        if (v75Flags.wordPopCaptions) {
+          drawKineticWordCaptionsV75(ctx, sc.narration || "", localT, sDur, W, H, th.accent, isRtl);
+        } else if (captionStyle === "hormozi" || captionStyle === "highlighter" || captionStyle === "cinema") {
           drawStyledSubtitlesV51(ctx, W, H, sc.narration || "", localT, sDur, th.accent2, captionStyle, false);
         } else {
           drawKaraokeSubtitles(ctx, sc.narration || "", localP, W, H, th.accent2, isRtl, isWide);
@@ -1378,7 +1407,13 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       }
       drawLiveStatWidgetV65(ctx, W, H, localT, `${sc.headline || ""} ${sc.narration || ""}`, th.accent, !th.isLight, isRtl);
       drawBroadcastLowerThirdV65(ctx, W, H, localT, sDur, sIdx, list.length, sc.headline || "", worldPreset, th.accent, !th.isLight, isRtl);
+      if (v75Flags.kineticInfographic) {
+        drawKineticInfographicOverlayV75(ctx, W, H, localT, `${sc.headline || ""} ${sc.narration || ""}`, th.accent, th.accent2, !th.isLight, isRtl);
+      }
       drawWorldClassTransitionOverlayV65(ctx, W, H, localT, sIdx, worldPreset, th.accent, th.accent2);
+      if (v75Flags.cameraRig) {
+        drawCinemaTransitionV75(ctx, W, H, localT, sIdx, th.accent);
+      }
       drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
       drawViralFreeWatermarkV58(ctx, W, H, globalSec, Boolean(th.isLight));
     } catch {
@@ -1553,6 +1588,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
               voicedCount++;
               dur = Math.max(1.8, Number((finalDec.duration + 0.18).toFixed(2)));
               voiceClips.push({ buf: finalDec, startSec: cursor + 0.05 });
+              v75EnvelopesRef.current[i] = extractVoiceEnvelopeV75(finalDec);
             }
             if (i < targetScenes.length - 1) await waitMs(450);
           }
@@ -1652,7 +1688,12 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
       if (sfxEnabled) {
         for (let i = 0; i < sfxOffsets.length; i++) {
           playMotionCue(audioCtx, dest, audioZero + sfxOffsets[i]);
-          if (i > 0) playCinemaTransitionSfx(audioCtx, dest, audioZero + sfxOffsets[i], i);
+          if (i > 0) {
+            playCinemaTransitionSfx(audioCtx, dest, audioZero + sfxOffsets[i], i);
+            if (v75Flags.cameraRig) {
+              playAnimTitanSfxV75(audioCtx, dest, audioZero + sfxOffsets[i], i % 2 === 0 ? "whoosh" : "pop");
+            }
+          }
         }
       }
 
@@ -1908,6 +1949,8 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
             ))}
           </div>
         </div>
+
+        <AnimTitanV75Bar isEn={isEn} flags={v75Flags} onChange={setV75Flags} />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {(Object.keys(CHANNEL_THEMES) as ChannelThemeKey[]).map((k) => (
             <button

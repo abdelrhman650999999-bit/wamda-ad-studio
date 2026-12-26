@@ -83,7 +83,8 @@ function drawSinglePerson(
   timeSec: number,
   accent: string,
   accent2: string,
-  flipX: boolean
+  flipX: boolean,
+  voiceEnergy?: number
 ) {
   ctx.save();
   const breathe = Math.sin(timeSec * 3.1) * 3.5 * scale;
@@ -383,16 +384,17 @@ export function drawAnimatedCharacter(
   pose: CharacterPose,
   timeSec: number,
   accent: string,
-  accent2: string
+  accent2: string,
+  voiceEnergy?: number
 ) {
   if (type === "none") return;
   const scale = size / 160;
   if (type === "duo") {
-    drawSinglePerson(ctx, x - 44 * scale, y + 6 * scale, scale * 0.82, "presenter", pose, timeSec, accent, accent2, false);
-    drawSinglePerson(ctx, x + 44 * scale, y + 6 * scale, scale * 0.82, "femaleHost", pose === "stressed" ? "thinking" : "happy", timeSec + 0.7, accent2, accent, true);
+    drawSinglePerson(ctx, x - 44 * scale, y + 6 * scale, scale * 0.82, "presenter", pose, timeSec, accent, accent2, false, voiceEnergy);
+    drawSinglePerson(ctx, x + 44 * scale, y + 6 * scale, scale * 0.82, "femaleHost", pose === "stressed" ? "thinking" : "happy", timeSec + 0.7, accent2, accent, true, typeof voiceEnergy === "number" ? voiceEnergy * 0.45 : undefined);
     return;
   }
-  drawSinglePerson(ctx, x, y, scale, type, pose, timeSec, accent, accent2, false);
+  drawSinglePerson(ctx, x, y, scale, type, pose, timeSec, accent, accent2, false, voiceEnergy);
 }
 
 // Cover-crop helper for sharp Ken Burns photo rendering

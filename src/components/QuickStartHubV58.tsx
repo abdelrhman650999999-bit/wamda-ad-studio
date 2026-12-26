@@ -54,8 +54,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V74 CREATOR EMPIRE SUITE • Gemini 2.5 Active • Zero Music"
-                : "إصدار V74 إمبراطورية المحتوى • Gemini 2.5 نشط • بدون موسيقى"}
+                ? "V75 WORLD-CLASS ANIMATION TITAN • Gemini 2.5 • Zero Music"
+                : "إصدار V75 محرك الأنيميشن العالمي • Gemini 2.5 نشط • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">
@@ -109,7 +109,7 @@ export default function QuickStartHubV58({
           <div className="flex items-center justify-between">
             <span className="text-base">🎞️</span>
             <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
-              V74 PRO
+              V75 PRO
             </span>
           </div>
           <div className="text-[11px] font-black text-white mt-0.5">

@@ -39,6 +39,17 @@ import {
 import { consumePendingStudioScript, loadBrandBrain } from "../lib/brandBrain";
 import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
+import AnimTitanV75Bar from "./AnimTitanV75Bar";
+import {
+  DEFAULT_V75_FLAGS,
+  V75AnimTitanFlags,
+  applyCinemaCameraRigV75,
+  drawCinemaTransitionV75,
+  playAnimTitanSfxV75,
+  drawKineticInfographicOverlayV75,
+  drawKineticWordCaptionsV75,
+  drawParallaxDepthLayerV75,
+} from "../lib/worldClassAnimTitanV75";
 import {
   WORLD_CHANNEL_PRESETS_V65,
   drawWorldClassAtmosphereV65,
@@ -937,7 +948,13 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, W - 10, H - 10);
     drawUltraStudioAtmosphere(ctx, W, H, globalSec, moodAccent, th.isDark, boardKey === "neonGlass");
+    if (v75Flags.cameraRig) {
+      applyCinemaCameraRigV75(ctx, W, H, localT, sDur, sIdx, `${sc.title || ""} ${sc.narration || ""}`);
+    }
     drawWorldClassAtmosphereV65(ctx, W, H, globalSec, localT, worldPreset, moodAccent, th.highlight || "#38bdf8", th.isDark);
+    if (v75Flags.parallaxDepth) {
+      drawParallaxDepthLayerV75(ctx, W, H, globalSec, moodAccent, th.highlight || "#38bdf8", th.isDark);
+    }
 
     // 2. Top Progress Bar + Channel Handle (Reels 9:16 Safe-Zone Margins!)
     const padX = Math.round(W * (isWide ? 0.05 : 0.075));
@@ -1219,7 +1236,16 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       }
       drawLiveStatWidgetV65(ctx, W, H, localT, `${sc.title || ""} ${sc.narration || ""}`, moodAccent, th.isDark, isRtl);
       drawBroadcastLowerThirdV65(ctx, W, H, localT, sDur, sIdx, list.length, sc.title || "", worldPreset, moodAccent, th.isDark, isRtl);
+      if (v75Flags.kineticInfographic) {
+        drawKineticInfographicOverlayV75(ctx, W, H, localT, `${sc.title || ""} ${sc.narration || ""}`, moodAccent, th.highlight || "#38bdf8", th.isDark, isRtl);
+      }
+      if (subtitlesOn && v75Flags.wordPopCaptions && (sc.narration || "").trim()) {
+        drawKineticWordCaptionsV75(ctx, sc.narration || "", localT, sDur, W, H, moodAccent, isRtl);
+      }
       drawWorldClassTransitionOverlayV65(ctx, W, H, localT, sIdx, worldPreset, moodAccent, th.highlight || "#38bdf8");
+      if (v75Flags.cameraRig) {
+        drawCinemaTransitionV75(ctx, W, H, localT, sIdx, moodAccent);
+      }
       drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, moodAccent);
       drawViralFreeWatermarkV58(ctx, W, H, globalSec, !th.isDark);
     } catch {
@@ -1490,7 +1516,12 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       if (sfxEnabled) {
         for (let i = 0; i < sfxOffsets.length; i++) {
           playMarkerScribbleSfx(audioCtx, dest, audioZero + sfxOffsets[i]);
-          if (i > 0) playCinemaTransitionSfx(audioCtx, dest, audioZero + sfxOffsets[i], i);
+          if (i > 0) {
+            playCinemaTransitionSfx(audioCtx, dest, audioZero + sfxOffsets[i], i);
+            if (v75Flags.cameraRig) {
+              playAnimTitanSfxV75(audioCtx, dest, audioZero + sfxOffsets[i], i % 2 === 0 ? "whoosh" : "pop");
+            }
+          }
         }
       }
 
@@ -1824,6 +1855,8 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
             ))}
           </div>
         </div>
+
+        <AnimTitanV75Bar isEn={isEn} flags={v75Flags} onChange={setV75Flags} />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {(Object.keys(BOARD_THEMES) as BoardThemeKey[]).map((k) => (
             <button

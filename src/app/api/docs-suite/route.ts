@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getGeminiApiKeys } from "@/lib/geminiKeyPool";
 
-export const maxDuration = 45;
+export const maxDuration = 60;
 
 function parseJsonStrict(raw: string): unknown {
   const clean = raw.replace(/```json/gi, "").replace(/```/g, "").trim();
@@ -14,18 +14,115 @@ function parseJsonStrict(raw: string): unknown {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const mode = String(body.mode || "slides");
-    const topic = String(body.topic || "").trim().slice(0, 3500);
+    const mode = String(body.mode || "slides"); // slides | pdf | infographic | exam | chunkDistill | ocrImage
     const lang = String(body.lang || "ar");
-    const count = Math.max(4, Math.min(15, Number(body.count || 7)));
-
-    if (!topic) {
-      return NextResponse.json({ ok: false, error: "اكتب الموضوع أو النص أولاً" }, { status: 400 });
-    }
-
     const keys = getGeminiApiKeys();
+
     if (keys.length === 0) {
       return NextResponse.json({ ok: false, error: "Missing GEMINI_API_KEY" }, { status: 500 });
+    }
+
+    const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+
+    // ------------------------------------------------------------------------
+    // MODE A: OCR Book Page Photo via Gemini Vision
+    // ------------------------------------------------------------------------
+    if (mode === "ocrImage") {
+      const imageBase64 = String(body.imageBase64 || "");
+      const mimeType = String(body.mimeType || "image/jpeg");
+      if (!imageBase64) {
+        return NextResponse.json({ ok: false, error: "Missing image" }, { status: 400 });
+      }
+      let lastErr = "OCR busy";
+      for (let k = 0; k < keys.length; k++) {
+        for (let m = 0; m < models.length; m++) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${models[m]}:generateContent?key=${keys[k]}`;
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      {
+                        text: "Extract ALL readable text from this book/document page accurately (preserving Arabic or English headings, bullet points, definitions, and numbers). Return plain clean text only.",
+                      },
+                      { inlineData: { mimeType, data: imageBase64 } },
+                    ],
+                  },
+                ],
+                generationConfig: { temperature: 0.2, maxOutputTokens: 2048 },
+              }),
+            });
+            if (!res.ok) {
+              lastErr = `Status ${res.status}`;
+              continue;
+            }
+            const data = await res.json();
+            const txt = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+            if (txt) return NextResponse.json({ ok: true, mode, text: txt });
+          } catch (e: unknown) {
+            lastErr = e instanceof Error ? e.message : "OCR error";
+          }
+        }
+      }
+      return NextResponse.json({ ok: false, error: lastErr }, { status: 503 });
+    }
+
+    // ------------------------------------------------------------------------
+    // MODE B: Map-Phase Chapter Distiller for 200+ Page Mega Books
+    // ------------------------------------------------------------------------
+    if (mode === "chunkDistill") {
+      const chunkText = String(body.chunkText || "").trim().slice(0, 14000);
+      const chunkLabel = String(body.chunkLabel || "الجزء");
+      if (!chunkText) {
+        return NextResponse.json({ ok: false, error: "Empty chunk" }, { status: 400 });
+      }
+      const distillPrompt = `You are distilling "${chunkLabel}" of a large book (200+ pages).
+Extract the most important headings, key concepts, numbers/dates, definitions, and 2–3 high-value facts from this excerpt in ${
+        lang === "en" ? "concise English" : "العربية الفصحى الواضحة والمركزة"
+      } (max 220 words, structured bullet points).
+Excerpt:
+${chunkText}`;
+
+      let lastErr = "Distill busy";
+      for (let k = 0; k < keys.length; k++) {
+        for (let m = 0; m < models.length; m++) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${models[m]}:generateContent?key=${keys[k]}`;
+            const res = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: distillPrompt }] }],
+                generationConfig: { temperature: 0.4, maxOutputTokens: 900 },
+              }),
+            });
+            if (!res.ok) {
+              lastErr = `Status ${res.status}`;
+              continue;
+            }
+            const data = await res.json();
+            const txt = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").trim();
+            if (txt) return NextResponse.json({ ok: true, mode, summary: txt });
+          } catch (e: unknown) {
+            lastErr = e instanceof Error ? e.message : "Distill error";
+          }
+        }
+      }
+      return NextResponse.json({ ok: false, error: lastErr }, { status: 503 });
+    }
+
+    // ------------------------------------------------------------------------
+    // MODE C: Final Generation (Slides up to 30, PDF, Infographic, Exam up to 40)
+    // ------------------------------------------------------------------------
+    const topic = String(body.topic || "").trim().slice(0, 32000);
+    const count = Math.max(4, Math.min(mode === "exam" ? 40 : 30, Number(body.count || 7)));
+
+    if (!topic) {
+      return NextResponse.json({ ok: false, error: "اكتب الموضوع أو ارفع ملف PDF أولاً" }, { status: 400 });
     }
 
     const langRule =
@@ -35,29 +132,35 @@ export async function POST(req: NextRequest) {
 
     let prompt = "";
     if (mode === "slides") {
-      prompt = `Design a world-class ${count}-slide PowerPoint presentation about: "${topic}". ${langRule}
+      prompt = `Design a world-class ${count}-slide PowerPoint presentation covering ALL major chapters/ideas in this material:
+"${topic}"
+${langRule}
 Return ONLY valid JSON:
 {"deckTitle":"...","subtitle":"...","slides":[{"layout":"cover"|"bullets"|"stats"|"compare"|"closing","title":"...","subtitle":"...","bullets":["..."],"stats":[{"value":"85%","label":"..."}],"leftTitle":"...","leftPoints":["..."],"rightTitle":"...","rightPoints":["..."],"speakerNote":"..."}]}
 Slide 1 must be "cover", last slide "closing", middle slides varied across "bullets", "stats", and "compare".`;
     } else if (mode === "pdf") {
-      prompt = `Design a print-ready A4 PDF document/guide about: "${topic}". ${langRule}
+      prompt = `Design a comprehensive, print-ready A4 PDF master guide covering ALL major chapters/ideas in this material:
+"${topic}"
+${langRule}
 Return ONLY valid JSON:
-{"docTitle":"...","subtitle":"...","badge":"دليل احترافي","executiveSummary":"...","sections":[{"heading":"...","body":"...","bullets":["..."],"callout":"..."}],"tableHeaders":["البند","الشرح","التطبيق"],"tableRows":[["...","...","..."]],"conclusion":"..."}
-Include 4 rich sections.`;
+{"docTitle":"...","subtitle":"...","badge":"ملخص شامل احترافي","executiveSummary":"...","sections":[{"heading":"...","body":"...","bullets":["..."],"callout":"..."}],"tableHeaders":["المفهوم / الفصل","الشرح المركز","النقطة الأهم للامتحان/التطبيق"],"tableRows":[["...","...","..."]],"conclusion":"..."}
+Include 5 to 8 rich sections.`;
     } else if (mode === "infographic") {
-      prompt = `Design a scannable vertical infographic about: "${topic}". ${langRule}
+      prompt = `Design a high-impact vertical infographic distilling the core pillars of this material:
+"${topic}"
+${langRule}
 Return ONLY valid JSON:
 {"title":"...","subtitle":"...","heroStats":[{"value":"90%","label":"..."},{"value":"3x","label":"..."},{"value":"5 د","label":"..."}],"steps":[{"icon":"🚀","title":"...","desc":"..."}],"takeaway":"..."}
 Include 5 crisp steps.`;
     } else {
-      prompt = `Create an interactive exam with ${count} questions (mix of mcq with 4 options and tf with 2 options) about: "${topic}". ${langRule}
+      prompt = `Create a thorough interactive exam with ${count} questions (mix of mcq with 4 options and tf with 2 options) covering ALL sections of this material:
+"${topic}"
+${langRule}
 Return ONLY valid JSON:
-{"examTitle":"...","subject":"...","durationMin":15,"questions":[{"id":1,"type":"mcq"|"tf","question":"...","options":["..."],"correctIndex":0,"explanation":"..."}]}`;
+{"examTitle":"...","subject":"...","durationMin":${Math.max(15, Math.round(count * 1.5))},"questions":[{"id":1,"type":"mcq"|"tf","question":"...","options":["..."],"correctIndex":0,"explanation":"..."}]}`;
     }
 
-    const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
     let lastErr = "AI busy";
-
     for (let k = 0; k < keys.length; k++) {
       for (let m = 0; m < models.length; m++) {
         try {
@@ -68,8 +171,8 @@ Return ONLY valid JSON:
             body: JSON.stringify({
               contents: [{ role: "user", parts: [{ text: prompt }] }],
               generationConfig: {
-                temperature: 0.65,
-                maxOutputTokens: 4096,
+                temperature: 0.6,
+                maxOutputTokens: 8192,
                 responseMimeType: "application/json",
               },
             }),

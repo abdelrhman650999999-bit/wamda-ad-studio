@@ -146,11 +146,11 @@ export default function QuickStartHubV58({
             {isEn ? "📚 PowerPoint • PDF • Infographic • Exam Auto-Grader" : "📚 عروض PowerPoint • PDF • إنفوجرافيك • امتحانات بتصحيح ذكي"}
           </div>
           <div className="text-[10px] text-amber-200/90 mt-0.5">
-            {isEn ? "Real .pptx decks, printable A4 PDFs, HD PNG infographics & graded certificates" : "ملفات .pptx حقيقية + مذكرات PDF + إنفوجرافيك HD + امتحانات بشهادة نتيجة"}
+            {isEn ? "Real .pptx decks, printable A4 PDFs, HD PNG infographics & graded certificates" : "يدعم كتب 200+ صفحة PDF + صور كتب → .pptx حقيقي + PDF + إنفوجرافيك + امتحانات"}
           </div>
         </div>
         <span className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
-          V59
+          V60
         </span>
       </button>
 

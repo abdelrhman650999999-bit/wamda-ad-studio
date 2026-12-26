@@ -13,6 +13,12 @@ import {
   renderInfographicV59,
   downloadCertificatePngV59,
 } from "../lib/docsInfographicAndCertV59";
+import {
+  extractMegaPdfPages,
+  splitMegaBookIntoChunks,
+  compressImageForOcr,
+} from "../lib/megaPdfReaderV60";
+import { savePendingStudioScript } from "../lib/brandBrain";
 
 type DocsMode = "slides" | "pdf" | "infographic" | "exam";
 
@@ -83,6 +89,12 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
   const [brandName, setBrandName] = useState("ومضة ستوديو PRO");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [statusMsg, setStatusMsg] = useState("");
+  const [megaBookText, setMegaBookText] = useState("");
+  const [megaBookMeta, setMegaBookMeta] = useState("");
+  const [fromPage, setFromPage] = useState<string>("");
+  const [toPage, setToPage] = useState<string>("");
+  const [readingBook, setReadingBook] = useState(false);
 
   // Slides state
   const [deck, setDeck] = useState<DeckData | null>(null);
@@ -111,17 +123,129 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
     }
   }, [infoData, infoPalette, brandName]);
 
+  const handleMegaPdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReadingBook(true);
+    setErrorMsg("");
+    setStatusMsg("📖 جاري فتح الملف وقراءة الصفحات محليًا على جهازك...");
+    try {
+      const nameLower = file.name.toLowerCase();
+      if (nameLower.endsWith(".txt") || nameLower.endsWith(".md")) {
+        const txt = await file.text();
+        setMegaBookText(txt);
+        setMegaBookMeta(`📄 ${file.name} (${txt.length.toLocaleString()} حرف)`);
+        if (!topic.trim()) setTopic(file.name.replace(/\.(txt|md)$/i, ""));
+        setStatusMsg("✅ تم تحميل الملف النصي الضخم بالكامل وجاهز للتحويل!");
+      } else {
+        const fP = parseInt(fromPage, 10) || 1;
+        const tP = parseInt(toPage, 10) || 0;
+        const res = await extractMegaPdfPages(file, fP, tP, (done, tot) => {
+          setStatusMsg(`📖 جاري قراءة صفحة ${done} من ${tot} (بدون حد أقصى للصفحات)...`);
+        });
+        if (!res.fullText.trim()) {
+          throw new Error("ملف الـ PDF عبارة عن صور ممسوحة ضوئيًا بدون نص — استخدم زرار '📸 صوّر صفحات الكتاب' لقراءتها بالـ AI Vision!");
+        }
+        setMegaBookText(res.fullText);
+        setMegaBookMeta(`📚 ${file.name} • ${res.extractedPages} من ${res.totalPages} صفحة (${res.fullText.length.toLocaleString()} حرف)`);
+        if (!topic.trim()) setTopic(file.name.replace(/\.pdf$/i, ""));
+        setStatusMsg(`✅ تم استخراج ${res.extractedPages} صفحة بنجاح! اضغط الآن على زر التصميم لتحويل الكتاب بالكامل.`);
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "تعذر قراءة الملف");
+      setStatusMsg("");
+    } finally {
+      setReadingBook(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleBookPhotoOcr = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setReadingBook(true);
+    setErrorMsg("");
+    let collected = megaBookText ? megaBookText + "\n\n" : "";
+    let okCount = 0;
+    try {
+      for (let i = 0; i < files.length; i++) {
+        setStatusMsg(`📸 الذكاء الاصطناعي يقرأ صفحة الكتاب ${i + 1} من ${files.length}...`);
+        const { base64, mimeType } = await compressImageForOcr(files[i]);
+        const res = await fetch("/api/docs-suite", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "ocrImage", imageBase64: base64, mimeType, lang: adLang }),
+        });
+        const json = await res.json();
+        if (res.ok && json?.text) {
+          collected += `[صفحة مصورة ${i + 1}]\n${String(json.text)}\n\n`;
+          okCount++;
+        }
+      }
+      if (okCount === 0) throw new Error("تعذر قراءة النص من الصور، جرب صورة أوضح");
+      setMegaBookText(collected.trim());
+      setMegaBookMeta(`📸 ${okCount} صفحة كتاب مصوّرة (${collected.length.toLocaleString()} حرف)`);
+      if (!topic.trim()) setTopic("ملخص واختبار صفحات الكتاب المصورة");
+      setStatusMsg(`✅ تمت قراءة ${okCount} صفحة كتاب بنجاح!`);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "خطأ أثناء قراءة الصور");
+      setStatusMsg("");
+    } finally {
+      setReadingBook(false);
+      e.target.value = "";
+    }
+  };
+
   const handleGenerate = async () => {
-    if (!topic.trim() || loading) return;
+    const combinedSource = megaBookText.trim()
+      ? (topic.trim() ? `العنوان المطلوب: ${topic.trim()}\n\n` : "") + megaBookText.trim()
+      : topic.trim();
+    if (!combinedSource || loading) return;
     setLoading(true);
     setErrorMsg("");
+    setStatusMsg("");
     try {
+      let finalPayloadText = combinedSource;
+
+      // V60 MAP-REDUCE ENGINE FOR 200+ / 500+ PAGE BOOKS!
+      if (combinedSource.length > 11000) {
+        const chunks = splitMegaBookIntoChunks(combinedSource, 10000);
+        const distilledParts: string[] = [];
+        for (let i = 0; i < chunks.length; i++) {
+          setStatusMsg(`🧠 محرك الكتب الضخمة يحلل ${chunks[i].label} (تغطية شاملة من أول صفحة لآخر صفحة)...`);
+          try {
+            const cRes = await fetch("/api/docs-suite", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                mode: "chunkDistill",
+                chunkText: chunks[i].text,
+                chunkLabel: chunks[i].label,
+                lang: adLang,
+              }),
+            });
+            const cJson = await cRes.json();
+            if (cRes.ok && cJson?.summary) {
+              distilledParts.push(`### ${chunks[i].label}\n${String(cJson.summary)}`);
+            }
+          } catch {
+            // continue remaining chapters
+          }
+        }
+        if (distilledParts.length > 0) {
+          finalPayloadText =
+            (topic.trim() ? `عنوان الكتاب: ${topic.trim()}\n\n` : "") +
+            distilledParts.join("\n\n");
+        }
+      }
+
+      setStatusMsg("✨ جاري بناء التصميم النهائي الاحترافي...");
       const res = await fetch("/api/docs-suite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode,
-          topic: topic.trim(),
+          topic: finalPayloadText,
           lang: adLang,
           count: itemCount,
         }),
@@ -140,8 +264,10 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
         setAnswers({});
         setSubmittedExam(false);
       }
+      setStatusMsg("✅ تم تحويل المحتوى بنجاح!");
     } catch (e: unknown) {
       setErrorMsg(e instanceof Error ? e.message : "حدث خطأ أثناء الإنشاء");
+      setStatusMsg("");
     } finally {
       setLoading(false);
     }
@@ -310,12 +436,95 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
                 onChange={(e) => setItemCount(Number(e.target.value))}
                 className="bg-transparent text-amber-300 font-black outline-none"
               >
-                {[5, 7, 10, 12, 15].map((n) => (
+                {(mode === "exam" ? [5, 10, 15, 25, 40] : [5, 7, 10, 15, 20, 30]).map((n) => (
                   <option key={n} value={n} className="bg-slate-900">
                     {n}
                   </option>
                 ))}
               </select>
+            </div>
+          )}
+        </div>
+
+        {/* V60 MEGA-BOOK 200+ PAGES PDF & BOOK PHOTO READER */}
+        <div className="rounded-2xl bg-black/35 border border-amber-400/35 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-black text-amber-300">
+              📚 محرك الكتب الضخمة (يدعم 200+ و500+ صفحة PDF أو صور كتاب!)
+            </span>
+            {megaBookText && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMegaBookText("");
+                  setMegaBookMeta("");
+                  setStatusMsg("");
+                }}
+                className="text-[10px] font-bold text-rose-300"
+              >
+                ✕ مسح الكتاب
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <label className="cursor-pointer rounded-xl bg-gradient-to-r from-amber-500/25 to-orange-500/25 border border-amber-400/50 py-2 px-2 text-center text-[11px] font-black text-amber-100">
+              {readingBook ? "⏳ جاري القراءة..." : "📄 ارفع ملف PDF (حتى 500 صفحة)"}
+              <input
+                type="file"
+                accept=".pdf,.txt,.md,application/pdf,text/plain"
+                onChange={handleMegaPdfUpload}
+                disabled={readingBook}
+                className="hidden"
+              />
+            </label>
+            <label className="cursor-pointer rounded-xl bg-gradient-to-r from-sky-500/25 to-indigo-500/25 border border-sky-400/50 py-2 px-2 text-center text-[11px] font-black text-sky-100">
+              {readingBook ? "⏳ جاري القراءة..." : "📸 صوّر صفحات كتاب (AI OCR)"}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleBookPhotoOcr}
+                disabled={readingBook}
+                className="hidden"
+              />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <input
+              type="number"
+              min={1}
+              value={fromPage}
+              onChange={(e) => setFromPage(e.target.value)}
+              placeholder="من صفحة (اختياري — افتراضي 1)"
+              className="rounded-lg bg-black/45 border border-white/15 px-2.5 py-1.5 text-[10px] text-white"
+            />
+            <input
+              type="number"
+              min={1}
+              value={toPage}
+              onChange={(e) => setToPage(e.target.value)}
+              placeholder="إلى صفحة (اتركه فارغ لكل الكتاب)"
+              className="rounded-lg bg-black/45 border border-white/15 px-2.5 py-1.5 text-[10px] text-white"
+            />
+          </div>
+          {megaBookMeta && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-950/60 border border-emerald-400/40 px-2.5 py-1.5 text-[10px] font-bold text-emerald-200">
+              <span>{megaBookMeta}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  savePendingStudioScript(megaBookText.slice(0, 4500), "whiteboard", brandName);
+                  setStatusMsg("✅ تم نسخ نص الكتاب لاستوديو أنيميشن السبورة — اضغط على تبويب أنيميشن بورد فوق!");
+                }}
+                className="rounded-lg bg-emerald-400 px-2 py-0.5 text-[9px] font-black text-slate-950"
+              >
+                🖍️ أرسله لفيديو أنيميشن
+              </button>
+            </div>
+          )}
+          {statusMsg && (
+            <div className="rounded-xl bg-indigo-950/70 border border-indigo-400/35 px-2.5 py-1.5 text-[11px] font-bold text-indigo-100">
+              {statusMsg}
             </div>
           )}
         </div>
@@ -352,7 +561,7 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
         <button
           type="button"
           onClick={handleGenerate}
-          disabled={loading || !topic.trim()}
+          disabled={loading || readingBook || (!topic.trim() && !megaBookText.trim())}
           className="w-full rounded-2xl bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-amber-400 py-3 text-xs font-black text-slate-950 shadow-xl disabled:opacity-50"
         >
           {loading

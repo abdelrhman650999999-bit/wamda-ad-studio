@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v59-mega-superapp-docs-pro";
+const CACHE_NAME = "wamda-pro-v60-mega-200page-book-engine-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

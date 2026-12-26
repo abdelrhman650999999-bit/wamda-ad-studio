@@ -390,13 +390,13 @@ type Props = {
 };
 
 export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
-  const [scriptText, setScriptText] = useState(
-
   // V63: Direct PDF Lesson / Book Photo -> Ultra-Powerful Whiteboard Animation
   const [pdfLessonLoading, setPdfLessonLoading] = useState(false);
   const [pdfFromPage, setPdfFromPage] = useState("");
   const [pdfToPage, setPdfToPage] = useState("");
   const [pdfLessonMsg, setPdfLessonMsg] = useState("");
+
+  const [scriptText, setScriptText] = useState(
     isEn
       ? "Most people think they lack time, when in reality they only lack clear focus. Every time you check a phone notification, your brain needs over 20 minutes to recover deep concentration.\n\nStart tomorrow by writing just ONE major priority on paper before opening any app. Small daily promises build unstoppable self-respect and compound into extraordinary results."
       : "أغلب الناس بتفتكر إن المشكلة في قلة الوقت، مع إن الحقيقة إن الوقت موجود بس التركيز هو اللي متشتت. كل مرة بتبص فيها في الموبايل، مخك بيحتاج أكتر من عشرين دقيقة عشان يرجع يركز تاني.\n\nابدأ من بكرة الصبح بإنك تكتب مهمة واحدة بس هي الأهم على ورقة قبل ما تفتح أي تطبيق. الخطوات الصغيرة المستمرة كل يوم هي اللي بتصنع فرق ضخم في حياتك."

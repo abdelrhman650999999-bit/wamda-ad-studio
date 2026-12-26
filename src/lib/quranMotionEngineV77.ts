@@ -3,6 +3,11 @@
 // 100% Pure Canvas2D • ES5-Safe TypeScript • ZERO MUSIC
 
 import { toArabicIndicDigitsV76 } from "./quranCatalogV76";
+import {
+  resolveMontageBackdropV78,
+  type QuranAutoMontageModeV78,
+  type QuranVisualizerStyleV78,
+} from "./quranReelsPresetsV78";
 
 export type QuranBackdropIdV77 =
   | "starry_night"
@@ -19,7 +24,9 @@ export type QuranTextStyleIdV77 =
   | "line_illuminated"
   | "word_glow"
   | "mushaf_plaque"
-  | "cinema_wave";
+  | "cinema_wave"
+  | "calligraphy_gold_ink"
+  | "neon_emerald_glow";
 
 export interface QuranBackdropMetaV77 {
   id: QuranBackdropIdV77;
@@ -137,6 +144,8 @@ export const QURAN_TEXT_STYLES_V77: QuranTextStyleMetaV77[] = [
   { id: "word_glow", icon: "🌟", ar: "كلمة بكلمة متزامنة", en: "Word-by-Word Glow" },
   { id: "mushaf_plaque", icon: "📜", ar: "مخطوطة مصحفية مذهّبة", en: "Gilded Mushaf Plaque" },
   { id: "cinema_wave", icon: "〰️", ar: "سينمائي + موجة التلاوة", en: "Cinema + Voice Wave" },
+  { id: "calligraphy_gold_ink", icon: "🖋️", ar: "حبر ذهبي فاخر", en: "Gilded Gold Ink" },
+  { id: "neon_emerald_glow", icon: "💚", ar: "توهج زمردي هادئ", en: "Serene Emerald Glow" },
 ];
 
 export function getQuranBackdropV77(id: QuranBackdropIdV77): QuranBackdropMetaV77 {
@@ -445,14 +454,24 @@ export function renderQuranVerseStageV77(opts: {
   totalProgress: number;
   customImg?: HTMLImageElement | null;
   customVideo?: HTMLVideoElement | null;
+  autoMontage?: QuranAutoMontageModeV78;
+  visualizerStyle?: QuranVisualizerStyleV78;
+  voiceLevel?: number;
+  surahNumber?: number;
+  introOverlayProgress?: number; // 0..1 during opening 2.2s intro card
 }): void {
   const { ctx, W, H, globalSec } = opts;
+  const effectiveBackdrop = resolveMontageBackdropV78(
+    opts.backdropId,
+    opts.autoMontage || "off",
+    opts.totalProgress
+  );
   const meta = drawAnimatedQuranBackdropV77(
     ctx,
     W,
     H,
     globalSec,
-    opts.backdropId,
+    effectiveBackdrop,
     opts.customImg,
     opts.customVideo
   );
@@ -630,6 +649,32 @@ export function renderQuranVerseStageV77(opts: {
           wordCounter++;
         }
       }
+    } else if (opts.textStyle === "calligraphy_gold_ink") {
+      // Rich gilded metallic gold ink gradient with subtle dark relief shadow
+      const rise = (1 - easeOutCubic(clamp01(opts.localT / 0.85))) * 16;
+      const goldGrad = ctx.createLinearGradient(0, startY - fontSize, 0, startY + blockH);
+      goldGrad.addColorStop(0, "#fff5cc");
+      goldGrad.addColorStop(0.45, "#f5c76b");
+      goldGrad.addColorStop(1, "#c8922d");
+      ctx.shadowColor = "rgba(0,0,0,0.85)";
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = meta.isLight ? "#7a4f0a" : goldGrad;
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], W / 2, startY + i * lineH + rise);
+      }
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+    } else if (opts.textStyle === "neon_emerald_glow") {
+      // Serene emerald-gold luminous aura tailored for night Reels
+      const pulse = 18 + Math.sin(globalSec * 2.2) * 6;
+      ctx.shadowColor = meta.isLight ? "rgba(16,185,129,0.28)" : "#34d399";
+      ctx.shadowBlur = pulse;
+      ctx.fillStyle = meta.isLight ? "#064e3b" : "#ecfdf5";
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], W / 2, startY + i * lineH);
+      }
+      ctx.shadowBlur = 0;
     } else {
       // mushaf_plaque OR cinema_wave
       if (!meta.isLight) {
@@ -692,6 +737,96 @@ export function renderQuranVerseStageV77(opts: {
       }
     }
 
+    ctx.restore();
+  }
+
+  // V78: Real Voice-Reactive Golden Audio Visualizer (Zero Music • Pure Qari Voice!)
+  const vizStyle = opts.visualizerStyle || "off";
+  if (vizStyle !== "off" && !(opts.introOverlayProgress && opts.introOverlayProgress > 0 && opts.introOverlayProgress < 1)) {
+    const vLvl = clamp01(typeof opts.voiceLevel === "number" ? opts.voiceLevel : 0.35 + 0.25 * Math.abs(Math.sin(globalSec * 2.8)));
+    const vizY = H - pad - Math.round(Math.min(W, H) * 0.135);
+    ctx.save();
+    if (vizStyle === "gold_bars") {
+      const bars = 29;
+      const bw = Math.max(4, Math.round(W * 0.006));
+      const gap = Math.max(5, Math.round(W * 0.008));
+      const totalW = bars * (bw + gap);
+      const x0 = W / 2 - totalW / 2;
+      ctx.fillStyle = meta.accent;
+      for (let b = 0; b < bars; b++) {
+        const centerWeight = 1 - Math.abs(b - (bars - 1) / 2) / ((bars - 1) / 2);
+        const harmonic = 0.4 + 0.6 * Math.abs(Math.sin(globalSec * 6.5 + b * 0.65));
+        const hBar = 5 + centerWeight * (10 + vLvl * 42) * harmonic;
+        ctx.globalAlpha = 0.28 + centerWeight * 0.65;
+        drawRoundedBox(ctx, x0 + b * (bw + gap), vizY - hBar / 2, bw, hBar, bw / 2);
+        ctx.fill();
+      }
+    } else if (vizStyle === "silk_ribbon") {
+      const spanW = Math.min(W - pad * 4, W * 0.62);
+      const x0 = W / 2 - spanW / 2;
+      for (let layer = 0; layer < 2; layer++) {
+        ctx.beginPath();
+        for (let sx = 0; sx <= spanW; sx += 8) {
+          const normX = sx / spanW;
+          const env = Math.sin(normX * Math.PI);
+          const amp = (6 + vLvl * 26) * env * (layer === 0 ? 1 : 0.6);
+          const wy = vizY + Math.sin(normX * 14 + globalSec * (4.2 + layer * 1.6)) * amp;
+          if (sx === 0) ctx.moveTo(x0 + sx, wy);
+          else ctx.lineTo(x0 + sx, wy);
+        }
+        ctx.strokeStyle = meta.accent;
+        ctx.lineWidth = layer === 0 ? 2.8 : 1.5;
+        ctx.globalAlpha = layer === 0 ? 0.8 : 0.4;
+        ctx.stroke();
+      }
+    } else if (vizStyle === "halo_ring") {
+      const baseR = Math.min(W, H) * (0.28 + vLvl * 0.055);
+      ctx.strokeStyle = meta.accent;
+      ctx.globalAlpha = 0.16 + vLvl * 0.24;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(W / 2, H * 0.45, baseR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.09 + vLvl * 0.14;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(W / 2, H * 0.45, baseR + 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // V78: Optional Majestic Surah Intro Plaque (auto-skips Basmalah on Surah At-Tawbah #9)
+  if (typeof opts.introOverlayProgress === "number" && opts.introOverlayProgress > 0 && opts.introOverlayProgress < 1) {
+    const ip = opts.introOverlayProgress;
+    const cardAlpha = ip < 0.2 ? ip / 0.2 : ip > 0.78 ? (1 - ip) / 0.22 : 1;
+    ctx.save();
+    ctx.globalAlpha = clamp01(cardAlpha);
+    ctx.fillStyle = meta.isLight ? "rgba(251,246,234,0.94)" : "rgba(4,8,18,0.88)";
+    ctx.fillRect(pad + 14, pad + 14, W - (pad + 14) * 2, H - (pad + 14) * 2);
+
+    ctx.direction = "rtl";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const sFont = Math.round(Math.min(W, H) * 0.075);
+    ctx.font = `700 ${sFont}px ${mushafFont}`;
+    ctx.fillStyle = meta.accent;
+    if (!meta.isLight) {
+      ctx.shadowColor = meta.accent;
+      ctx.shadowBlur = 22;
+    }
+    ctx.fillText(opts.surahNameAr, W / 2, H * 0.42);
+    ctx.shadowBlur = 0;
+
+    if (opts.surahNumber !== 9) {
+      ctx.font = `700 ${Math.round(Math.min(W, H) * 0.044)}px ${mushafFont}`;
+      ctx.fillStyle = meta.textPrimary;
+      ctx.fillText("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", W / 2, H * 0.52);
+    }
+
+    ctx.font = `700 ${Math.round(Math.min(W, H) * 0.032)}px ${uiFont}`;
+    ctx.fillStyle = meta.textSub;
+    ctx.fillText(`تلاوة خاشعة بصوت القارئ: ${opts.qariNameAr}`, W / 2, H * 0.62);
     ctx.restore();
   }
 

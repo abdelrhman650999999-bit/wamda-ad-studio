@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v62-ultra-4k-engraved-pptx-pro";
+const CACHE_NAME = "wamda-pro-v63-master-slides-pdf-anim-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

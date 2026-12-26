@@ -142,12 +142,25 @@ Return ONLY valid JSON:
 {"deckTitle":"...","subtitle":"...","slides":[{"layout":"cover"|"bullets"|"stats"|"compare"|"map"|"closing","title":"...","subtitle":"...","bullets":["..."],"stats":[{"value":"85%","label":"..."}],"leftTitle":"...","leftPoints":["..."],"rightTitle":"...","rightPoints":["..."],"isMap":false,"mapRegion":"","mapHighlights":["..."],"imagePrompt":"vivid English visual scene or geographic map description without text","speakerNote":"..."}]}
 Slide 1 must be "cover", last slide "closing", middle slides varied across "bullets", "stats", "compare", and "map" (whenever geography/places/history appear).`;
     } else if (mode === "pdf") {
-      prompt = `Design a comprehensive, print-ready A4 PDF master guide covering ALL major chapters/ideas in this material:
+      prompt = `Design an ultra-engaging, student-motivating, magazine-grade A4 PDF study master guide covering ALL major chapters/ideas in this material:
 "${topic}"
 ${langRule}
+Make it visually inspiring for students: give every section a fitting emoji "icon", a vivid English "imagePrompt" (12-18 words, NO text in image) for an educational illustration or diagram, a clever "memoryHook" (حيلة ذكية لتثبيت المعلومة), and a motivating "callout".
 Return ONLY valid JSON:
-{"docTitle":"...","subtitle":"...","badge":"ملخص شامل احترافي","executiveSummary":"...","sections":[{"heading":"...","body":"...","bullets":["..."],"callout":"..."}],"tableHeaders":["المفهوم / الفصل","الشرح المركز","النقطة الأهم للامتحان/التطبيق"],"tableRows":[["...","...","..."]],"conclusion":"..."}
-Include 5 to 8 rich sections.`;
+{"docTitle":"...","subtitle":"...","badge":"مذكرة تفوّق احترافية","motivationQuote":"جملة تحفيزية قصيرة تشجع الطالب على المذاكرة","executiveSummary":"...","sections":[{"icon":"⚡","heading":"...","body":"...","bullets":["..."],"memoryHook":"...","callout":"...","imagePrompt":"vivid English educational diagram or engraved concept illustration without text"}],"tableHeaders":["المفهوم / الفصل","الشرح المبسط","نقطة الامتحان الذهبية"],"tableRows":[["...","...","..."]],"conclusion":"..."}
+Include 5 to 7 rich, crystal-clear sections.`;
+    } else if (mode === "pdfToAnimationScript") {
+      prompt = `You are an elite Arabic/English educational YouTube Whiteboard Animation scriptwriter (like After Skool & Kurzgesagt).
+Transform this PDF lesson/book content into a SUPER engaging, vivid, high-retention whiteboard animation voiceover script that makes students LOVE the lesson and remember every idea:
+"${topic}"
+${
+  lang === "en"
+    ? "Write in energetic, crystal-clear storytelling English."
+    : "اكتب السكربت بأسلوب شرح ممتع ومشوّق جدًا يجمع بين الفصحى السلسة ولمسة قريبة للطالب (بدون أي مقدمات مملة)."
+}
+Structure into 6 to 10 short, punchy paragraphs (each paragraph = 1 visual animated scene, 28 to 45 words). Start with a powerful hook question, explain every concept with a concrete visual metaphor, and end with a memorable 3-point recap.
+Return ONLY valid JSON:
+{"scriptTitle":"...","script":"Paragraph 1...\n\nParagraph 2...\n\nParagraph 3..."}`;
     } else if (mode === "infographic") {
       prompt = `Design a high-impact vertical infographic distilling the core pillars of this material:
 "${topic}"

@@ -8,6 +8,7 @@ import {
   SlideTransitionStyle,
   exportRealPptxV59,
 } from "../lib/deckExportV59";
+import { exportDeckToNarratedMp4V63 } from "../lib/deckVideoExporterV63";
 import {
   InfographicData,
   InfoPaletteKey,
@@ -37,16 +38,83 @@ import {
 
 type DocsMode = "slides" | "pdf" | "infographic" | "exam" | "podcast" | "mindmap" | "flashcards";
 
+type PdfThemeKey = "royalGold" | "emeraldFresh" | "sunsetCreative" | "classicBook";
+
+const PDF_THEMES: Record<
+  PdfThemeKey,
+  {
+    ar: string;
+    bannerCss: string;
+    accent: string;
+    accentLight: string;
+    border: string;
+    badgeBg: string;
+    badgeText: string;
+    fontCss: string;
+    pageBg: string;
+  }
+> = {
+  royalGold: {
+    ar: "👑 ملكي أزرق وذهبي",
+    bannerCss: "linear-gradient(135deg, #1e1b4b 0%, #0f172a 60%, #312e81 100%)",
+    accent: "#4f46e5",
+    accentLight: "#eef2ff",
+    border: "#c7d2fe",
+    badgeBg: "#f59e0b",
+    badgeText: "#0f172a",
+    fontCss: "'Cairo', 'Tajawal', Arial, sans-serif",
+    pageBg: "#ffffff",
+  },
+  emeraldFresh: {
+    ar: "🌿 زمردي مريح للمذاكرة",
+    bannerCss: "linear-gradient(135deg, #064e3b 0%, #065f46 55%, #0f766e 100%)",
+    accent: "#059669",
+    accentLight: "#ecfdf5",
+    border: "#a7f3d0",
+    badgeBg: "#facc15",
+    badgeText: "#064e3b",
+    fontCss: "'Tajawal', 'Cairo', Arial, sans-serif",
+    pageBg: "#fcfffd",
+  },
+  sunsetCreative: {
+    ar: "🎨 إبداعي محفّز للطلاب",
+    bannerCss: "linear-gradient(135deg, #7c2d12 0%, #9d174d 55%, #4c1d95 100%)",
+    accent: "#db2777",
+    accentLight: "#fdf2f8",
+    border: "#fbcfe8",
+    badgeBg: "#fde047",
+    badgeText: "#4c1d95",
+    fontCss: "'Cairo', Arial, sans-serif",
+    pageBg: "#fffdfd",
+  },
+  classicBook: {
+    ar: "📜 كتاب مطبوع فاخر",
+    bannerCss: "linear-gradient(135deg, #292524 0%, #44403c 60%, #78350f 100%)",
+    accent: "#b45309",
+    accentLight: "#fffbeb",
+    border: "#fde68a",
+    badgeBg: "#fef3c7",
+    badgeText: "#78350f",
+    fontCss: "'Amiri', 'Cairo', Georgia, serif",
+    pageBg: "#fdfbf7",
+  },
+};
+
 type PdfDocData = {
   docTitle: string;
   subtitle: string;
   badge: string;
+  motivationQuote?: string;
   executiveSummary: string;
   sections: Array<{
+    icon?: string;
     heading: string;
     body: string;
     bullets: string[];
+    memoryHook?: string;
     callout: string;
+    imagePrompt?: string;
+    imageUrl?: string;
   }>;
   tableHeaders: string[];
   tableRows: string[][];
@@ -136,8 +204,16 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
   const [slideIdx, setSlideIdx] = useState(0);
   const [exportingPptx, setExportingPptx] = useState(false);
 
-  // PDF state
+  // V63 Slide Editor & Deck-to-MP4 Video state
+  const [editingSlide, setEditingSlide] = useState(false);
+  const [exportingDeckVideo, setExportingDeckVideo] = useState(false);
+  const [deckVideoUrl, setDeckVideoUrl] = useState<string | null>(null);
+  const [deckVideoPct, setDeckVideoPct] = useState(0);
+
+  // PDF state (V63 Magazine Student Themes + AI Educational Illustrations)
   const [pdfDoc, setPdfDoc] = useState<PdfDocData | null>(null);
+  const [pdfTheme, setPdfTheme] = useState<PdfThemeKey>("royalGold");
+  const [drawingPdfArt, setDrawingPdfArt] = useState(false);
 
   // Infographic state
   const [infoData, setInfoData] = useState<InfographicData | null>(null);
@@ -364,7 +440,9 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
         setAutoPlayDeck(false);
         void draw4kArtForDeck(newDeck, artStyle);
       } else if (mode === "pdf") {
-        setPdfDoc(json.data as PdfDocData);
+        const newPdf = json.data as PdfDocData;
+        setPdfDoc(newPdf);
+        void drawIllustrationsForPdf(newPdf);
       } else if (mode === "infographic") {
         setInfoData(json.data as InfographicData);
       } else if (mode === "podcast") {
@@ -401,6 +479,121 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
       setErrorMsg(e instanceof Error ? e.message : "تعذر تصدير PowerPoint");
     } finally {
       setExportingPptx(false);
+    }
+  };
+
+  const handleExportDeckVideo = async () => {
+    if (!deck || exportingDeckVideo) return;
+    setExportingDeckVideo(true);
+    setDeckVideoUrl(null);
+    setDeckVideoPct(4);
+    setErrorMsg("");
+    try {
+      const res = await exportDeckToNarratedMp4V63({
+        deck,
+        themeKey: deckTheme,
+        brandFooter: brandName,
+        isRtl: adLang === "ar",
+        transitionStyle,
+        onProgress: (msg, pct) => {
+          setStatusMsg(msg);
+          setDeckVideoPct(pct);
+        },
+      });
+      const url = URL.createObjectURL(res.blob);
+      setDeckVideoUrl(url);
+      setDeckVideoPct(100);
+      setStatusMsg(`✅ تم تحويل الباوربوينت لفيديو MP4 مشروح (${res.durationSec.toFixed(1)} ثانية — بدون موسيقى)!`);
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : "تعذر تصدير فيديو الباوربوينت");
+    } finally {
+      setExportingDeckVideo(false);
+    }
+  };
+
+  const updateCurrentSlide = (patch: Partial<DeckData["slides"][number]>) => {
+    if (!deck) return;
+    const safeI = Math.min(slideIdx, deck.slides.length - 1);
+    const next = deck.slides.slice();
+    next[safeI] = { ...next[safeI], ...patch };
+    setDeck({ ...deck, slides: next });
+  };
+
+  const handleUploadSlideImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !deck) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        updateCurrentSlide({ imageUrl: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const redrawSingleSlide = async () => {
+    if (!deck || drawingSlideArt) return;
+    const safeI = Math.min(slideIdx, deck.slides.length - 1);
+    const s = deck.slides[safeI];
+    setDrawingSlideArt(true);
+    setStatusMsg(`🎨 جاري إعادة رسم الشريحة ${safeI + 1} بأسلوب 4K...`);
+    try {
+      const reqMode: SlideArtStyle = s.layout === "map" || s.isMap ? "map4k" : artStyle;
+      const artRes = await fetch("/api/scene-art", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: s.mapRegion || s.title || deck.deckTitle,
+          narration: s.imagePrompt || s.subtitle || (s.bullets || []).join(" "),
+          mode: reqMode,
+          ratio: "16:9",
+        }),
+      });
+      const artJson = await artRes.json();
+      if (artRes.ok && artJson?.dataUrl) {
+        updateCurrentSlide({ imageUrl: String(artJson.dataUrl) });
+        setStatusMsg("✅ تم تحديث صورة الشريحة بنجاح!");
+      }
+    } catch {
+      setErrorMsg("تعذر إعادة رسم الشريحة");
+    } finally {
+      setDrawingSlideArt(false);
+    }
+  };
+
+  const drawIllustrationsForPdf = async (targetDoc: PdfDocData) => {
+    if (!targetDoc || !targetDoc.sections || targetDoc.sections.length === 0) return;
+    setDrawingPdfArt(true);
+    const nextSecs = targetDoc.sections.slice();
+    try {
+      const maxToDraw = Math.min(4, nextSecs.length);
+      for (let i = 0; i < maxToDraw; i++) {
+        const sec = nextSecs[i];
+        setStatusMsg(`🎨 جاري رسم توضيح تعليمي مبهر للفقرة ${i + 1} من ${maxToDraw}...`);
+        try {
+          const artRes = await fetch("/api/scene-art", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: sec.heading || targetDoc.docTitle,
+              narration: sec.imagePrompt || sec.body || sec.heading,
+              mode: i % 2 === 0 ? "ultra4k" : "engraved4k",
+              ratio: "16:9",
+            }),
+          });
+          const artJson = await artRes.json();
+          if (artRes.ok && artJson?.dataUrl) {
+            nextSecs[i] = { ...sec, imageUrl: String(artJson.dataUrl) };
+            setPdfDoc({ ...targetDoc, sections: nextSecs.slice() });
+          }
+        } catch {
+          // continue remaining sections
+        }
+      }
+      setStatusMsg("✅ تم تجهيز مذكرة الـ PDF بالرسومات التوضيحية والألوان التحفيزية!");
+    } finally {
+      setDrawingPdfArt(false);
     }
   };
 
@@ -493,29 +686,74 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
 
   const handlePrintPdfDoc = () => {
     if (!pdfDoc) return;
+    const pt = PDF_THEMES[pdfTheme] || PDF_THEMES.royalGold;
     const secsHtml = (pdfDoc.sections || [])
       .map(
         (s, idx) =>
-          `<div style="break-inside:avoid;"><h2>${idx + 1}. ${s.heading}</h2><p>${s.body}</p>${
-            s.bullets && s.bullets.length
-              ? `<ul>${s.bullets.map((b) => `<li>${b}</li>`).join("")}</ul>`
-              : ""
-          }${s.callout ? `<div class="callout">💡 ${s.callout}</div>` : ""}</div>`
+          `<div style="break-inside:avoid;background:#fff;border:1.5px solid ${pt.border};border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 4px 12px rgba(15,23,42,0.05);">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid ${pt.accentLight};padding-bottom:8px;margin-bottom:10px;">
+              <h2 style="margin:0;border:none;padding:0;color:${pt.accent};font-size:18px;">${s.icon || "📘"} ${idx + 1}. ${s.heading}</h2>
+              <span style="font-size:11px;color:#475569;border:1px solid ${pt.border};padding:2px 10px;border-radius:99px;">☐ تم الفهم</span>
+            </div>
+            ${
+              s.imageUrl
+                ? `<div style="margin:10px 0 12px;text-align:center;"><img src="${s.imageUrl}" style="max-width:100%;max-height:210px;border-radius:12px;border:2px solid ${pt.border};object-fit:cover;"/></div>`
+                : ""
+            }
+            <p style="margin:0 0 8px;font-size:13.5px;">${s.body}</p>
+            ${
+              s.bullets && s.bullets.length
+                ? `<ul style="margin:6px 0 10px;padding-right:20px;">${s.bullets.map((b) => `<li style="margin-bottom:4px;font-size:13px;">${b}</li>`).join("")}</ul>`
+                : ""
+            }
+            ${
+              s.memoryHook
+                ? `<div style="background:${pt.accentLight};border-right:4px solid ${pt.accent};padding:8px 12px;border-radius:10px;font-size:12.5px;font-weight:700;margin-top:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact;">🧠 حيلة تثبيت المعلومة: ${s.memoryHook}</div>`
+                : ""
+            }
+            ${s.callout ? `<div class="callout" style="margin-top:8px;">💡 ${s.callout}</div>` : ""}
+          </div>`
       )
       .join("");
     const tblHtml =
       pdfDoc.tableHeaders && pdfDoc.tableHeaders.length && pdfDoc.tableRows
-        ? `<table><thead><tr>${pdfDoc.tableHeaders.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${pdfDoc.tableRows
-            .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`)
+        ? `<table style="border-radius:12px;overflow:hidden;"><thead><tr>${pdfDoc.tableHeaders.map((h) => `<th style="background:${pt.accent};">${h}</th>`).join("")}</tr></thead><tbody>${pdfDoc.tableRows
+            .map((r, ri) => `<tr style="background:${ri % 2 === 0 ? "#ffffff" : pt.accentLight};">${r.map((c) => `<td>${c}</td>`).join("")}</tr>`)
             .join("")}</tbody></table>`
         : "";
-    const html = `
-      <div class="banner"><span class="badge">✦ ${pdfDoc.badge || "وثيقة احترافية"}</span><h1>${pdfDoc.docTitle}</h1><div>${pdfDoc.subtitle || ""}</div></div>
-      ${pdfDoc.executiveSummary ? `<div class="summary"><strong>📌 الملخص التنفيذي:</strong><br/>${pdfDoc.executiveSummary}</div>` : ""}
+    const win = window.open("", "_blank");
+    if (!win) {
+      window.print();
+      return;
+    }
+    win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${pdfDoc.docTitle || "Wamda PDF"}</title>
+      <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;700;900&family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+      <style>
+        @page { size: A4 portrait; margin: 12mm; }
+        body { font-family: ${pt.fontCss}; color: #0f172a; background: ${pt.pageBg}; margin: 0; padding: 14px; line-height: 1.78; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .banner { background: ${pt.bannerCss}; color: #fff; padding: 24px; border-radius: 20px; margin-bottom: 16px; }
+        .badge { display: inline-block; background: ${pt.badgeBg}; color: ${pt.badgeText}; font-weight: 900; padding: 4px 14px; border-radius: 99px; font-size: 12px; }
+        h1 { margin: 10px 0 4px; font-size: 25px; }
+        .quote { background: rgba(255,255,255,0.14); border-radius: 12px; padding: 8px 14px; margin-top: 12px; font-size: 12.5px; font-weight: 700; }
+        .summary { background: ${pt.accentLight}; border-right: 5px solid ${pt.accent}; padding: 14px; border-radius: 14px; margin-bottom: 16px; }
+        .callout { background: #fffbeb; border: 1.5px solid #f59e0b; padding: 9px 14px; border-radius: 10px; font-weight: 700; font-size: 12.5px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12.5px; }
+        th { color: #fff; padding: 9px; border: 1px solid ${pt.border}; text-align: right; }
+        td { padding: 8px; border: 1px solid ${pt.border}; }
+        footer { margin-top: 22px; padding-top: 10px; border-top: 1.5px solid ${pt.border}; font-size: 11px; color: #64748b; display: flex; justify-content: space-between; }
+      </style></head><body>
+      <div class="banner">
+        <span class="badge">✦ ${pdfDoc.badge || "مذكرة تفوّق احترافية"}</span>
+        <h1>${pdfDoc.docTitle}</h1>
+        <div style="opacity:0.92;">${pdfDoc.subtitle || ""}</div>
+        ${pdfDoc.motivationQuote ? `<div class="quote">✨ ${pdfDoc.motivationQuote}</div>` : ""}
+      </div>
+      ${pdfDoc.executiveSummary ? `<div class="summary"><strong>📌 خريطة الدرس والملخص السريع:</strong><br/>${pdfDoc.executiveSummary}</div>` : ""}
       ${secsHtml}${tblHtml}
-      ${pdfDoc.conclusion ? `<div class="callout" style="background:#ecfdf5;border-color:#10b981;">🏆 ${pdfDoc.conclusion}</div>` : ""}
-      <footer><span>✦ ${brandName}</span><span>${new Date().toLocaleDateString("ar-EG")}</span></footer>`;
-    printHtmlSheet(html, pdfDoc.docTitle || "Wamda PDF");
+      ${pdfDoc.conclusion ? `<div class="callout" style="background:#ecfdf5;border-color:#10b981;margin-top:14px;">🏆 ${pdfDoc.conclusion}</div>` : ""}
+      <footer><span>✦ ${brandName}</span><span>تاريخ الإصدار: ${new Date().toLocaleDateString("ar-EG")}</span></footer>
+      <script>setTimeout(function(){ window.print(); }, 650);</script></body></html>`);
+    win.document.close();
   };
 
   const handlePrintExamPdf = (withAnswers: boolean) => {
@@ -793,6 +1031,14 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
               >
                 {exportingPptx ? "⏳ جاري التصدير..." : "⬇️ تحميل PowerPoint 4K (.pptx)"}
               </button>
+              <button
+                type="button"
+                onClick={handleExportDeckVideo}
+                disabled={exportingDeckVideo || drawingSlideArt}
+                className="rounded-xl bg-gradient-to-r from-fuchsia-500 to-amber-400 px-3 py-2 text-xs font-black text-slate-950 disabled:opacity-50"
+              >
+                {exportingDeckVideo ? `🎬 ${deckVideoPct}%` : "🎬 تصدير فيديو MP4 مشروح"}
+              </button>
             </div>
           </div>
 
@@ -1012,6 +1258,90 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
             );
           })()}
 
+          {deckVideoUrl && (
+            <div className="rounded-2xl bg-black/50 border border-fuchsia-400/40 p-3 space-y-2">
+              <div className="text-xs font-black text-fuchsia-200">🎬 فيديو الشرح الجاهز من الباوربوينت (بدون موسيقى):</div>
+              <video src={deckVideoUrl} controls className="w-full rounded-xl max-h-56 bg-black" />
+              <a
+                href={deckVideoUrl}
+                download="wamda-slides-lesson.mp4"
+                className="block w-full text-center rounded-xl bg-emerald-500 py-2 text-xs font-black text-slate-950"
+              >
+                ⬇️ تحميل فيديو الشرح (.mp4)
+              </a>
+            </div>
+          )}
+
+          {/* V63 CANVA-STYLE INLINE SLIDE EDITOR */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <button
+              type="button"
+              onClick={() => setEditingSlide((v) => !v)}
+              className={`rounded-xl px-3 py-1.5 text-[11px] font-black border ${
+                editingSlide
+                  ? "bg-amber-400 text-slate-950 border-amber-300"
+                  : "bg-white/10 text-amber-200 border-white/15"
+              }`}
+            >
+              {editingSlide ? "✅ إغلاق محرر الشريحة" : "✏️ تعديل الشريحة (زي Canva)"}
+            </button>
+            <div className="flex gap-1.5">
+              <label className="cursor-pointer rounded-xl bg-sky-500/20 border border-sky-400/40 px-2.5 py-1.5 text-[10px] font-black text-sky-200">
+                🖼️ ارفع صورة/خريطة من جهازك
+                <input type="file" accept="image/*" onChange={handleUploadSlideImage} className="hidden" />
+              </label>
+              <button
+                type="button"
+                disabled={drawingSlideArt}
+                onClick={redrawSingleSlide}
+                className="rounded-xl bg-amber-500/20 border border-amber-400/40 px-2.5 py-1.5 text-[10px] font-black text-amber-200 disabled:opacity-50"
+              >
+                🎨 أعد رسم هذه الشريحة
+              </button>
+            </div>
+          </div>
+
+          {editingSlide && (() => {
+            const curS = deck.slides[Math.min(slideIdx, deck.slides.length - 1)];
+            return (
+              <div className="rounded-2xl bg-black/45 border border-amber-400/35 p-3 space-y-2">
+                <input
+                  value={curS.title || ""}
+                  onChange={(e) => updateCurrentSlide({ title: e.target.value })}
+                  placeholder="عنوان الشريحة"
+                  className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-1.5 text-xs font-bold text-white"
+                />
+                <input
+                  value={curS.subtitle || ""}
+                  onChange={(e) => updateCurrentSlide({ subtitle: e.target.value })}
+                  placeholder="العنوان الفرعي"
+                  className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-1.5 text-xs text-amber-200"
+                />
+                <textarea
+                  rows={3}
+                  value={(curS.bullets || curS.mapHighlights || []).join("\n")}
+                  onChange={(e) => {
+                    const lines = e.target.value.split("\n").filter((l) => l.trim().length > 0);
+                    if (curS.layout === "map" || curS.isMap) {
+                      updateCurrentSlide({ mapHighlights: lines, bullets: lines });
+                    } else {
+                      updateCurrentSlide({ bullets: lines });
+                    }
+                  }}
+                  placeholder="كل نقطة في سطر منفصل..."
+                  className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-1.5 text-xs text-white"
+                />
+                <textarea
+                  rows={2}
+                  value={curS.speakerNote || ""}
+                  onChange={(e) => updateCurrentSlide({ speakerNote: e.target.value })}
+                  placeholder="نص الشرح الصوتي اللي هيقرأه المذيع في فيديو الشرح..."
+                  className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-1.5 text-[11px] text-emerald-200"
+                />
+              </div>
+            );
+          })()}
+
           <div className="flex items-center justify-between">
             <button
               type="button"
@@ -1034,45 +1364,119 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
         </div>
       )}
 
-      {/* MODE 2 RESULT: PDF DESIGNER */}
-      {mode === "pdf" && pdfDoc && (
-        <div className="space-y-2.5">
-          <button
-            type="button"
-            onClick={handlePrintPdfDoc}
-            className="w-full rounded-2xl bg-emerald-500 py-3 text-xs font-black text-slate-950 shadow-lg"
-          >
-            🖨️ حفظ / طباعة ملف PDF فاخر (A4)
-          </button>
-          <div className="rounded-3xl bg-white text-slate-900 p-5 space-y-4">
-            <div className="rounded-2xl bg-gradient-to-l from-indigo-950 to-slate-900 text-white p-4 space-y-1">
-              <span className="inline-block rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950">
-                ✦ {pdfDoc.badge || "وثيقة احترافية"}
-              </span>
-              <h4 className="text-lg font-black">{pdfDoc.docTitle}</h4>
-              <p className="text-xs text-indigo-100">{pdfDoc.subtitle}</p>
+      {/* MODE 2 RESULT: V63 MAGAZINE STUDENT PDF DESIGNER */}
+      {mode === "pdf" && pdfDoc && (() => {
+        const pt = PDF_THEMES[pdfTheme] || PDF_THEMES.royalGold;
+        return (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handlePrintPdfDoc}
+                className="flex-1 rounded-2xl bg-emerald-500 py-3 px-4 text-xs font-black text-slate-950 shadow-lg"
+              >
+                🖨️ حفظ / طباعة مذكرة PDF الفاخرة (A4 بالألوان والرسومات)
+              </button>
+              <button
+                type="button"
+                disabled={drawingPdfArt}
+                onClick={() => void drawIllustrationsForPdf(pdfDoc)}
+                className="rounded-2xl bg-amber-400/20 border border-amber-400/50 px-3 py-2 text-[11px] font-black text-amber-200 disabled:opacity-50"
+              >
+                {drawingPdfArt ? "⏳ جاري الرسم..." : "🎨 إعادة رسم صور الـ PDF"}
+              </button>
             </div>
-            {pdfDoc.executiveSummary && (
-              <div className="rounded-xl bg-indigo-50 border-r-4 border-indigo-600 p-3 text-xs text-slate-800">
-                <strong>📌 الملخص:</strong> {pdfDoc.executiveSummary}
-              </div>
-            )}
-            {(pdfDoc.sections || []).map((sec, idx) => (
-              <div key={idx} className="space-y-1.5">
-                <h5 className="text-sm font-black text-indigo-950">
-                  {idx + 1}. {sec.heading}
-                </h5>
-                <p className="text-xs text-slate-700 leading-relaxed">{sec.body}</p>
-                {sec.callout && (
-                  <div className="rounded-lg bg-amber-50 border border-amber-300 p-2 text-[11px] font-bold text-amber-950">
-                    💡 {sec.callout}
+
+            {/* 4 Student-Inspiring Magazine PDF Themes */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {(Object.keys(PDF_THEMES) as PdfThemeKey[]).map((tk) => (
+                <button
+                  key={tk}
+                  type="button"
+                  onClick={() => setPdfTheme(tk)}
+                  className={`py-1.5 px-2 rounded-xl text-[10px] font-black border transition ${
+                    pdfTheme === tk
+                      ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                      : "bg-white/5 border-white/10 text-white/75"
+                  }`}
+                >
+                  {PDF_THEMES[tk].ar}
+                </button>
+              ))}
+            </div>
+
+            <div className="rounded-3xl text-slate-900 p-4 sm:p-5 space-y-4 shadow-2xl" style={{ backgroundColor: pt.pageBg }}>
+              <div className="rounded-2xl text-white p-4 space-y-1.5" style={{ background: pt.bannerCss }}>
+                <span
+                  className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black"
+                  style={{ backgroundColor: pt.badgeBg, color: pt.badgeText }}
+                >
+                  ✦ {pdfDoc.badge || "مذكرة تفوّق احترافية"}
+                </span>
+                <h4 className="text-lg font-black">{pdfDoc.docTitle}</h4>
+                <p className="text-xs opacity-90">{pdfDoc.subtitle}</p>
+                {pdfDoc.motivationQuote && (
+                  <div className="mt-2 rounded-xl bg-white/15 px-3 py-1.5 text-[11px] font-bold">
+                    ✨ {pdfDoc.motivationQuote}
                   </div>
                 )}
               </div>
-            ))}
+
+              {pdfDoc.executiveSummary && (
+                <div
+                  className="rounded-xl p-3 text-xs text-slate-800"
+                  style={{ backgroundColor: pt.accentLight, borderRight: `4px solid ${pt.accent}` }}
+                >
+                  <strong>📌 خريطة الدرس والملخص السريع:</strong> {pdfDoc.executiveSummary}
+                </div>
+              )}
+
+              {(pdfDoc.sections || []).map((sec, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-2xl bg-white p-3.5 space-y-2 shadow-sm"
+                  style={{ border: `1.5px solid ${pt.border}` }}
+                >
+                  <div className="flex items-center justify-between gap-2 border-b pb-1.5" style={{ borderColor: pt.accentLight }}>
+                    <h5 className="text-sm font-black" style={{ color: pt.accent }}>
+                      {sec.icon || "📘"} {idx + 1}. {sec.heading}
+                    </h5>
+                    <span className="rounded-full px-2 py-0.5 text-[10px] font-bold text-slate-500 border" style={{ borderColor: pt.border }}>
+                      ☐ تم الفهم
+                    </span>
+                  </div>
+                  {sec.imageUrl && (
+                    <div className="rounded-xl overflow-hidden border-2" style={{ borderColor: pt.border }}>
+                      <img src={sec.imageUrl} alt={sec.heading} className="w-full max-h-48 object-cover" />
+                    </div>
+                  )}
+                  <p className="text-xs leading-relaxed text-slate-700">{sec.body}</p>
+                  {sec.bullets && sec.bullets.length > 0 && (
+                    <ul className="list-disc pr-5 text-xs space-y-1 text-slate-800">
+                      {sec.bullets.map((b, bi) => (
+                        <li key={bi}>{b}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {sec.memoryHook && (
+                    <div
+                      className="rounded-xl px-3 py-1.5 text-[11px] font-bold text-slate-900"
+                      style={{ backgroundColor: pt.accentLight, borderRight: `4px solid ${pt.accent}` }}
+                    >
+                      🧠 حيلة تثبيت المعلومة: {sec.memoryHook}
+                    </div>
+                  )}
+                  {sec.callout && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-300 px-3 py-1.5 text-[11px] font-bold text-amber-900">
+                      💡 {sec.callout}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* MODE 3 RESULT: HD INFOGRAPHIC */}
       {mode === "infographic" && infoData && (

@@ -38,6 +38,11 @@ import {
 import { consumePendingStudioScript, loadBrandBrain } from "../lib/brandBrain";
 import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
 import {
+  extractMegaPdfPages,
+  splitMegaBookIntoChunks,
+  compressImageForOcr,
+} from "../lib/megaPdfReaderV60";
+import {
   BoardLayoutKey,
   BOARD_LAYOUT_CYCLE,
   drawUltraStudioAtmosphere,
@@ -386,6 +391,12 @@ type Props = {
 
 export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
   const [scriptText, setScriptText] = useState(
+
+  // V63: Direct PDF Lesson / Book Photo -> Ultra-Powerful Whiteboard Animation
+  const [pdfLessonLoading, setPdfLessonLoading] = useState(false);
+  const [pdfFromPage, setPdfFromPage] = useState("");
+  const [pdfToPage, setPdfToPage] = useState("");
+  const [pdfLessonMsg, setPdfLessonMsg] = useState("");
     isEn
       ? "Most people think they lack time, when in reality they only lack clear focus. Every time you check a phone notification, your brain needs over 20 minutes to recover deep concentration.\n\nStart tomorrow by writing just ONE major priority on paper before opening any app. Small daily promises build unstoppable self-respect and compound into extraordinary results."
       : "أغلب الناس بتفتكر إن المشكلة في قلة الوقت، مع إن الحقيقة إن الوقت موجود بس التركيز هو اللي متشتت. كل مرة بتبص فيها في الموبايل، مخك بيحتاج أكتر من عشرين دقيقة عشان يرجع يركز تاني.\n\nابدأ من بكرة الصبح بإنك تكتب مهمة واحدة بس هي الأهم على ورقة قبل ما تفتح أي تطبيق. الخطوات الصغيرة المستمرة كل يوم هي اللي بتصنع فرق ضخم في حياتك."
@@ -631,6 +642,101 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
       if (typeof reader.result === "string") setScriptText(reader.result);
     };
     reader.readAsText(file, "utf-8");
+  };
+
+
+  const transformLessonTextToAnimationScript = async (rawLessonText: string, sourceTitle: string) => {
+    let distilled = rawLessonText.trim();
+    if (distilled.length > 10500) {
+      const chunks = splitMegaBookIntoChunks(distilled, 9500);
+      const parts: string[] = [];
+      for (let i = 0; i < chunks.length; i++) {
+        setPdfLessonMsg(`🧠 تحليل ${chunks[i].label} من الدرس...`);
+        try {
+          const cRes = await fetch("/api/docs-suite", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              mode: "chunkDistill",
+              chunkText: chunks[i].text,
+              chunkLabel: chunks[i].label,
+              lang: isEn ? "en" : "ar",
+            }),
+          });
+          const cJson = await cRes.json();
+          if (cRes.ok && cJson?.summary) parts.push(String(cJson.summary));
+        } catch {
+          // continue
+        }
+      }
+      if (parts.length > 0) distilled = parts.join("\n\n");
+    }
+
+    setPdfLessonMsg("🎬 الذكاء الاصطناعي يكتب سيناريو أنيميشن مشوّق ومبهر للدرس...");
+    const res = await fetch("/api/docs-suite", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "pdfToAnimationScript",
+        topic: `${sourceTitle ? `عنوان الدرس: ${sourceTitle}\n\n` : ""}${distilled}`,
+        lang: isEn ? "en" : "ar",
+      }),
+    });
+    const json = await res.json();
+    const finalScript = String(json?.data?.script || "").trim() || distilled.slice(0, 4000);
+    setScriptText(finalScript);
+    setPdfLessonMsg("✅ تم تحويل الدرس لسيناريو أنيميشن خارق! اضغط زر التحويل تحت عشان يترسم فورًا.");
+  };
+
+  const handlePdfLessonUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPdfLessonLoading(true);
+    setPdfLessonMsg("📖 جاري قراءة صفحات درس الـ PDF...");
+    try {
+      const fP = parseInt(pdfFromPage, 10) || 1;
+      const tP = parseInt(pdfToPage, 10) || 0;
+      const res = await extractMegaPdfPages(file, fP, tP, (done, tot) => {
+        setPdfLessonMsg(`📖 جاري استخراج صفحة ${done} من ${tot} من الدرس...`);
+      });
+      if (!res.fullText.trim()) {
+        throw new Error("ملف الـ PDF عبارة عن صور بدون نص — استخدم زر 📸 صوّر صفحات الدرس!");
+      }
+      await transformLessonTextToAnimationScript(res.fullText, file.name.replace(/\.pdf$/i, ""));
+    } catch (err: unknown) {
+      setPdfLessonMsg(`⚠️ ${err instanceof Error ? err.message : "تعذر قراءة ملف الـ PDF"}`);
+    } finally {
+      setPdfLessonLoading(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleBookPhotoToAnimation = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setPdfLessonLoading(true);
+    setPdfLessonMsg("📸 جاري قراءة صور صفحات الدرس بالذكاء الاصطناعي...");
+    let collected = "";
+    try {
+      for (let i = 0; i < files.length; i++) {
+        setPdfLessonMsg(`📸 قراءة صفحة ${i + 1} من ${files.length}...`);
+        const { base64, mimeType } = await compressImageForOcr(files[i]);
+        const res = await fetch("/api/docs-suite", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode: "ocrImage", imageBase64: base64, mimeType, lang: isEn ? "en" : "ar" }),
+        });
+        const json = await res.json();
+        if (res.ok && json?.text) collected += String(json.text) + "\n\n";
+      }
+      if (!collected.trim()) throw new Error("لم يتم استخراج نص واضح من الصور");
+      await transformLessonTextToAnimationScript(collected, "درس مصور من الكتاب");
+    } catch (err: unknown) {
+      setPdfLessonMsg(`⚠️ ${err instanceof Error ? err.message : "خطأ في قراءة الصور"}`);
+    } finally {
+      setPdfLessonLoading(false);
+      e.target.value = "";
+    }
   };
 
   const handleAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1438,7 +1544,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-200 border border-amber-400/40 mb-1">
-              🖍️ V39 AI WHITEBOARD ANIMATION STUDIO PRO
+              🖍️ V63 ULTRA PDF-TO-ANIMATION STUDIO PRO
             </span>
             <h2 className="text-lg font-black text-white">
               {isEn ? "Script → Hand-Drawn Whiteboard Video" : "حوّل أي اسكربت لفيديو أنيميشن بورد بالرسم اليدوي"}
@@ -1453,6 +1559,59 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
             <span>📄 {isEn ? "Import .TXT" : "استيراد .TXT"}</span>
             <input type="file" accept=".txt,text/plain" onChange={handleTxtUpload} className="hidden" />
           </label>
+        </div>
+
+        {/* V63 DIRECT PDF LESSON / BOOK PHOTO -> ULTRA ANIMATION */}
+        <div className="rounded-2xl bg-black/40 border border-amber-400/40 p-3 space-y-2">
+          <div className="text-[11px] font-black text-amber-300">
+            📚 حوّل أي درس PDF (حتى 500 صفحة) أو صور كتاب إلى فيديو أنيميشن مشوّق فورًا!
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <label className="cursor-pointer rounded-xl bg-gradient-to-r from-amber-500/25 to-orange-500/25 border border-amber-400/50 py-2 px-2 text-center text-[11px] font-black text-amber-100">
+              {pdfLessonLoading ? "⏳ جاري التحويل..." : "📄 ارفع درس PDF للأنيميشن"}
+              <input
+                type="file"
+                accept=".pdf,application/pdf"
+                onChange={handlePdfLessonUpload}
+                disabled={pdfLessonLoading}
+                className="hidden"
+              />
+            </label>
+            <label className="cursor-pointer rounded-xl bg-gradient-to-r from-sky-500/25 to-indigo-500/25 border border-sky-400/50 py-2 px-2 text-center text-[11px] font-black text-sky-100">
+              {pdfLessonLoading ? "⏳ جاري القراءة..." : "📸 صوّر صفحات الدرس (AI)"}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleBookPhotoToAnimation}
+                disabled={pdfLessonLoading}
+                className="hidden"
+              />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <input
+              type="number"
+              min={1}
+              value={pdfFromPage}
+              onChange={(e) => setPdfFromPage(e.target.value)}
+              placeholder="من صفحة (اختياري)"
+              className="rounded-lg bg-black/45 border border-white/15 px-2.5 py-1.5 text-[10px] text-white"
+            />
+            <input
+              type="number"
+              min={1}
+              value={pdfToPage}
+              onChange={(e) => setPdfToPage(e.target.value)}
+              placeholder="إلى صفحة (اختياري)"
+              className="rounded-lg bg-black/45 border border-white/15 px-2.5 py-1.5 text-[10px] text-white"
+            />
+          </div>
+          {pdfLessonMsg && (
+            <div className="rounded-xl bg-amber-950/60 border border-amber-400/35 px-2.5 py-1.5 text-[11px] font-bold text-amber-100">
+              {pdfLessonMsg}
+            </div>
+          )}
         </div>
 
         <textarea

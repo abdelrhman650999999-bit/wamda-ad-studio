@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v63-master-slides-pdf-anim-pro";
+const CACHE_NAME = "wamda-pro-v64-world-class-montage-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

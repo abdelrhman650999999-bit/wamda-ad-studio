@@ -1,5 +1,17 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
+import {
+  CameraMotionKey,
+  CaptionAnimKey,
+  MontageVfxKey,
+  CAMERA_MOTION_OPTIONS,
+  CAPTION_ANIM_OPTIONS,
+  MONTAGE_VFX_OPTIONS,
+  easeInOutCubic,
+  computeCameraMotionTransform,
+  drawMontageVfxOverlay,
+  drawKineticMontageCaptionV64,
+} from "../lib/montageProFxV64";
 
 export type MontageRatioKey = "9:16" | "1:1" | "16:9" | "4:5";
 export type MontageLutKey =
@@ -11,8 +23,27 @@ export type MontageLutKey =
   | "vintage"
   | "noir"
   | "vivid";
-export type MontageTransKey = "cut" | "dissolve" | "zoom" | "whip" | "flash" | "glitch" | "slide";
-export type CaptionStyleKey = "hormozi" | "gold" | "neon" | "lowerThird";
+export type MontageTransKey =
+  | "cut"
+  | "dissolve"
+  | "zoom"
+  | "zoomOut"
+  | "spinZoom"
+  | "whip"
+  | "flash"
+  | "lightLeak"
+  | "shutter"
+  | "circleReveal"
+  | "glitch"
+  | "slide";
+export type CaptionStyleKey =
+  | "hormozi"
+  | "gold"
+  | "neon"
+  | "lowerThird"
+  | "glassCard"
+  | "fireViral"
+  | "cinemaTitle";
 export type DockTabKey = "clips" | "color" | "text" | "audio" | "export";
 
 export type MontageClip = {
@@ -31,6 +62,7 @@ export type MontageClip = {
   zoom: number;
   flipX: boolean;
   rotation: number;
+  cameraMotion?: CameraMotionKey;
   transitionOut: MontageTransKey;
   demoColor1?: string;
   demoColor2?: string;
@@ -43,6 +75,7 @@ export type TimedCaption = {
   endSec: number;
   text: string;
   style: CaptionStyleKey;
+  anim?: CaptionAnimKey;
   posY: "top" | "center" | "bottom";
   scale: number;
 };
@@ -118,12 +151,17 @@ const LUT_PRESETS: LutPreset[] = [
 
 const TRANSITIONS: { id: MontageTransKey; labelAr: string; labelEn: string; icon: string }[] = [
   { id: "cut", labelAr: "قطع حاد", labelEn: "Hard Cut", icon: "✂️" },
-  { id: "dissolve", labelAr: "تلاشي ناعم", labelEn: "Dissolve", icon: "🌫️" },
-  { id: "zoom", labelAr: "زووم خاطف", labelEn: "Zoom Punch", icon: "💥" },
+  { id: "zoom", labelAr: "زووم إن خاطف", labelEn: "Zoom In Punch", icon: "💥" },
+  { id: "zoomOut", labelAr: "زووم آوت سينمائي", labelEn: "Zoom Out Spin", icon: "🔎" },
+  { id: "spinZoom", labelAr: "دوران زووم CapCut", labelEn: "Spin Zoom", icon: "🌀" },
   { id: "whip", labelAr: "ويب بان سريع", labelEn: "Whip Pan", icon: "💨" },
+  { id: "lightLeak", labelAr: "وميض سينمائي", labelEn: "Light Leak", icon: "🌅" },
+  { id: "shutter", labelAr: "شاتر كاميرا", labelEn: "Cinema Shutter", icon: "📷" },
+  { id: "circleReveal", labelAr: "كشف دائري", labelEn: "Iris Reveal", icon: "⭕" },
   { id: "flash", labelAr: "فلاش أبيض", labelEn: "White Flash", icon: "⚡" },
   { id: "glitch", labelAr: "جليتش رقمي", labelEn: "RGB Glitch", icon: "📺" },
   { id: "slide", labelAr: "انزلاق جانبي", labelEn: "Slide Push", icon: "➡️" },
+  { id: "dissolve", labelAr: "تلاشي ناعم", labelEn: "Dissolve", icon: "🌫️" },
 ];
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -421,6 +459,7 @@ export default function CinemaMontageStudio({
 
   // Color Grading LUT + Sliders
   const [lutKey, setLutKey] = useState<MontageLutKey>("tealOrange");
+  const [vfxOverlay, setVfxOverlay] = useState<MontageVfxKey>("goldDust");
   const [brightness, setBrightness] = useState(100);
   const [contrast, setContrast] = useState(105);
   const [saturation, setSaturation] = useState(110);
@@ -690,8 +729,13 @@ export default function CinemaMontageStudio({
       return;
     }
 
-    const kenBurns = clip.kind === "image" ? 1 + 0.1 * localProgress : 1;
-    const userZoom = (clip.zoom || 1) * kenBurns;
+    const cam = computeCameraMotionTransform(
+      clip.cameraMotion || (clip.kind === "image" ? "zoomIn" : "none"),
+      localProgress,
+      W,
+      H
+    );
+    const userZoom = (clip.zoom || 1) * cam.scale;
 
     // 1. Blur Background Fill if fitMode === "blur"
     if (clip.fitMode === "blur") {
@@ -707,10 +751,10 @@ export default function CinemaMontageStudio({
       ctx.fillRect(0, 0, W, H);
     }
 
-    // 2. Foreground Crisp Media with Transform
+    // 2. Foreground Crisp Media with V64 Camera Zoom/Pan/Handheld Transform
     ctx.save();
-    ctx.translate(W / 2, H / 2);
-    if (clip.rotation) ctx.rotate((clip.rotation * Math.PI) / 180);
+    ctx.translate(W / 2 + cam.tx, H / 2 + cam.ty);
+    if (clip.rotation || cam.rotRad) ctx.rotate(((clip.rotation || 0) * Math.PI) / 180 + cam.rotRad);
     if (clip.flipX) ctx.scale(-1, 1);
 
     const baseScale =
@@ -800,7 +844,8 @@ export default function CinemaMontageStudio({
     const transDur = 0.45;
     const rem = cDur - localT;
     const inTrans = Boolean(nextClip && clip.transitionOut !== "cut" && rem < transDur);
-    const tp = inTrans ? clamp01(1 - rem / transDur) : 0;
+    const rawTp = inTrans ? clamp01(1 - rem / transDur) : 0;
+    const tp = easeInOutCubic(rawTp);
 
     if (!inTrans || !nextClip) {
       drawSingleClip(ctx, clip, W, H, localP);
@@ -815,7 +860,7 @@ export default function CinemaMontageStudio({
       } else if (tr === "zoom") {
         ctx.save();
         ctx.translate(W / 2, H / 2);
-        const s = 1 + tp * 0.65;
+        const s = 1 + tp * 0.72;
         ctx.scale(s, s);
         ctx.translate(-W / 2, -H / 2);
         ctx.globalAlpha = 1 - tp;
@@ -823,10 +868,74 @@ export default function CinemaMontageStudio({
         ctx.restore();
         ctx.save();
         ctx.translate(W / 2, H / 2);
-        const s2 = 1.35 - tp * 0.35;
+        const s2 = 0.72 + tp * 0.28;
         ctx.scale(s2, s2);
         ctx.translate(-W / 2, -H / 2);
         ctx.globalAlpha = tp;
+        drawSingleClip(ctx, nextClip, W, H, 0);
+        ctx.restore();
+      } else if (tr === "zoomOut") {
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        const s = 1 - tp * 0.35;
+        ctx.scale(s, s);
+        ctx.translate(-W / 2, -H / 2);
+        ctx.globalAlpha = 1 - tp;
+        drawSingleClip(ctx, clip, W, H, localP);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        const s2 = 1.48 - tp * 0.48;
+        ctx.scale(s2, s2);
+        ctx.translate(-W / 2, -H / 2);
+        ctx.globalAlpha = tp;
+        drawSingleClip(ctx, nextClip, W, H, 0);
+        ctx.restore();
+      } else if (tr === "spinZoom") {
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate(tp * 0.55);
+        ctx.scale(1 + tp * 0.65, 1 + tp * 0.65);
+        ctx.translate(-W / 2, -H / 2);
+        ctx.globalAlpha = 1 - tp;
+        drawSingleClip(ctx, clip, W, H, localP);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate((tp - 1) * 0.55);
+        ctx.scale(1.45 - tp * 0.45, 1.45 - tp * 0.45);
+        ctx.translate(-W / 2, -H / 2);
+        ctx.globalAlpha = tp;
+        drawSingleClip(ctx, nextClip, W, H, 0);
+        ctx.restore();
+      } else if (tr === "lightLeak") {
+        drawSingleClip(ctx, tp < 0.5 ? clip : nextClip, W, H, tp < 0.5 ? localP : 0);
+        const leakA = 1 - Math.abs(tp - 0.5) * 2;
+        ctx.save();
+        ctx.filter = "none";
+        const lg = ctx.createLinearGradient(0, 0, W, H);
+        lg.addColorStop(0, `rgba(251, 146, 60, ${(leakA * 0.92).toFixed(2)})`);
+        lg.addColorStop(0.5, `rgba(253, 224, 71, ${(leakA * 0.85).toFixed(2)})`);
+        lg.addColorStop(1, `rgba(244, 63, 94, ${(leakA * 0.7).toFixed(2)})`);
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      } else if (tr === "shutter") {
+        drawSingleClip(ctx, tp < 0.5 ? clip : nextClip, W, H, tp < 0.5 ? localP : 0);
+        const closeP = 1 - Math.abs(tp - 0.5) * 2;
+        const bladeH = (H / 2) * closeP;
+        ctx.save();
+        ctx.filter = "none";
+        ctx.fillStyle = "#05070e";
+        ctx.fillRect(0, 0, W, bladeH);
+        ctx.fillRect(0, H - bladeH, W, bladeH);
+        ctx.restore();
+      } else if (tr === "circleReveal") {
+        drawSingleClip(ctx, clip, W, H, localP);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(W / 2, H / 2, Math.hypot(W, H) * 0.65 * tp, 0, Math.PI * 2);
+        ctx.clip();
         drawSingleClip(ctx, nextClip, W, H, 0);
         ctx.restore();
       } else if (tr === "whip" || tr === "slide") {
@@ -872,6 +981,9 @@ export default function CinemaMontageStudio({
       ctx.fillStyle = lut.tint;
       ctx.fillRect(0, 0, W, H);
     }
+
+    // V64 Live Cinema VFX Overlay (Gold Dust, Light Leaks, 35mm Grain, Neon Frame, VHS)
+    drawMontageVfxOverlay(ctx, W, H, t, vfxOverlay);
 
     // Cinema Vignette
     if (vignette > 0) {
@@ -925,79 +1037,18 @@ export default function CinemaMontageStudio({
       ctx.restore();
     }
 
-    // Render Active Timed Captions / Viral Subtitles
+    // V64 World-Class Kinetic Captions / Viral Subtitles (Karaoke, Typewriter, Bounce, SlideUp, ZoomBurst, Glow)
     for (let ci = 0; ci < captions.length; ci++) {
       const cap = captions[ci];
       if (t >= cap.startSec && t <= cap.endSec && cap.text.trim()) {
-        const capP = clamp01((t - cap.startSec) / 0.22);
-        const popScale = (0.85 + 0.15 * capP) * (cap.scale || 1);
-        const fontSize = Math.round(Math.min(W, H) * 0.056 * popScale);
-        const isRtl = /[\u0600-\u06FF]/.test(cap.text);
-
-        ctx.save();
-        ctx.font = `900 ${fontSize}px "Cairo", "Inter", system-ui, sans-serif`;
-        ctx.direction = isRtl ? "rtl" : "ltr";
-        const lines = wrapTextLines(ctx, cap.text, W * 0.84, 3);
-        const lineH = fontSize * 1.28;
-        const blockH = lines.length * lineH;
-        const baseY =
-          cap.posY === "top"
-            ? H * 0.18 + barOffset
-            : cap.posY === "center"
-            ? H * 0.5 - blockH / 2
-            : H * 0.78 - barOffset - blockH / 2;
-
-        if (cap.style === "lowerThird") {
-          const boxW = W * 0.86;
-          const boxH = blockH + 28;
-          const bx = (W - boxW) / 2;
-          const by = baseY - 14;
-          drawRoundedRect(ctx, bx, by, boxW, boxH, 16);
-          ctx.fillStyle = "rgba(7,10,24,0.84)";
-          ctx.fill();
-          ctx.fillStyle = "#22d3ee";
-          ctx.fillRect(isRtl ? bx + boxW - 8 : bx, by + 8, 8, boxH - 16);
-        } else if (cap.style === "hormozi") {
-          let maxW = 0;
-          for (let li = 0; li < lines.length; li++) {
-            maxW = Math.max(maxW, ctx.measureText(lines[li]).width);
-          }
-          const boxW = Math.min(W * 0.9, maxW + 44);
-          const boxH = blockH + 22;
-          drawRoundedRect(ctx, (W - boxW) / 2, baseY - 11, boxW, boxH, 18);
-          ctx.fillStyle = "rgba(0,0,0,0.72)";
-          ctx.fill();
-          ctx.strokeStyle = "#facc15";
-          ctx.lineWidth = 3;
-          ctx.stroke();
-        }
-
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        for (let li = 0; li < lines.length; li++) {
-          const ly = baseY + li * lineH;
-          if (cap.style === "hormozi") {
-            ctx.lineWidth = 6;
-            ctx.strokeStyle = "#000000";
-            ctx.strokeText(lines[li], W / 2, ly);
-            ctx.fillStyle = li === 0 ? "#facc15" : "#ffffff";
-            ctx.fillText(lines[li], W / 2, ly);
-          } else if (cap.style === "gold") {
-            ctx.shadowColor = "rgba(0,0,0,0.85)";
-            ctx.shadowBlur = 14;
-            ctx.fillStyle = "#fde68a";
-            ctx.fillText(lines[li], W / 2, ly);
-          } else if (cap.style === "neon") {
-            ctx.shadowColor = "#22d3ee";
-            ctx.shadowBlur = 22;
-            ctx.fillStyle = "#ffffff";
-            ctx.fillText(lines[li], W / 2, ly);
-          } else {
-            ctx.fillStyle = "#ffffff";
-            ctx.fillText(lines[li], W / 2, ly);
-          }
-        }
-        ctx.restore();
+        drawKineticMontageCaptionV64({
+          ctx,
+          W,
+          H,
+          barOffset,
+          timeSec: t,
+          cap,
+        });
       }
     }
 
@@ -1856,7 +1907,47 @@ export default function CinemaMontageStudio({
             />
           </div>
 
-          {/* 7 Pro Transitions */}
+          {/* V64 PRO CAMERA MOTION (ZOOM IN / ZOOM OUT / PUNCH / PAN / HANDHELD) */}
+          <div className="rounded-2xl bg-black/35 border border-cyan-400/30 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-cyan-200">
+                🎥 {isEn ? "Camera Motion (Zoom In / Zoom Out)" : "حركة الكاميرا (زووم إن / زووم آوت سينمائي)"}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const seq: CameraMotionKey[] = ["zoomIn", "zoomOut", "zoomPunch", "panLeft", "zoomOutPunch", "panRight"];
+                  setClips((prev) =>
+                    prev.map((c, idx) => ({
+                      ...c,
+                      cameraMotion: seq[idx % seq.length],
+                    }))
+                  );
+                }}
+                className="rounded-lg bg-cyan-400/20 border border-cyan-400/50 px-2 py-0.5 text-[9px] font-black text-cyan-200"
+              >
+                ⚡ {isEn ? "Auto Zoom All" : "توزيع زووم إن/آوت على الكل"}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {CAMERA_MOTION_OPTIONS.map((cm) => (
+                <button
+                  key={cm.id}
+                  type="button"
+                  onClick={() => updateClip("cameraMotion", cm.id)}
+                  className={`py-1.5 px-2 rounded-xl text-[10px] font-black border transition ${
+                    (activeClip.cameraMotion || (activeClip.kind === "image" ? "zoomIn" : "none")) === cm.id
+                      ? "bg-cyan-400 text-slate-950 border-cyan-300 shadow"
+                      : "bg-white/5 border-white/10 text-white/70"
+                  }`}
+                >
+                  {cm.icon} {isEn ? cm.en : cm.ar}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 12 World-Class Transitions */}
           <div>
             <div className="text-[11px] font-bold text-white/75 mb-1.5">
               🎞️ {isEn ? "Transition After This Clip" : "الانتقال السينمائي بعد هذا المقطع"}
@@ -1903,6 +1994,29 @@ export default function CinemaMontageStudio({
                 <div className="text-[11px] font-black">{isEn ? l.labelEn : l.labelAr}</div>
               </button>
             ))}
+          </div>
+
+          {/* V64 LIVE PRO CINEMA VFX OVERLAYS */}
+          <div className="rounded-2xl bg-black/35 border border-amber-400/30 p-3 space-y-2">
+            <div className="text-[11px] font-black text-amber-200">
+              ✨ {isEn ? "Cinema Visual Effects (VFX Overlay)" : "مؤثرات بصرية سينمائية (VFX)"}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {MONTAGE_VFX_OPTIONS.map((vf) => (
+                <button
+                  key={vf.id}
+                  type="button"
+                  onClick={() => setVfxOverlay(vf.id)}
+                  className={`py-1.5 px-2 rounded-xl text-[10px] font-black border transition ${
+                    vfxOverlay === vf.id
+                      ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                      : "bg-white/5 border-white/10 text-white/70"
+                  }`}
+                >
+                  {vf.icon} {isEn ? vf.en : vf.ar}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2076,13 +2190,37 @@ export default function CinemaMontageStudio({
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-bold text-amber-200">
+                  ✨ {isEn ? "Kinetic Text Animation:" : "حركة وطريقة كتابة النص:"}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
+                  {CAPTION_ANIM_OPTIONS.map((an) => (
+                    <button
+                      key={an.id}
+                      type="button"
+                      onClick={() => updateCaption("anim", an.id)}
+                      className={`py-1.5 px-2 rounded-lg text-[10px] font-black border ${
+                        (activeCaption.anim || "karaoke") === an.id
+                          ? "bg-fuchsia-400 text-slate-950 border-fuchsia-300"
+                          : "bg-white/5 text-white/75 border-white/10"
+                      }`}
+                    >
+                      {an.icon} {isEn ? an.en : an.ar}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
                 {(
                   [
                     { id: "hormozi", ar: "🔥 هورموزي", en: "🔥 Hormozi" },
                     { id: "gold", ar: "👑 ذهبي", en: "👑 Gold" },
                     { id: "neon", ar: "⚡ نيون", en: "⚡ Neon" },
                     { id: "lowerThird", ar: "📺 شريط أخبار", en: "📺 Lower3rd" },
+                    { id: "glassCard", ar: "🧊 زجاجي فاخر", en: "🧊 Glass Card" },
+                    { id: "fireViral", ar: "🔥 نار فايرال", en: "🔥 Fire Viral" },
+                    { id: "cinemaTitle", ar: "🎬 عنوان فيلم", en: "🎬 Cinema Title" },
                   ] as { id: CaptionStyleKey; ar: string; en: string }[]
                 ).map((st) => (
                   <button

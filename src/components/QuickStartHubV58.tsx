@@ -54,8 +54,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V76 HOLY QURAN & CREATOR TITAN • Zero Music"
-                : "إصدار V76 القرآن الكريم والأنيميشن العالمي • بدون موسيقى"}
+                ? "V77 HOLY QURAN EMPIRE (100+ QARIS) • Zero Music"
+                : "إصدار V77 إمبراطورية القرآن (+100 قارئ) والأنيميشن • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">
@@ -95,7 +95,7 @@ export default function QuickStartHubV58({
         </button>
       </div>
 
-      {/* V76 Crown Jewel: Holy Quran Luxury Cinema Studio (100% Verified Uthmani • Zero Music) */}
+      {/* V77 Crown Jewel: Holy Quran Luxury Cinema Studio (100% Verified Uthmani • Zero Music) */}
       <button
         type="button"
         onClick={() => onSelectPath("quran")}
@@ -115,9 +115,7 @@ export default function QuickStartHubV58({
               </span>
             </div>
             <div className="text-[10px] text-amber-200/85">
-              {isEn
-                ? "114 Surahs • Uthmani Mushaf • 9 Real Qaris • Tafsir • HD MP4 • Zero Music"
-                : "114 سورة بالرسم العثماني • 9 قرّاء • تفسير ميسّر • تصدير HD بدون موسيقى"}
+              {isEn ? "100+ Top Qaris • All 114 Surahs & Clips • Animated Backdrops & 5 Calligraphy Styles" : "أفضل +100 قارئ (حسن صالح، هزاع، السيد سعيد، المنشاوي) • 114 سورة كاملة ومقاطع • خلفيات متحركة و5 طرق كتابة"}
             </div>
           </div>
         </div>
@@ -140,7 +138,7 @@ export default function QuickStartHubV58({
           <div className="flex items-center justify-between">
             <span className="text-base">🎞️</span>
             <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
-              V76 PRO
+              V77 EMPIRE
             </span>
           </div>
           <div className="text-[11px] font-black text-white mt-0.5">

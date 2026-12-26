@@ -3,35 +3,155 @@ import { SURAH_LIST_V76, QURAN_QARIS_V76 } from "@/lib/quranCatalogV76";
 
 export const maxDuration = 30;
 
-// Strict audio proxy allowlist (ONLY official authentic Quran recitation CDNs)
-const ALLOWED_AUDIO_HOSTS = [
-  "cdn.islamic.network",
-  "everyayah.com",
-  "www.everyayah.com",
-  "verses.quran.com",
+// Priority VIP Qaris pinned at top of the Top 100+ Directory (including user's requested Qaris!)
+const VIP_QARI_KEYWORDS = [
+  "حسن صالح",
+  "هزاع البلوشي",
+  "السيد سعيد",
+  "محمد صديق المنشاوي",
+  "عبدالباسط عبدالصمد",
+  "عبد الباسط",
+  "محمود خليل الحصري",
+  "مشاري العفاسي",
+  "ماهر المعيقلي",
+  "ياسر الدوسري",
+  "ناصر القطامي",
+  "إسلام صبحي",
+  "رعد محمد الكردي",
+  "إدريس أبكر",
+  "خالد الجليل",
+  "فارس عباد",
+  "مصطفى إسماعيل",
+  "محمود علي البنا",
+  "سعد الغامدي",
+  "أحمد بن علي العجمي",
+  "وديع اليمني",
+  "عبدالرحمن السديس",
+  "سعود الشريم",
+  "أبو بكر الشاطري",
+  "بندر بليلة",
 ];
 
-function isAllowedReciter(id: string): boolean {
+function isAllowedAudioHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (
+    h === "cdn.islamic.network" ||
+    h === "everyayah.com" ||
+    h === "www.everyayah.com" ||
+    h === "verses.quran.com" ||
+    h === "mp3quran.net" ||
+    h.endsWith(".mp3quran.net")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isAllowedAyahReciter(id: string): boolean {
   for (let i = 0; i < QURAN_QARIS_V76.length; i++) {
     if (QURAN_QARIS_V76[i].id === id) return true;
   }
   return false;
 }
 
-// GET /api/quran-studio?audioUrl=... -> CORS-safe proxy for authentic Qari MP3 streams
+function getVipRank(name: string): number {
+  const clean = name.replace(/[أإآ]/g, "ا");
+  for (let i = 0; i < VIP_QARI_KEYWORDS.length; i++) {
+    const kw = VIP_QARI_KEYWORDS[i].replace(/[أإآ]/g, "ا");
+    if (clean.indexOf(kw) !== -1) return i;
+  }
+  return 999;
+}
+
+// GET /api/quran-studio?action=reciters  -> Live Top 120+ Verified Arabic Qaris from MP3Quran.net v3
+// GET /api/quran-studio?audioUrl=...     -> CORS-safe proxy for authentic Qari MP3 streams
 export async function GET(req: NextRequest) {
+  const action = req.nextUrl.searchParams.get("action") || "";
+
+  if (action === "reciters") {
+    try {
+      const res = await fetch("https://www.mp3quran.net/api/v3/reciters?language=ar", {
+        headers: { "User-Agent": "WamdaQuranStudio/77.0" },
+        next: { revalidate: 86400 },
+      });
+      if (!res.ok) throw new Error("MP3Quran reciters fetch failed");
+      const json = await res.json();
+      const rawList = Array.isArray(json.reciters) ? json.reciters : [];
+
+      const mapped: Array<{
+        id: number;
+        name: string;
+        moshafName: string;
+        server: string;
+        surahTotal: number;
+        surahList: string;
+        vipRank: number;
+      }> = [];
+
+      for (let i = 0; i < rawList.length; i++) {
+        const rec = rawList[i];
+        const moshafs = Array.isArray(rec.moshaf) ? rec.moshaf : [];
+        if (moshafs.length === 0) continue;
+
+        // Pick best moshaf (prefer highest surah_total & Hafs)
+        let best = moshafs[0];
+        for (let m = 1; m < moshafs.length; m++) {
+          const cand = moshafs[m];
+          if (Number(cand.surah_total || 0) > Number(best.surah_total || 0)) {
+            best = cand;
+          }
+        }
+        const server = String(best.server || "").trim();
+        if (!server || server.indexOf("http") !== 0) continue;
+
+        const name = String(rec.name || "").trim();
+        mapped.push({
+          id: Number(rec.id || i + 1),
+          name,
+          moshafName: String(best.name || "حفص عن عاصم"),
+          server: server.endsWith("/") ? server : server + "/",
+          surahTotal: Number(best.surah_total || 0),
+          surahList: String(best.surah_list || ""),
+          vipRank: getVipRank(name),
+        });
+      }
+
+      // Sort: VIP requested Qaris first, then by full 114-surah coverage
+      mapped.sort((a, b) => {
+        if (a.vipRank !== b.vipRank) return a.vipRank - b.vipRank;
+        return b.surahTotal - a.surahTotal;
+      });
+
+      return NextResponse.json({
+        source: "MP3Quran.net Official API v3",
+        count: Math.min(130, mapped.length),
+        reciters: mapped.slice(0, 130),
+      });
+    } catch {
+      return NextResponse.json({
+        source: "fallback",
+        count: 0,
+        reciters: [],
+      });
+    }
+  }
+
+  // Audio Proxy Mode (CORS-safe for browser AudioContext decoding & video export)
   try {
     const rawUrl = req.nextUrl.searchParams.get("audioUrl") || "";
     if (!rawUrl) {
       return NextResponse.json({ error: "Missing audioUrl" }, { status: 400 });
     }
     const parsed = new URL(rawUrl);
-    if (parsed.protocol !== "https:" || ALLOWED_AUDIO_HOSTS.indexOf(parsed.hostname) === -1) {
+    if (
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+      !isAllowedAudioHost(parsed.hostname)
+    ) {
       return NextResponse.json({ error: "Audio host not allowed" }, { status: 403 });
     }
 
     const upstream = await fetch(parsed.toString(), {
-      headers: { "User-Agent": "WamdaQuranStudio/76.0" },
+      headers: { "User-Agent": "WamdaQuranStudio/77.0" },
     });
     if (!upstream.ok) {
       return NextResponse.json({ error: "Upstream audio unavailable" }, { status: 502 });
@@ -50,11 +170,14 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/quran-studio -> Fetch 100% authentic Uthmani text + real Qari audio + Tafsir Al-Muyassar + Sahih International
-// ZERO AI generation — every letter & diacritic comes verbatim from AlQuran.cloud verified Mushaf editions
+// POST /api/quran-studio -> Fetch 100% authentic Uthmani text + Tafsir + Translation (ZERO AI)
+// Supports BOTH:
+//   mode: "ayah_clip"  -> Per-ayah synced audio from AlQuran.cloud
+//   mode: "full_surah" -> Full Surah (or ayah subset) verbatim text paired with ANY of the Top 100+ MP3Quran Qaris
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const mode = body.mode === "full_surah" ? "full_surah" : "ayah_clip";
     const surahNum = Math.max(1, Math.min(114, Math.floor(Number(body.surah) || 1)));
     const meta = SURAH_LIST_V76[surahNum - 1];
     if (!meta) {
@@ -62,17 +185,78 @@ export async function POST(req: NextRequest) {
     }
 
     const fromAyah = Math.max(1, Math.min(meta.ayahs, Math.floor(Number(body.fromAyah) || 1)));
-    const requestedTo = Math.max(fromAyah, Math.min(meta.ayahs, Math.floor(Number(body.toAyah) || fromAyah)));
-    // Cap at 15 ayahs per clip for smooth mobile video rendering & memory safety
-    const toAyah = Math.min(requestedTo, fromAyah + 14);
+    const requestedTo = Math.max(
+      fromAyah,
+      Math.min(meta.ayahs, Math.floor(Number(body.toAyah) || (mode === "full_surah" ? meta.ayahs : fromAyah)))
+    );
+    const toAyah = mode === "full_surah" ? requestedTo : Math.min(requestedTo, fromAyah + 19);
 
-    const reciter = isAllowedReciter(String(body.reciter || ""))
+    if (mode === "full_surah") {
+      const apiUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,ar.muyassar,en.sahih`;
+      const res = await fetch(apiUrl, {
+        headers: { "User-Agent": "WamdaQuranStudio/77.0" },
+        next: { revalidate: 86400 },
+      });
+      if (!res.ok) {
+        return NextResponse.json(
+          { error: "تعذّر الاتصال بمصدر المصحف الموثّق حالياً، يرجى المحاولة مرة أخرى." },
+          { status: 502 }
+        );
+      }
+      const json = await res.json();
+      const editions = Array.isArray(json.data) ? json.data : [];
+      if (editions.length < 1) {
+        return NextResponse.json({ error: "لم تكتمل بيانات السورة." }, { status: 502 });
+      }
+      const uthmaniEd = editions[0];
+      const tafsirEd = editions[1] || null;
+      const enEd = editions[2] || null;
+      const uthmaniAyahs = Array.isArray(uthmaniEd.ayahs) ? uthmaniEd.ayahs : [];
+      const tafsirAyahs = tafsirEd && Array.isArray(tafsirEd.ayahs) ? tafsirEd.ayahs : [];
+      const enAyahs = enEd && Array.isArray(enEd.ayahs) ? enEd.ayahs : [];
+
+      const verses: Array<{
+        numberInSurah: number;
+        globalNumber: number;
+        textUthmani: string;
+        audioUrl: string;
+        tafsirMuyassar: string;
+        translationEn: string;
+      }> = [];
+
+      for (let i = 0; i < uthmaniAyahs.length; i++) {
+        const a = uthmaniAyahs[i];
+        const numInSurah = Number(a.numberInSurah || i + 1);
+        if (numInSurah < fromAyah || numInSurah > toAyah) continue;
+        verses.push({
+          numberInSurah: numInSurah,
+          globalNumber: Number(a.number || 0),
+          textUthmani: String(a.text || "").trim(),
+          audioUrl: "",
+          tafsirMuyassar: String((tafsirAyahs[i] || {}).text || "").trim(),
+          translationEn: String((enAyahs[i] || {}).text || "").trim(),
+        });
+      }
+
+      return NextResponse.json({
+        verifiedSource: "AlQuran.cloud (Madinah Mushaf • quran-uthmani) + MP3Quran.net",
+        surahNumber: surahNum,
+        surahNameAr: String(uthmaniEd.name || `سورة ${meta.nameAr}`),
+        surahNameEn: meta.nameEn,
+        fromAyah,
+        toAyah,
+        verses,
+      });
+    }
+
+    // Ayah-by-Ayah exact synced mode
+    const reciter = isAllowedAyahReciter(String(body.reciter || ""))
       ? String(body.reciter)
       : "ar.alafasy";
 
     const apiUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,${reciter},ar.muyassar,en.sahih`;
     const res = await fetch(apiUrl, {
-      headers: { "User-Agent": "WamdaQuranStudio/76.0" },
+      headers: { "User-Agent": "WamdaQuranStudio/77.0" },
       next: { revalidate: 86400 },
     });
 

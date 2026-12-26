@@ -1057,6 +1057,7 @@ export function renderQuranVerseStageV77(opts: {
   overlayEffect?: QuranOverlayEffectV84;
   verseTransition?: QuranTextTransitionV84;
   accentOverride?: QuranAccentOverrideV84;
+  hideBasmalahHeader?: boolean;
 }): void {
   const { ctx, W, H, globalSec } = opts;
   const effectiveBackdrop = resolveMontageBackdropV78(
@@ -1194,7 +1195,10 @@ export function renderQuranVerseStageV77(opts: {
 
   // Top Gilded Surah Plaque
   const topY = Math.round(H * (isWide ? 0.118 : 0.112));
-  const plaqueText = `${opts.surahNameAr}  •  الآية ${toArabicIndicDigitsV76(opts.verseNumber)}`;
+  const isBasmalahOnly = opts.verseNumber === 0;
+  const plaqueText = isBasmalahOnly
+    ? opts.surahNameAr
+    : `${opts.surahNameAr}  •  الآية ${toArabicIndicDigitsV76(opts.verseNumber)}`;
   ctx.save();
   ctx.direction = "rtl";
   ctx.font = `700 ${Math.round(Math.min(W, H) * (isWide ? 0.035 : 0.037))}px ${uiFont}`;
@@ -1225,8 +1229,10 @@ export function renderQuranVerseStageV77(opts: {
       opts.surahNumber || 1,
       opts.verseNumber
     );
-    const showSeparatedBasmalah = basmCheck.hasBasmalahHeader;
-    const ayahDisplay = `${basmCheck.cleanText} ﴿${toArabicIndicDigitsV76(opts.verseNumber)}﴾`;
+    const showSeparatedBasmalah = !isBasmalahOnly && !opts.hideBasmalahHeader && basmCheck.hasBasmalahHeader;
+    const ayahDisplay = isBasmalahOnly
+      ? "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"
+      : `${basmCheck.cleanText} ﴿${toArabicIndicDigitsV76(opts.verseNumber)}﴾`;
     const maxTextW = W - pad * 3.8;
     const availableH = H * (opts.subText ? 0.39 : 0.54);
 

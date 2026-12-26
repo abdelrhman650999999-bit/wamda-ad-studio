@@ -339,6 +339,7 @@ export async function POST(req: NextRequest) {
       audioUrl: string;
       tafsirMuyassar: string;
       translationEn: string;
+      isBasmalah?: boolean;
     }> = [];
 
     for (let i = 0; i < uthmaniAyahs.length; i++) {
@@ -368,6 +369,24 @@ export async function POST(req: NextRequest) {
 
     if (verses.length === 0) {
       return NextResponse.json({ error: "لم يتم العثور على الآيات المطلوبة." }, { status: 404 });
+    }
+
+    // V86: Prepend the Qari's REAL spoken Basmalah audio (Global Ayah #1) when starting from Ayah 1
+    // (Skip Surah 1 Al-Fatihah where Basmalah IS Ayah 1, and Surah 9 At-Tawbah which has no Basmalah)
+    const wantSpokenBasmalah = body.spokenBasmalah !== false;
+    if (wantSpokenBasmalah && surahNum !== 1 && surahNum !== 9 && fromAyah === 1 && verses[0].audioUrl) {
+      const basmalahAudioUrl = verses[0].audioUrl.replace(/\/\d+\.mp3(\?.*)?$/, "/1.mp3");
+      if (basmalahAudioUrl && basmalahAudioUrl !== verses[0].audioUrl) {
+        verses.unshift({
+          numberInSurah: 0,
+          globalNumber: 1,
+          textUthmani: "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+          audioUrl: basmalahAudioUrl,
+          tafsirMuyassar: "",
+          translationEn: "",
+          isBasmalah: true,
+        });
+      }
     }
 
     return NextResponse.json({

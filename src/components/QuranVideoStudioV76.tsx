@@ -88,6 +88,7 @@ interface VerifiedVerseV77 {
   audioUrl: string;
   tafsirMuyassar: string;
   translationEn: string;
+  isBasmalah?: boolean;
 }
 
 interface Mp3QuranReciterV77 {
@@ -240,6 +241,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
   const [showHistoryBar, setShowHistoryBar] = useState(false);
   const [audioProfile, setAudioProfile] = useState<QariAudioProfileV85>("studio_clear");
   const [exportFps, setExportFps] = useState<25 | 30>(25);
+  const [spokenBasmalah, setSpokenBasmalah] = useState(true);
   const [previewAudioCur, setPreviewAudioCur] = useState(0);
   const [previewAudioDur, setPreviewAudioDur] = useState(0);
   const [customImg, setCustomImg] = useState<HTMLImageElement | null>(null);
@@ -340,6 +342,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           toAyah: toA,
           reciter: qId,
           transEdition: transEd,
+          spokenBasmalah,
         }),
       });
       const data = await res.json();
@@ -559,9 +562,12 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             totalP = verses.length > 0 ? (previewIdx + localT / vDur) / verses.length : 0;
           }
 
-          const baseIdx = versesPerSlide === 2 ? Math.floor(activeIdx / 2) * 2 : activeIdx;
-          const curVerse = verses[baseIdx] || verses[0] || null;
-          const nextVerse = versesPerSlide === 2 ? verses[baseIdx + 1] || null : null;
+          const curRaw = verses[activeIdx] || verses[0] || null;
+          const isBasmCur = Boolean(curRaw && (curRaw.isBasmalah || curRaw.numberInSurah === 0));
+          const baseIdx = !isBasmCur && versesPerSlide === 2 ? Math.floor(activeIdx / 2) * 2 : activeIdx;
+          const curVerse = isBasmCur ? curRaw : verses[baseIdx] || verses[0] || null;
+          const nextCand = !isBasmCur && versesPerSlide === 2 ? verses[baseIdx + 1] || null : null;
+          const nextVerse = nextCand && !nextCand.isBasmalah && nextCand.numberInSurah !== 0 ? nextCand : null;
           const combinedUthmani = curVerse
             ? nextVerse
               ? `${curVerse.textUthmani} ﴿${toArabicIndicDigitsV76(curVerse.numberInSurah)}﴾  ${nextVerse.textUthmani}`
@@ -616,6 +622,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             overlayEffect,
             verseTransition,
             accentOverride,
+            hideBasmalahHeader: Boolean(verses[0] && (verses[0].isBasmalah || verses[0].numberInSurah === 0)),
           });
         }
       }
@@ -743,9 +750,12 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           }
           acc += verseDurs[i];
         }
-        const baseIdxE = versesPerSlide === 2 ? Math.floor(activeIdx / 2) * 2 : activeIdx;
-        const curV = verses[baseIdxE] || verses[0];
-        const nextVE = versesPerSlide === 2 ? verses[baseIdxE + 1] || null : null;
+        const curRawE = verses[activeIdx] || verses[0];
+        const isBasmCurE = Boolean(curRawE && (curRawE.isBasmalah || curRawE.numberInSurah === 0));
+        const baseIdxE = !isBasmCurE && versesPerSlide === 2 ? Math.floor(activeIdx / 2) * 2 : activeIdx;
+        const curV = isBasmCurE ? curRawE : verses[baseIdxE] || verses[0];
+        const nextCandE = !isBasmCurE && versesPerSlide === 2 ? verses[baseIdxE + 1] || null : null;
+        const nextVE = nextCandE && !nextCandE.isBasmalah && nextCandE.numberInSurah !== 0 ? nextCandE : null;
         const combinedExpUthmani = nextVE
           ? `${curV.textUthmani} ﴿${toArabicIndicDigitsV76(curV.numberInSurah)}﴾  ${nextVE.textUthmani}`
           : curV.textUthmani;
@@ -797,6 +807,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           overlayEffect,
           verseTransition,
           accentOverride,
+          hideBasmalahHeader: Boolean(verses[0] && (verses[0].isBasmalah || verses[0].numberInSurah === 0)),
         });
       };
 
@@ -1084,6 +1095,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           overlayEffect,
           verseTransition,
           accentOverride,
+          hideBasmalahHeader: Boolean(verses[0] && (verses[0].isBasmalah || verses[0].numberInSurah === 0)),
         });
         const url = cv.toDataURL("image/png");
         const a = document.createElement("a");
@@ -1249,8 +1261,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           <span>🛡️</span>
           <span>
             {isEn
-              ? "V85 MUSHAF PERFECTION • Separated Basmalah • Haram Acoustics • Live Scrubber • 24 BGs • 100+ Qaris"
-              : "إصدار V85 إتقان المصحف • فصل البسملة • رحابة الحرم • شريط قص مباشر • 24 خلفية • +100 قارئ • بدون موسيقى"}
+              ? "V86 SPOKEN BASMALAH PRO • Real Qari Basmalah Voice • Separated Basmalah • 24 BGs • 100+ Qaris"
+              : "إصدار V86 نطق وفصل البسملة • تلاوة البسملة بصوت القارئ • رحابة الحرم • 24 خلفية • +100 قارئ • بدون موسيقى"}
           </span>
         </div>
         <h2 className="text-base font-black text-white flex items-center gap-2">
@@ -1586,7 +1598,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
                 }`}
               >
                 <div className="text-sm leading-relaxed" style={{ fontFamily: 'Amiri, "Traditional Arabic", serif' }}>
-                  {v.textUthmani} <span className="text-amber-300 font-bold">﴿{toArabicIndicDigitsV76(v.numberInSurah)}﴾</span>
+                  {v.textUthmani} <span className="text-amber-300 font-bold">{v.numberInSurah === 0 ? "✨ البسملة" : `﴿${toArabicIndicDigitsV76(v.numberInSurah)}﴾`}</span>
                 </div>
               </button>
             ))}
@@ -2326,6 +2338,20 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
         </button>
         <button
           type="button"
+          onClick={() => {
+            const nextVal = !spokenBasmalah;
+            setSpokenBasmalah(nextVal);
+          }}
+          className={`rounded-xl px-2.5 py-1 text-[10px] font-bold border ${
+            spokenBasmalah
+              ? "bg-emerald-400/20 border-emerald-400/50 text-emerald-100"
+              : "bg-black/40 border-white/15 text-white/55"
+          }`}
+        >
+          🎙️ {isEn ? "Spoken Basmalah" : "نطق البسملة بصوت القارئ"}
+        </button>
+        <button
+          type="button"
           onClick={downloadQuranCoverPng}
           className="rounded-xl bg-emerald-500/20 border border-emerald-400/45 px-2.5 py-1 text-[10px] font-black text-emerald-200 active:scale-95"
         >
@@ -2566,7 +2592,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
                     : "bg-black/40 text-white/75 border-white/15"
                 }`}
               >
-                ﴿{toArabicIndicDigitsV76(v.numberInSurah)}﴾
+                {v.numberInSurah === 0 ? "✨ البسملة" : `﴿${toArabicIndicDigitsV76(v.numberInSurah)}﴾`}
               </button>
             ))}
           </div>

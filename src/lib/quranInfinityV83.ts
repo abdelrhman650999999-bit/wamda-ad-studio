@@ -56,7 +56,7 @@ export function formatVerifiedVersesForCopyV83(opts: {
   const ayahJoin: string[] = [];
   for (let i = 0; i < opts.verses.length; i++) {
     const v = opts.verses[i];
-    ayahJoin.push(`${v.textUthmani} ﴿${toArabicIndicDigitsV76(v.numberInSurah)}﴾`);
+    ayahJoin.push(v.numberInSurah === 0 ? `${v.textUthmani}\n` : `${v.textUthmani} ﴿${toArabicIndicDigitsV76(v.numberInSurah)}﴾`);
   }
   lines.push(ayahJoin.join(" "));
   if (opts.includeTafsir && opts.verses.length > 0 && opts.verses.length <= 10) {

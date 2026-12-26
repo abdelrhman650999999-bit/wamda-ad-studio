@@ -56,7 +56,7 @@ export function buildQuranSrtFileV82(opts: {
     const endStr = formatSrtTime(cursor + dur - 0.08);
     cursor += dur;
 
-    const lines: string[] = [`${v.textUthmani} (${v.numberInSurah})`];
+    const lines: string[] = [v.numberInSurah === 0 ? v.textUthmani : `${v.textUthmani} (${v.numberInSurah})`];
     if ((opts.includeSub === "tafsir" || opts.includeSub === "both") && v.tafsirMuyassar) {
       lines.push(v.tafsirMuyassar);
     }

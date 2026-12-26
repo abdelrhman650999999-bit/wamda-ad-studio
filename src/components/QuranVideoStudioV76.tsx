@@ -48,6 +48,10 @@ import {
   loadChannelQuranStyleV81,
   type QuranTransEditionV81,
 } from "../lib/quranGalaxyV81";
+import {
+  QURAN_RUQYAH_SETS_V82,
+  buildQuranSrtFileV82,
+} from "../lib/quranCosmosV82";
 
 type Props = {
   isEn: boolean;
@@ -199,6 +203,9 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
   const [showJuzNav, setShowJuzNav] = useState(false);
   const [showDuasBar, setShowDuasBar] = useState(false);
   const [styleSavedToast, setStyleSavedToast] = useState(false);
+  const [showRuqyahBar, setShowRuqyahBar] = useState(false);
+  const [versesPerSlide, setVersesPerSlide] = useState<1 | 2>(1);
+  const [customLogoImg, setCustomLogoImg] = useState<HTMLImageElement | null>(null);
   const [customImg, setCustomImg] = useState<HTMLImageElement | null>(null);
   const [customVideo, setCustomVideo] = useState<HTMLVideoElement | null>(null);
 
@@ -513,7 +520,15 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             totalP = verses.length > 0 ? (previewIdx + localT / vDur) / verses.length : 0;
           }
 
-          const curVerse = verses[activeIdx] || verses[0] || null;
+          const baseIdx = versesPerSlide === 2 ? Math.floor(activeIdx / 2) * 2 : activeIdx;
+          const curVerse = verses[baseIdx] || verses[0] || null;
+          const nextVerse = versesPerSlide === 2 ? verses[baseIdx + 1] || null : null;
+          const combinedUthmani = curVerse
+            ? nextVerse
+              ? `${curVerse.textUthmani} ﴿${toArabicIndicDigitsV76(curVerse.numberInSurah)}﴾  ${nextVerse.textUthmani}`
+              : curVerse.textUthmani
+            : "";
+          const displayVerseNum = nextVerse ? nextVerse.numberInSurah : curVerse ? curVerse.numberInSurah : 1;
           const subStr =
             !curVerse
               ? ""
@@ -536,8 +551,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             qariNameAr: activeQariDisplayName,
             channelHandle: cleanHandle,
             showHandle,
-            verseNumber: curVerse ? curVerse.numberInSurah : 1,
-            verseTextUthmani: curVerse ? curVerse.textUthmani : "",
+            verseNumber: displayVerseNum,
+            verseTextUthmani: combinedUthmani,
             subText: subStr,
             subTextSecond: subSecondStr,
             subIsRtl: subMode === "tafsir" || subMode === "both",
@@ -557,6 +572,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             frameStyle,
             colorGrade,
             cinemaBars,
+            customLogoImg,
           });
         }
       }
@@ -684,7 +700,13 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           }
           acc += verseDurs[i];
         }
-        const curV = verses[activeIdx] || verses[0];
+        const baseIdxE = versesPerSlide === 2 ? Math.floor(activeIdx / 2) * 2 : activeIdx;
+        const curV = verses[baseIdxE] || verses[0];
+        const nextVE = versesPerSlide === 2 ? verses[baseIdxE + 1] || null : null;
+        const combinedExpUthmani = nextVE
+          ? `${curV.textUthmani} ﴿${toArabicIndicDigitsV76(curV.numberInSurah)}﴾  ${nextVE.textUthmani}`
+          : curV.textUthmani;
+        const displayExpNum = nextVE ? nextVE.numberInSurah : curV.numberInSurah;
         const subStr =
           subMode === "tafsir" || subMode === "both"
             ? curV.tafsirMuyassar
@@ -706,8 +728,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           qariNameAr: activeQariDisplayName,
           channelHandle: cleanHandle,
           showHandle,
-          verseNumber: curV.numberInSurah,
-          verseTextUthmani: curV.textUthmani,
+          verseNumber: displayExpNum,
+          verseTextUthmani: combinedExpUthmani,
           subText: subStr,
           subTextSecond: subSecondStr,
           subIsRtl: subMode === "tafsir" || subMode === "both",
@@ -727,6 +749,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           frameStyle,
           colorGrade,
           cinemaBars,
+          customLogoImg,
         });
       };
 
@@ -995,6 +1018,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           frameStyle,
           colorGrade,
           cinemaBars,
+          customLogoImg,
         });
         const url = cv.toDataURL("image/png");
         const a = document.createElement("a");
@@ -1062,6 +1086,38 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
     document.body.removeChild(a);
   };
 
+  // V82: Upload Custom Channel PNG Logo Watermark
+  const handleCustomLogoUploadV82 = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => setCustomLogoImg(img);
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // V82: 1-Tap Export UTF-8 .SRT Subtitles File (YouTube / CapCut / Premiere)
+  const downloadQuranSrtV82 = () => {
+    if (verses.length === 0) return;
+    const srtContent = buildQuranSrtFileV82({
+      verses,
+      includeSub: subMode,
+      introOffsetSec: showIntroCard ? 2.2 : 0,
+    });
+    const blob = new Blob([srtContent], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `wamda-quran-s${surahNum}-a${fromAyah}-${toAyah}.srt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
   return (
     <div className="rounded-3xl bg-gradient-to-br from-emerald-950/90 via-slate-950 to-amber-950/65 border border-amber-400/45 p-4 space-y-4 shadow-2xl">
       {/* Header */}
@@ -1070,8 +1126,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           <span>🛡️</span>
           <span>
             {isEn
-              ? "V81 GALAXY ULTIMATE • 30 Juz • 12 Duas • 5 Languages • 16 BGs • 12 Styles • 100+ Qaris • Zero Music"
-              : "إصدار V81 المجرة • 30 جزء • 12 دعاء قرآني • 5 لغات عالمية • 16 خلفية و12 خط • +100 قارئ • بدون موسيقى"}
+              ? "V82 COSMOS ULTRA • 20 Living BGs • 14 Styles • 30 Juz • Ruqyah • SRT Export • 100+ Qaris • Zero Music"
+              : "إصدار V82 الكون الخارق • 20 خلفية حية • 14 خط • 30 جزء • الرقية • ترجمة SRT • +100 قارئ • بدون موسيقى"}
           </span>
         </div>
         <h2 className="text-base font-black text-white flex items-center gap-2">
@@ -1181,6 +1237,22 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             >
               📅 {isEn ? "7-Day Plan" : "مصنع الأسبوع"}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowRuqyahBar(!showRuqyahBar);
+                setShowJuzNav(false);
+                setShowDuasBar(false);
+                setShowWeeklyPlan(false);
+              }}
+              className={`rounded-full px-2 py-0.5 text-[9.5px] font-black border transition ${
+                showRuqyahBar
+                  ? "bg-sky-400 text-slate-950 border-sky-300"
+                  : "bg-sky-400/15 text-sky-200 border-sky-400/40"
+              }`}
+            >
+              📿 {isEn ? "Ruqyah" : "الرقية والتحصين"}
+            </button>
           </div>
         </div>
 
@@ -1285,6 +1357,29 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
               >
                 <div className="text-[10px] font-black text-white leading-snug">
                   {dua.icon} {isEn ? dua.titleEn : dua.titleAr}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {showRuqyahBar && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-2 border-t border-white/10">
+            {QURAN_RUQYAH_SETS_V82.map((rq) => (
+              <button
+                key={rq.id}
+                type="button"
+                onClick={() => {
+                  setSurahNum(rq.surah);
+                  setFromAyah(rq.fromAyah);
+                  setToAyah(rq.toAyah);
+                  setShowRuqyahBar(false);
+                  fetchVerifiedVerses(studioMode, rq.surah, rq.fromAyah, rq.toAyah, ayahReciter);
+                }}
+                className="rounded-xl bg-sky-500/15 border border-sky-400/35 p-2 text-right hover:border-sky-300"
+              >
+                <div className="text-[10px] font-black text-white leading-snug">
+                  {rq.icon} {isEn ? rq.titleEn : rq.titleAr}
                 </div>
               </button>
             ))}
@@ -1696,6 +1791,38 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           >
             🎧 تحميل الصوت MP3
           </button>
+          <button
+            type="button"
+            onClick={downloadQuranSrtV82}
+            disabled={verses.length === 0}
+            className="rounded-lg bg-sky-400/20 border border-sky-400/45 px-2 py-0.5 text-[9.5px] font-black text-sky-200 disabled:opacity-50"
+          >
+            📄 {isEn ? "Export .SRT" : "تصدير ملف SRT"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setVersesPerSlide(versesPerSlide === 1 ? 2 : 1)}
+            className={`rounded-lg px-2 py-0.5 text-[9.5px] font-black border ${
+              versesPerSlide === 2
+                ? "bg-amber-400 text-slate-950 border-amber-300"
+                : "bg-black/40 text-white/75 border-white/15"
+            }`}
+          >
+            🔢 {versesPerSlide === 2 ? (isEn ? "2 Ayahs/Screen" : "آيتان بالشاشة") : (isEn ? "1 Ayah/Screen" : "آية بالشاشة")}
+          </button>
+          <label className="cursor-pointer rounded-lg bg-white/10 border border-white/20 px-2 py-0.5 text-[9.5px] font-bold text-white">
+            🖼️ {isEn ? "Channel Logo PNG" : "لوجو قناتك PNG"}
+            <input type="file" accept="image/*" onChange={handleCustomLogoUploadV82} className="hidden" />
+          </label>
+          {customLogoImg && (
+            <button
+              type="button"
+              onClick={() => setCustomLogoImg(null)}
+              className="rounded-lg bg-rose-500/20 border border-rose-400/40 px-1.5 py-0.5 text-[9.5px] font-bold text-rose-200"
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 

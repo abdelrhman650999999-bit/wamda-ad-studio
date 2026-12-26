@@ -27,7 +27,11 @@ export type QuranBackdropIdV77 =
   | "ramadan_lanterns"
   | "emerald_dome"
   | "golden_rain_palace"
-  | "crystal_galaxy";
+  | "crystal_galaxy"
+  | "snowy_night"
+  | "autumn_forest"
+  | "deep_emerald_velvet"
+  | "sunset_sea";
 
 export type QuranTextStyleIdV77 =
   | "golden_silk"
@@ -41,7 +45,9 @@ export type QuranTextStyleIdV77 =
   | "karaoke_underline"
   | "floating_cinema_blur"
   | "mushaf_two_page"
-  | "cinema_spotlight";
+  | "cinema_spotlight"
+  | "golden_3d_emboss"
+  | "soft_typewriter_glow";
 
 export interface QuranBackdropMetaV77 {
   id: QuranBackdropIdV77;
@@ -239,6 +245,50 @@ export const QURAN_BACKDROPS_V77: QuranBackdropMetaV77[] = [
     textSub: "#bfdbfe",
     isLight: false,
   },
+  {
+    id: "snowy_night",
+    icon: "❄️",
+    ar: "ليلة ثلجية هادئة",
+    en: "Serene Snowy Night",
+    accent: "#bae6fd",
+    accentSoft: "rgba(186,230,253,0.22)",
+    textPrimary: "#ffffff",
+    textSub: "#e0f2fe",
+    isLight: false,
+  },
+  {
+    id: "autumn_forest",
+    icon: "🍂",
+    ar: "غابة الخريف الذهبية",
+    en: "Golden Autumn Woods",
+    accent: "#fb923c",
+    accentSoft: "rgba(251,146,60,0.24)",
+    textPrimary: "#fff7ed",
+    textSub: "#fed7aa",
+    isLight: false,
+  },
+  {
+    id: "deep_emerald_velvet",
+    icon: "🦚",
+    ar: "مخمل زمردي ملكي",
+    en: "Royal Emerald Velvet",
+    accent: "#d4af37",
+    accentSoft: "rgba(212,175,55,0.24)",
+    textPrimary: "#f0fdf4",
+    textSub: "#bbf7d0",
+    isLight: false,
+  },
+  {
+    id: "sunset_sea",
+    icon: "🌇",
+    ar: "غروب الشمس على البحر",
+    en: "Golden Sunset Sea",
+    accent: "#fbbf24",
+    accentSoft: "rgba(251,191,36,0.26)",
+    textPrimary: "#ffffff",
+    textSub: "#fde68a",
+    isLight: false,
+  },
 ];
 
 export const QURAN_TEXT_STYLES_V77: QuranTextStyleMetaV77[] = [
@@ -254,6 +304,8 @@ export const QURAN_TEXT_STYLES_V77: QuranTextStyleMetaV77[] = [
   { id: "floating_cinema_blur", icon: "🎬", ar: "سينمائي ضبابي ناعم", en: "Cinematic Soft Reveal" },
   { id: "mushaf_two_page", icon: "📖", ar: "صفحة مصحف ملكية", en: "Royal Mushaf Page" },
   { id: "cinema_spotlight", icon: "🔦", ar: "بقعة نور سينمائية", en: "Cinema Spotlight" },
+  { id: "golden_3d_emboss", icon: "🏆", ar: "نقش ذهبي بارز 3D", en: "Royal 3D Gold Emboss" },
+  { id: "soft_typewriter_glow", icon: "✍️", ar: "كتابة بقلم النور", en: "Light-Pen Reveal" },
 ];
 
 export function getQuranBackdropV77(id: QuranBackdropIdV77): QuranBackdropMetaV77 {
@@ -410,6 +462,23 @@ export function drawAnimatedQuranBackdropV77(
     g.addColorStop(0, "#020512");
     g.addColorStop(0.55, "#0b1736");
     g.addColorStop(1, "#1b143b");
+  } else if (backdropId === "snowy_night") {
+    g.addColorStop(0, "#040d1c");
+    g.addColorStop(0.55, "#0f2340");
+    g.addColorStop(1, "#1e3a5f");
+  } else if (backdropId === "autumn_forest") {
+    g.addColorStop(0, "#140b06");
+    g.addColorStop(0.55, "#33190c");
+    g.addColorStop(1, "#5c270f");
+  } else if (backdropId === "deep_emerald_velvet") {
+    g.addColorStop(0, "#01120d");
+    g.addColorStop(0.55, "#042b20");
+    g.addColorStop(1, "#021a14");
+  } else if (backdropId === "sunset_sea") {
+    g.addColorStop(0, "#180d29");
+    g.addColorStop(0.48, "#6d2932");
+    g.addColorStop(0.76, "#b45309");
+    g.addColorStop(1, "#0c1f33");
   } else {
     g.addColorStop(0, "#fbf6ea");
     g.addColorStop(1, "#ede0c2");
@@ -746,6 +815,55 @@ export function drawAnimatedQuranBackdropV77(
       ctx.arc(sx, sy, 1.0 + (i % 3) * 0.75, 0, Math.PI * 2);
       ctx.fill();
     }
+  } else if (backdropId === "snowy_night") {
+    // Peaceful drifting luminous snowflakes
+    for (let i = 0; i < 42; i++) {
+      const fx = ((i * 151 + Math.sin(globalSec * 0.7 + i) * 32) % W + W) % W;
+      const fy = ((i * 89 + globalSec * (26 + (i % 4) * 12)) % H + H) % H;
+      ctx.fillStyle = "#e0f2fe";
+      ctx.globalAlpha = 0.25 + (i % 3) * 0.22;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 1.4 + (i % 3) * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (backdropId === "autumn_forest") {
+    // Drifting warm golden autumn leaves
+    for (let i = 0; i < 24; i++) {
+      const lx = ((i * 167 + globalSec * (22 + (i % 3) * 9)) % (W + 80)) - 40;
+      const ly = ((i * 113 + globalSec * (32 + (i % 4) * 10)) % (H + 80)) - 40;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(globalSec * 0.9 + i);
+      ctx.fillStyle = i % 2 === 0 ? "rgba(251,146,60,0.42)" : "rgba(250,204,21,0.34)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 7, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (backdropId === "deep_emerald_velvet") {
+    // Slow-breathing emerald silk wave + subtle center geometry
+    const pulseR = Math.min(W, H) * (0.34 + Math.sin(globalSec * 0.5) * 0.03);
+    drawIslamicStar(ctx, W / 2, H / 2, pulseR, "#d4af37", 0.08, globalSec * 0.04);
+    const vg = ctx.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, Math.max(W, H) * 0.6);
+    vg.addColorStop(0, "rgba(16,185,129,0.14)");
+    vg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+  } else if (backdropId === "sunset_sea") {
+    // Glowing horizon sun + shimmering golden sea ripples
+    const sunY = H * 0.66;
+    const sg = ctx.createRadialGradient(W / 2, sunY, 12, W / 2, sunY, W * 0.36);
+    sg.addColorStop(0, "rgba(254,240,138,0.65)");
+    sg.addColorStop(0.45, "rgba(245,158,11,0.22)");
+    sg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, W, H);
+    for (let r = 0; r < 14; r++) {
+      const ry = sunY + 18 + r * ((H - sunY) / 14);
+      const rw = W * (0.36 - r * 0.018) * (0.85 + 0.15 * Math.sin(globalSec * 2.5 + r));
+      ctx.fillStyle = "rgba(253,224,71,0.24)";
+      ctx.fillRect(W / 2 - rw / 2 + Math.sin(globalSec * 2 + r) * 8, ry, rw, 3);
+    }
   }
 
   // Soft rising golden light motes for Makkah Gold, Kaaba Silk, Madinah
@@ -799,6 +917,7 @@ export function renderQuranVerseStageV77(opts: {
   subTextSecond?: string; // optional English line when Dual Tafsir + English is active
   colorGrade?: QuranColorGradeV80;
   cinemaBars?: boolean;
+  customLogoImg?: HTMLImageElement | null;
 }): void {
   const { ctx, W, H, globalSec } = opts;
   const effectiveBackdrop = resolveMontageBackdropV78(
@@ -1124,6 +1243,49 @@ export function renderQuranVerseStageV77(opts: {
         ctx.fillText(lines[i], W / 2, startY + i * lineH);
         ctx.restore();
       }
+    } else if (opts.textStyle === "golden_3d_emboss") {
+      // Multi-layer 3D royal embossed gold calligraphy
+      const g3d = ctx.createLinearGradient(0, startY - fontSize, 0, startY + blockH);
+      g3d.addColorStop(0, "#fffbeb");
+      g3d.addColorStop(0.45, "#f5c76b");
+      g3d.addColorStop(1, "#b45309");
+      for (let i = 0; i < lines.length; i++) {
+        const ly = startY + i * lineH;
+        ctx.fillStyle = "rgba(0,0,0,0.72)";
+        ctx.fillText(lines[i], W / 2 + 3, ly + 5);
+        ctx.fillStyle = meta.isLight ? "#78350f" : g3d;
+        ctx.fillText(lines[i], W / 2, ly);
+      }
+    } else if (opts.textStyle === "soft_typewriter_glow") {
+      // Smooth per-line RTL clip-reveal with gliding golden pen-light spark
+      const totalL = Math.max(1, lines.length);
+      for (let i = 0; i < lines.length; i++) {
+        const segStart = i / totalL;
+        const segEnd = (i + 1) / totalL;
+        const lp = clamp01((verseProg * 1.15 - segStart) / Math.max(0.05, segEnd - segStart));
+        if (lp <= 0) continue;
+        const lw = ctx.measureText(lines[i]).width;
+        const rightEdge = W / 2 + lw / 2 + 12;
+        const revealW = (lw + 24) * lp;
+        const ly = startY + i * lineH;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(rightEdge - revealW, ly - lineH * 0.6, revealW + 10, lineH * 1.2);
+        ctx.clip();
+        ctx.fillStyle = meta.textPrimary;
+        ctx.fillText(lines[i], W / 2, ly);
+        ctx.restore();
+        if (lp > 0.03 && lp < 0.98) {
+          const sparkX = rightEdge - revealW;
+          const sp = ctx.createRadialGradient(sparkX, ly, 1, sparkX, ly, 18);
+          sp.addColorStop(0, meta.accent);
+          sp.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = sp;
+          ctx.beginPath();
+          ctx.arc(sparkX, ly, 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     } else {
       // mushaf_plaque OR cinema_wave
       if (!meta.isLight) {
@@ -1381,6 +1543,18 @@ export function renderQuranVerseStageV77(opts: {
       ctx.fillStyle = "rgba(161,98,7,0.12)";
       ctx.fillRect(0, 0, W, H);
     }
+    ctx.restore();
+  }
+
+  // V82: Optional Custom Channel PNG Logo Watermark in Top Corner
+  if (opts.customLogoImg && opts.customLogoImg.complete && opts.customLogoImg.naturalWidth > 0) {
+    const maxLogo = Math.round(Math.min(W, H) * 0.11);
+    const ratio = opts.customLogoImg.naturalWidth / Math.max(1, opts.customLogoImg.naturalHeight);
+    const lw = ratio >= 1 ? maxLogo : Math.round(maxLogo * ratio);
+    const lh = ratio >= 1 ? Math.round(maxLogo / ratio) : maxLogo;
+    ctx.save();
+    ctx.globalAlpha = 0.82;
+    ctx.drawImage(opts.customLogoImg, W - pad - lw - 18, pad + 18, lw, lh);
     ctx.restore();
   }
 

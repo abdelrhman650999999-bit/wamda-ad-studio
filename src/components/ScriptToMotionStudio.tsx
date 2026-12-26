@@ -46,6 +46,7 @@ import {
   drawMotionSceneBadgeV58,
 } from "../lib/motionUltraFxV58";
 import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
+import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 import {
   WORLD_CHANNEL_PRESETS_V65,
   drawWorldClassAtmosphereV65,
@@ -2351,6 +2352,14 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
             {timestampsCopied ? "✅ تم النسخ" : isEn ? "📋 Copy Timestamps" : "📋 توقيتات يوتيوب"}
           </button>
         </div>
+
+        <ViralPublishPackModalV68
+          isEn={isEn}
+          adLang={adLang}
+          scriptText={scriptText}
+          sceneTitle={scenes[0]?.headline || ""}
+          channelHandle={channelHandle}
+        />
 
         {exporting && (
           <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">

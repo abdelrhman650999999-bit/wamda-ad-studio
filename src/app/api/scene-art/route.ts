@@ -263,7 +263,7 @@ export async function POST(req: NextRequest) {
 
     let imgPrompt = "";
     if (mode === "whiteboard") {
-      imgPrompt = `Minimalist hand-drawn black ink whiteboard sketch illustration on pure solid white #FFFFFF background, subtle warm amber and blue marker accents, clean After Skool editorial doodle style, NO text, NO letters, NO numbers, depicting: ${concept.visual}`;
+      imgPrompt = `Pure flat 2D black-ink marker line-art whiteboard vector drawing on a 100% solid pure white #FFFFFF background, crisp uniform black outlines with minimal clean blue or amber marker highlights, VideoScribe educational icon-illustration style, clearly recognizable everyday subject (people, devices, tools, roads, cars, objects), strictly NO abstract splatters, NO brown muddy watercolor blobs, NO background clutter, NO text, NO letters, NO numbers, depicting: ${concept.visual}`;
     } else if (mode === "engraved4k") {
       imgPrompt = `4K Ultra-HD museum-grade fine intaglio engraved illustration and sculpted bas-relief artwork, intricate gold leaf etching and deep carved obsidian-and-marble relief texture, dramatic chiaroscuro gallery lighting, razor-sharp engraved cross-hatching details, NO text, NO letters, NO words, depicting: ${concept.visual}`;
     } else if (mode === "ultra4k") {

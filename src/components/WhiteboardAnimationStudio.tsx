@@ -38,6 +38,7 @@ import {
 } from "../lib/cinemaUpgradesV51";
 import { consumePendingStudioScript, loadBrandBrain } from "../lib/brandBrain";
 import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
+import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 import {
   WORLD_CHANNEL_PRESETS_V65,
   drawWorldClassAtmosphereV65,
@@ -404,6 +405,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
   const [worldPreset, setWorldPreset] = useState<WorldChannelPresetV65>("dahih_aj");
   const [ratio, setRatio] = useState<"16:9" | "9:16">("16:9");
   const [showHand, setShowHand] = useState(true);
+  const [preferVectorDoodles, setPreferVectorDoodles] = useState(true);
   const [subtitlesOn, setSubtitlesOn] = useState(true);
   const [transitionStyle, setTransitionStyle] = useState<TransitionStyleKey>("auto");
   const [captionStyle, setCaptionStyle] = useState<CaptionStyleKey>("hormozi");
@@ -415,6 +417,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
   const generateAllWhiteboardArt = async () => {
     if (generatingSceneArt || scenes.length === 0) return;
     setGeneratingSceneArt(true);
+    setPreferVectorDoodles(false);
     let doneCount = 0;
     let lastEngine = "";
     for (let i = 0; i < scenes.length; i++) {
@@ -1030,7 +1033,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
 
     // Optional AI Art / Pinned Polaroid Photo with V56 Progressive Pen-Reveal + Watercolor Wash!
     const pinnedImg = pinnedImgPre;
-    if (pinnedImg && pinnedImg.complete && pinnedImg.naturalWidth > 0) {
+    if (!preferVectorDoodles && pinnedImg && pinnedImg.complete && pinnedImg.naturalWidth > 0) {
       const artRes = drawAiArtWithPenReveal(
         ctx,
         pinnedImg,
@@ -1776,6 +1779,30 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
 
       {/* 4 BOARD SURFACES + SCENE EDITOR */}
       <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3">
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setPreferVectorDoodles(true)}
+            className={`py-2 px-2 rounded-xl text-[10px] font-black border transition ${
+              preferVectorDoodles
+                ? "bg-amber-500/25 border-amber-400 text-white shadow"
+                : "bg-white/5 border-white/10 text-white/70"
+            }`}
+          >
+            ✏️ {isEn ? "Hand-Drawn Vectors (33)" : "رسومات اليد الفيكتور (33 رسمة)"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPreferVectorDoodles(false)}
+            className={`py-2 px-2 rounded-xl text-[10px] font-black border transition ${
+              !preferVectorDoodles
+                ? "bg-sky-500/25 border-sky-400 text-white shadow"
+                : "bg-white/5 border-white/10 text-white/70"
+            }`}
+          >
+            🎨 {isEn ? "Crisp AI Ink Sketches" : "رسومات AI حبر نظيف"}
+          </button>
+        </div>
         <div className="space-y-1.5">
           <div className="text-[11px] font-black text-emerald-300">
             {isEn ? "🌍 World-Class Channel Engine (V65)" : "🌍 محرك القنوات العالمية V65 (كورتسجيزاجت • فوكس • الدحيح • تيد إيد)"}
@@ -2151,6 +2178,14 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
             {timestampsCopied ? "✅ تم النسخ" : isEn ? "📋 Timestamps" : "📋 توقيتات يوتيوب"}
           </button>
         </div>
+
+        <ViralPublishPackModalV68
+          isEn={isEn}
+          adLang={adLang}
+          scriptText={scriptText}
+          sceneTitle={scenes[0]?.title || ""}
+          channelHandle={channelHandle}
+        />
 
         {exporting && (
           <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">

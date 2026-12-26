@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v67-ultra-human-studio-voice-pro";
+const CACHE_NAME = "wamda-pro-v68-viral-pack-crisp-whiteboard-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

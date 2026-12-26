@@ -10,6 +10,7 @@ import {
 } from "./quranReelsPresetsV78";
 import type { QuranFrameStyleV79, QuranTextPosV79 } from "./quranProToolsV79";
 import type { QuranColorGradeV80 } from "./quranSupremeV80";
+import type { QuranCameraMotionV83 } from "./quranInfinityV83";
 
 export type QuranBackdropIdV77 =
   | "starry_night"
@@ -31,7 +32,11 @@ export type QuranBackdropIdV77 =
   | "snowy_night"
   | "autumn_forest"
   | "deep_emerald_velvet"
-  | "sunset_sea";
+  | "sunset_sea"
+  | "aqsa_golden_dome"
+  | "waterfall_mist"
+  | "midnight_crescent"
+  | "royal_marble_gold";
 
 export type QuranTextStyleIdV77 =
   | "golden_silk"
@@ -289,6 +294,50 @@ export const QURAN_BACKDROPS_V77: QuranBackdropMetaV77[] = [
     textSub: "#fde68a",
     isLight: false,
   },
+  {
+    id: "aqsa_golden_dome",
+    icon: "🕌",
+    ar: "قبة الصخرة والقدس الذهبية",
+    en: "Al-Aqsa Golden Dome",
+    accent: "#f5c76b",
+    accentSoft: "rgba(245,199,107,0.26)",
+    textPrimary: "#ffffff",
+    textSub: "#fef08a",
+    isLight: false,
+  },
+  {
+    id: "waterfall_mist",
+    icon: "💧",
+    ar: "شلال الجنة والضباب الأبيض",
+    en: "Paradise Waterfall Mist",
+    accent: "#5eead4",
+    accentSoft: "rgba(94,234,212,0.22)",
+    textPrimary: "#f0fdfa",
+    textSub: "#ccfbf1",
+    isLight: false,
+  },
+  {
+    id: "midnight_crescent",
+    icon: "🌙",
+    ar: "هلال ليلة القدر المضيء",
+    en: "Laylat Al-Qadr Crescent",
+    accent: "#fde047",
+    accentSoft: "rgba(253,224,71,0.24)",
+    textPrimary: "#ffffff",
+    textSub: "#fef9c3",
+    isLight: false,
+  },
+  {
+    id: "royal_marble_gold",
+    icon: "🏛️",
+    ar: "رخام الحرم الأبيض والذهبي",
+    en: "Makkah White Marble Gold",
+    accent: "#a16207",
+    accentSoft: "rgba(161,98,7,0.16)",
+    textPrimary: "#111827",
+    textSub: "#4b5563",
+    isLight: true,
+  },
 ];
 
 export const QURAN_TEXT_STYLES_V77: QuranTextStyleMetaV77[] = [
@@ -479,6 +528,22 @@ export function drawAnimatedQuranBackdropV77(
     g.addColorStop(0.48, "#6d2932");
     g.addColorStop(0.76, "#b45309");
     g.addColorStop(1, "#0c1f33");
+  } else if (backdropId === "aqsa_golden_dome") {
+    g.addColorStop(0, "#0b1120");
+    g.addColorStop(0.55, "#1e293b");
+    g.addColorStop(1, "#451a03");
+  } else if (backdropId === "waterfall_mist") {
+    g.addColorStop(0, "#021818");
+    g.addColorStop(0.55, "#063b3b");
+    g.addColorStop(1, "#0d5952");
+  } else if (backdropId === "midnight_crescent") {
+    g.addColorStop(0, "#020617");
+    g.addColorStop(0.55, "#0f172a");
+    g.addColorStop(1, "#1e1b4b");
+  } else if (backdropId === "royal_marble_gold") {
+    g.addColorStop(0, "#ffffff");
+    g.addColorStop(0.55, "#f8fafc");
+    g.addColorStop(1, "#f1e8d6");
   } else {
     g.addColorStop(0, "#fbf6ea");
     g.addColorStop(1, "#ede0c2");
@@ -864,6 +929,69 @@ export function drawAnimatedQuranBackdropV77(
       ctx.fillStyle = "rgba(253,224,71,0.24)";
       ctx.fillRect(W / 2 - rw / 2 + Math.sin(globalSec * 2 + r) * 8, ry, rw, 3);
     }
+  } else if (backdropId === "aqsa_golden_dome") {
+    // Golden dome horizon glow + silhouette + floating olive-gold motes
+    const ag = ctx.createRadialGradient(W / 2, H * 0.84, 15, W / 2, H * 0.84, W * 0.55);
+    ag.addColorStop(0, "rgba(245,199,107,0.38)");
+    ag.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = ag;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(217,119,6,0.34)";
+    ctx.beginPath();
+    ctx.arc(W / 2, H * 0.92, Math.min(W, H) * 0.25, Math.PI, 0);
+    ctx.fill();
+    for (let i = 0; i < 20; i++) {
+      const px = ((i * 157 + Math.sin(globalSec * 0.5 + i) * 24) % W + W) % W;
+      const py = ((i * 109 - globalSec * (14 + (i % 3) * 6)) % H + H) % H;
+      ctx.fillStyle = "#fde68a";
+      ctx.globalAlpha = 0.22 + 0.25 * Math.abs(Math.sin(globalSec + i));
+      ctx.beginPath();
+      ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (backdropId === "waterfall_mist") {
+    // Cascading luminous waterfall streams + rising white mist
+    for (let s = 0; s < 26; s++) {
+      const sx = W * 0.12 + (s / 25) * W * 0.76;
+      const sy = ((s * 97 + globalSec * (110 + (s % 4) * 30)) % (H + 140)) - 70;
+      const sg = ctx.createLinearGradient(sx, sy - 80, sx, sy);
+      sg.addColorStop(0, "rgba(204,251,241,0)");
+      sg.addColorStop(1, "rgba(204,251,241,0.22)");
+      ctx.strokeStyle = sg;
+      ctx.lineWidth = 2 + (s % 3);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 80);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+    }
+  } else if (backdropId === "midnight_crescent") {
+    // Grand glowing Laylat Al-Qadr crescent moon + quiet peace beams
+    const cx = W * 0.76;
+    const cy = H * 0.18;
+    const rM = Math.min(W, H) * 0.085;
+    const cg = ctx.createRadialGradient(cx, cy, rM * 0.4, cx, cy, rM * 3.6);
+    cg.addColorStop(0, "rgba(253,224,71,0.34)");
+    cg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = cg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#fef08a";
+    ctx.beginPath();
+    ctx.arc(cx, cy, rM, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#060c20";
+    ctx.beginPath();
+    ctx.arc(cx - rM * 0.34, cy - rM * 0.14, rM * 0.88, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (backdropId === "royal_marble_gold") {
+    // Subtle Makkah white marble diagonal gold veins + soft gliding sheen
+    ctx.strokeStyle = "rgba(180,130,40,0.12)";
+    ctx.lineWidth = 1.6;
+    for (let v = 0; v < 5; v++) {
+      ctx.beginPath();
+      ctx.moveTo(0, H * (0.15 + v * 0.18));
+      ctx.bezierCurveTo(W * 0.35, H * (0.2 + v * 0.16), W * 0.65, H * (0.1 + v * 0.19), W, H * (0.22 + v * 0.17));
+      ctx.stroke();
+    }
   }
 
   // Soft rising golden light motes for Makkah Gold, Kaaba Silk, Madinah
@@ -918,6 +1046,7 @@ export function renderQuranVerseStageV77(opts: {
   colorGrade?: QuranColorGradeV80;
   cinemaBars?: boolean;
   customLogoImg?: HTMLImageElement | null;
+  cameraMotion?: QuranCameraMotionV83;
 }): void {
   const { ctx, W, H, globalSec } = opts;
   const effectiveBackdrop = resolveMontageBackdropV78(
@@ -925,6 +1054,20 @@ export function renderQuranVerseStageV77(opts: {
     opts.autoMontage || "off",
     opts.totalProgress
   );
+  ctx.save();
+  const cam = opts.cameraMotion || "slow_zoom_in";
+  if (cam === "slow_zoom_in") {
+    const z = 1 + clamp01(opts.totalProgress) * 0.1 + Math.sin(globalSec * 0.15) * 0.015;
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(z, z);
+    ctx.translate(-W / 2, -H / 2);
+  } else if (cam === "gentle_drift") {
+    const dx = Math.sin(globalSec * 0.25) * (W * 0.028);
+    const dy = Math.cos(globalSec * 0.2) * (H * 0.014);
+    ctx.translate(W / 2 + dx, H / 2 + dy);
+    ctx.scale(1.07, 1.07);
+    ctx.translate(-W / 2, -H / 2);
+  }
   const meta = drawAnimatedQuranBackdropV77(
     ctx,
     W,
@@ -934,6 +1077,7 @@ export function renderQuranVerseStageV77(opts: {
     opts.customImg,
     opts.customVideo
   );
+  ctx.restore();
   const isWide = W >= H;
   const isSquare = W === H;
   const mushafFont = 'Amiri, "Traditional Arabic", "Scheherazade New", Georgia, serif';

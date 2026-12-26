@@ -52,6 +52,12 @@ import {
   QURAN_RUQYAH_SETS_V82,
   buildQuranSrtFileV82,
 } from "../lib/quranCosmosV82";
+import {
+  QURAN_CAMERA_MOTIONS_V83,
+  QURAN_DAILY_INSPIRATIONS_V83,
+  formatVerifiedVersesForCopyV83,
+  type QuranCameraMotionV83,
+} from "../lib/quranInfinityV83";
 
 type Props = {
   isEn: boolean;
@@ -206,6 +212,9 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
   const [showRuqyahBar, setShowRuqyahBar] = useState(false);
   const [versesPerSlide, setVersesPerSlide] = useState<1 | 2>(1);
   const [customLogoImg, setCustomLogoImg] = useState<HTMLImageElement | null>(null);
+  const [cameraMotion, setCameraMotion] = useState<QuranCameraMotionV83>("slow_zoom_in");
+  const [showMushafReader, setShowMushafReader] = useState(false);
+  const [ayahCopied, setAyahCopied] = useState(false);
   const [customImg, setCustomImg] = useState<HTMLImageElement | null>(null);
   const [customVideo, setCustomVideo] = useState<HTMLVideoElement | null>(null);
 
@@ -573,6 +582,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             colorGrade,
             cinemaBars,
             customLogoImg,
+            cameraMotion,
           });
         }
       }
@@ -750,6 +760,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           colorGrade,
           cinemaBars,
           customLogoImg,
+          cameraMotion,
         });
       };
 
@@ -1019,6 +1030,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           colorGrade,
           cinemaBars,
           customLogoImg,
+          cameraMotion,
         });
         const url = cv.toDataURL("image/png");
         const a = document.createElement("a");
@@ -1118,6 +1130,51 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
+  // V83: 1-Tap Blessed Daily Random Inspiration Loader
+  const triggerRandomInspirationV83 = () => {
+    const pick =
+      QURAN_DAILY_INSPIRATIONS_V83[
+        Math.floor(Math.random() * QURAN_DAILY_INSPIRATIONS_V83.length)
+      ];
+    if (!pick) return;
+    setSurahNum(pick.surah);
+    setFromAyah(pick.fromAyah);
+    setToAyah(pick.toAyah);
+    setBackdropId(pick.backdropId);
+    setTextStyle(pick.textStyle);
+    setColorGrade(pick.colorGrade);
+    selectVipByKeyword(pick.qariKeyword);
+    fetchVerifiedVerses(studioMode, pick.surah, pick.fromAyah, pick.toAyah, ayahReciter);
+  };
+
+  // V83: 1-Tap Copy Verified Uthmani Text + Tafsir (ZERO AI!)
+  const copyVerifiedAyahsV83 = () => {
+    if (verses.length === 0) return;
+    const txt = formatVerifiedVersesForCopyV83({
+      surahNameAr,
+      qariNameAr: activeQariDisplayName,
+      verses,
+      includeTafsir: subMode === "tafsir" || subMode === "both",
+      channelHandle: cleanHandle,
+    });
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).catch(() => {});
+    }
+    setAyahCopied(true);
+    setTimeout(() => setAyahCopied(false), 2400);
+  };
+
+  const estDurationSec = (() => {
+    if (studioMode === "top100" && clipMode === "trim") {
+      return Math.max(5, clipEndSec - clipStartSec);
+    }
+    let words = 0;
+    for (let i = 0; i < verses.length; i++) {
+      words += Math.max(3, verses[i].textUthmani.split(/\s+/).length);
+    }
+    return Math.min(180, Math.max(5, Math.round(words * 0.62)));
+  })();
+
   return (
     <div className="rounded-3xl bg-gradient-to-br from-emerald-950/90 via-slate-950 to-amber-950/65 border border-amber-400/45 p-4 space-y-4 shadow-2xl">
       {/* Header */}
@@ -1126,8 +1183,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           <span>🛡️</span>
           <span>
             {isEn
-              ? "V82 COSMOS ULTRA • 20 Living BGs • 14 Styles • 30 Juz • Ruqyah • SRT Export • 100+ Qaris • Zero Music"
-              : "إصدار V82 الكون الخارق • 20 خلفية حية • 14 خط • 30 جزء • الرقية • ترجمة SRT • +100 قارئ • بدون موسيقى"}
+              ? "V83 INFINITY MAX • 24 Living BGs • 14 Styles • Cinema Camera • Mushaf Reader • 100+ Qaris • Zero Music"
+              : "إصدار V83 اللانهائي • 24 خلفية حية • 14 خط • كاميرا سينمائية • مصحف تفاعلي • +100 قارئ • بدون موسيقى"}
           </span>
         </div>
         <h2 className="text-base font-black text-white flex items-center gap-2">
@@ -1253,6 +1310,24 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             >
               📿 {isEn ? "Ruqyah" : "الرقية والتحصين"}
             </button>
+            <button
+              type="button"
+              onClick={() => setShowMushafReader(!showMushafReader)}
+              className={`rounded-full px-2 py-0.5 text-[9.5px] font-black border transition ${
+                showMushafReader
+                  ? "bg-amber-300 text-slate-950 border-amber-200"
+                  : "bg-white/10 text-amber-100 border-white/20"
+              }`}
+            >
+              📖 {isEn ? "Mushaf Reader" : "المصحف التفاعلي"}
+            </button>
+            <button
+              type="button"
+              onClick={triggerRandomInspirationV83}
+              className="rounded-full px-2.5 py-0.5 text-[9.5px] font-black bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 active:scale-95"
+            >
+              🎲 {isEn ? "Daily Inspiration" : "آية اليوم (إلهام فوري)"}
+            </button>
           </div>
         </div>
 
@@ -1357,6 +1432,40 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
               >
                 <div className="text-[10px] font-black text-white leading-snug">
                   {dua.icon} {isEn ? dua.titleEn : dua.titleAr}
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {showMushafReader && verses.length > 0 && (
+          <div className="max-h-48 overflow-y-auto space-y-1.5 pt-2 border-t border-amber-400/25">
+            <div className="flex items-center justify-between text-[10px] font-black text-amber-200">
+              <span>📖 {surahNameAr} — اضغط على أي آية للمعاينة الفورية:</span>
+              <button
+                type="button"
+                onClick={copyVerifiedAyahsV83}
+                className="rounded-lg bg-amber-400/20 border border-amber-400/40 px-2 py-0.5 text-[9.5px] text-amber-200"
+              >
+                {ayahCopied ? "✅ تم النسخ!" : "📋 نسخ النص العثماني"}
+              </button>
+            </div>
+            {verses.slice(0, 40).map((v, idx) => (
+              <button
+                key={v.numberInSurah}
+                type="button"
+                onClick={() => {
+                  setPreviewIdx(idx);
+                  if (studioMode === "ayah_sync" && previewPlaying) playAyahAt(idx, verses);
+                }}
+                className={`w-full text-right rounded-xl p-2 border transition ${
+                  previewIdx === idx
+                    ? "bg-amber-400/20 border-amber-300 text-white"
+                    : "bg-black/45 border-white/10 text-white/85 hover:border-amber-400/35"
+                }`}
+              >
+                <div className="text-sm leading-relaxed" style={{ fontFamily: 'Amiri, "Traditional Arabic", serif' }}>
+                  {v.textUthmani} <span className="text-amber-300 font-bold">﴿{toArabicIndicDigitsV76(v.numberInSurah)}﴾</span>
                 </div>
               </button>
             ))}
@@ -1824,6 +1933,35 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             </button>
           )}
         </div>
+
+        {/* V83: Cinema Camera Motion + Copy Verified Uthmani Text */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10">
+          <span className="text-[9.5px] font-black text-amber-200">
+            🎥 {isEn ? "Camera:" : "حركة الكاميرا:"}
+          </span>
+          {QURAN_CAMERA_MOTIONS_V83.map((cm) => (
+            <button
+              key={cm.id}
+              type="button"
+              onClick={() => setCameraMotion(cm.id)}
+              className={`rounded-lg px-2 py-0.5 text-[9.5px] font-bold border ${
+                cameraMotion === cm.id
+                  ? "bg-amber-400 text-slate-950 border-amber-300"
+                  : "bg-black/40 text-white/75 border-white/15"
+              }`}
+            >
+              {cm.icon} {isEn ? cm.en : cm.ar}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={copyVerifiedAyahsV83}
+            disabled={verses.length === 0}
+            className="rounded-lg bg-emerald-400/20 border border-emerald-400/45 px-2 py-0.5 text-[9.5px] font-black text-emerald-200 disabled:opacity-50"
+          >
+            {ayahCopied ? "✅ تم نسخ النص!" : "📋 نسخ الآيات والتفسير"}
+          </button>
+        </div>
       </div>
 
       {/* 5 Distinguished Calligraphy & Verse-Writing Styles */}
@@ -2166,6 +2304,15 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             ))}
           </div>
         )}
+
+        {/* V83: Smart Estimated Duration & Platform Fit Readiness Badge */}
+        <div className="w-full flex flex-wrap items-center justify-center gap-1.5 text-[9.5px] font-bold text-white/80">
+          <span className="rounded-full bg-white/10 px-2.5 py-0.5">⏱️ ~{estDurationSec}s</span>
+          <span className="rounded-full bg-amber-400/15 text-amber-200 px-2.5 py-0.5">⚡ {exportQuality} • {aspect}</span>
+          <span className="rounded-full bg-emerald-500/15 text-emerald-200 px-2.5 py-0.5">
+            {estDurationSec <= 30 ? "✅ واتساب + ريلز + تيك توك" : estDurationSec <= 60 ? "✅ ريلز + شورتس + تيك توك" : "✅ يوتيوب + تيك توك"}
+          </span>
+        </div>
 
         {/* Action Buttons */}
         <div className="w-full grid grid-cols-2 gap-2">

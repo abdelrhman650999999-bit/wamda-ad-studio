@@ -1,4 +1,12 @@
 "use client";
+import {
+  WORLD_CHANNEL_PRESETS_V65,
+  drawWorldClassAtmosphereV65,
+  drawLiveStatWidgetV65,
+  drawBroadcastLowerThirdV65,
+  drawWorldClassTransitionOverlayV65,
+  type WorldChannelPresetV65,
+} from "../lib/worldClassAnimEngineV65";
 import React, { useState, useRef, useEffect } from "react";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import {
@@ -511,6 +519,7 @@ export default function MotionGraphicsStudio({
   const [offer, setOffer] = useState(defaultOffer || (isEn ? "50% Off Today Only" : "خصم 50% لفترة محدودة"));
   const [goal, setGoal] = useState<MotionGoalKey>("sales");
   const [themeKey, setThemeKey] = useState<MotionThemeKey>("apple");
+  const [worldPreset, setWorldPreset] = useState<WorldChannelPresetV65>("apple_keynote");
   const [animKey, setAnimKey] = useState<MotionAnimKey>("slam");
   const [ratio, setRatio] = useState<MotionRatioKey>("9:16");
   const [quality, setQuality] = useState<"720p" | "1080p">("720p");
@@ -639,6 +648,7 @@ export default function MotionGraphicsStudio({
     bgGrad.addColorStop(1, theme.bg3);
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
+    drawWorldClassAtmosphereV65(ctx, W, H, globalTimeSec, localTime, worldPreset, theme.accent, theme.accent2, true);
 
     // 1B. V38 Scene Photo Cinema Background (if set to bgCinema)
     const mgPhoto = getMgImg(sc.photoDataUrl);
@@ -1003,6 +1013,16 @@ export default function MotionGraphicsStudio({
       ctx.fillStyle = theme.accent;
       ctx.fillRect(0, openH - 3, W, 3);
       ctx.fillRect(0, H - openH, W, 3);
+    }
+
+    // V65 World-Class Stat Widget, Broadcast Lower-Third & Transition
+    try {
+      const mgIsRtl = adLang === "ar";
+      drawLiveStatWidgetV65(ctx, W, H, localTime, `${sc.headline || ""} ${sc.subtext || ""} ${sc.statValue || ""}`, theme.accent, true, mgIsRtl);
+      drawBroadcastLowerThirdV65(ctx, W, H, localTime, scDur, scIdx, sceneList.length, sc.headline || "", worldPreset, theme.accent, true, mgIsRtl);
+      drawWorldClassTransitionOverlayV65(ctx, W, H, localTime, scIdx, worldPreset, theme.accent, theme.accent2);
+    } catch {
+      // ignore overlay errors
     }
 
     // 10. Bottom Kinetic Scene Counter Badge
@@ -1625,6 +1645,27 @@ export default function MotionGraphicsStudio({
           <h3 className="text-xs font-black text-white/85 mb-2">
             {isEn ? "🎨 6 Luxury Motion Templates" : "🎨 6 قوالب موشن جرافيك عالمية"}
           </h3>
+          <div className="mb-3 space-y-1.5">
+            <div className="text-[11px] font-black text-emerald-300">
+              {isEn ? "🌍 World-Class Channel Engine (V65)" : "🌍 محرك الموشن العالمي V65 (أبل • فوكس • كورتسجيزاجت • الدحيح)"}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {WORLD_CHANNEL_PRESETS_V65.map((pr) => (
+                <button
+                  key={pr.key}
+                  type="button"
+                  onClick={() => setWorldPreset(pr.key)}
+                  className={`py-2 px-2 rounded-xl text-[10px] font-black border transition ${
+                    worldPreset === pr.key
+                      ? "bg-emerald-500/25 border-emerald-400 text-white shadow"
+                      : "bg-white/5 border-white/10 text-white/70"
+                  }`}
+                >
+                  {pr.badge} {isEn ? pr.en : pr.ar}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {(Object.keys(MOTION_THEMES) as MotionThemeKey[]).map((k) => {
               const t = MOTION_THEMES[k];

@@ -46,6 +46,14 @@ import {
   drawMotionSceneBadgeV58,
 } from "../lib/motionUltraFxV58";
 import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
+import {
+  WORLD_CHANNEL_PRESETS_V65,
+  drawWorldClassAtmosphereV65,
+  drawLiveStatWidgetV65,
+  drawBroadcastLowerThirdV65,
+  drawWorldClassTransitionOverlayV65,
+  type WorldChannelPresetV65,
+} from "../lib/worldClassAnimEngineV65";
 
 type ChannelThemeKey =
   | "kurzgesagt"
@@ -446,6 +454,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
   );
   const [wordsPerScene, setWordsPerScene] = useState<number>(42);
   const [themeKey, setThemeKey] = useState<ChannelThemeKey>("kurzgesagt");
+  const [worldPreset, setWorldPreset] = useState<WorldChannelPresetV65>("kurzgesagt");
   const [ratio, setRatio] = useState<"16:9" | "9:16">("16:9");
   const [channelHandle, setChannelHandle] = useState("@MyMotionChannel");
 
@@ -1063,6 +1072,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
     ctx.globalAlpha = clamp01(enterP * 1.4) * exitP;
     applyCinemaCamera(ctx, W, H, localT, sDur, sIdx);
     drawMotionUltraBackdropV58(ctx, W, H, globalSec, th.accent, th.accent2);
+    drawWorldClassAtmosphereV65(ctx, W, H, globalSec, localT, worldPreset, th.accent, th.accent2, !th.isLight);
     applyCinematicTransition(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
     drawMotionSceneBadgeV58(ctx, W, H, sIdx, list.length, localT, th.accent);
     const slideOff = (1 - easeOutCubic(enterP)) * 28;
@@ -1365,6 +1375,9 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         for (let d = 0; d < list.length; d++) durs.push(Math.max(4, list[d].durationSec || 12));
         drawChapterProgressBar(ctx, W, H, globalSec, durs, sIdx, sc.headline || "", th.accent, false);
       }
+      drawLiveStatWidgetV65(ctx, W, H, localT, `${sc.headline || ""} ${sc.narration || ""}`, th.accent, !th.isLight, isRtl);
+      drawBroadcastLowerThirdV65(ctx, W, H, localT, sDur, sIdx, list.length, sc.headline || "", worldPreset, th.accent, !th.isLight, isRtl);
+      drawWorldClassTransitionOverlayV65(ctx, W, H, localT, sIdx, worldPreset, th.accent, th.accent2);
       drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, th.accent);
       drawViralFreeWatermarkV58(ctx, W, H, globalSec, Boolean(th.isLight));
     } catch {
@@ -1873,6 +1886,27 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
 
       {/* 6 YOUTUBE CHANNEL THEMES + SCENE EDITOR */}
       <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3">
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-black text-emerald-300">
+            {isEn ? "🌍 World-Class Channel Engine (V65)" : "🌍 ستايل أفضل قنوات العالم V65 (إحصائيات حية + انتقالات + إضاءة)"}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+            {WORLD_CHANNEL_PRESETS_V65.map((pr) => (
+              <button
+                key={pr.key}
+                type="button"
+                onClick={() => setWorldPreset(pr.key)}
+                className={`py-2 px-2 rounded-xl text-[10px] font-black border transition ${
+                  worldPreset === pr.key
+                    ? "bg-emerald-500/25 border-emerald-400 text-white shadow"
+                    : "bg-white/5 border-white/10 text-white/70"
+                }`}
+              >
+                {pr.badge} {isEn ? pr.en : pr.ar}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {(Object.keys(CHANNEL_THEMES) as ChannelThemeKey[]).map((k) => (
             <button

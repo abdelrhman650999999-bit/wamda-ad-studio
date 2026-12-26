@@ -38,6 +38,14 @@ import {
 import { consumePendingStudioScript, loadBrandBrain } from "../lib/brandBrain";
 import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
 import {
+  WORLD_CHANNEL_PRESETS_V65,
+  drawWorldClassAtmosphereV65,
+  drawLiveStatWidgetV65,
+  drawBroadcastLowerThirdV65,
+  drawWorldClassTransitionOverlayV65,
+  type WorldChannelPresetV65,
+} from "../lib/worldClassAnimEngineV65";
+import {
   extractMegaPdfPages,
   splitMegaBookIntoChunks,
   compressImageForOcr,
@@ -403,6 +411,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
   );
   const [wordsPerScene, setWordsPerScene] = useState(38);
   const [boardKey, setBoardKey] = useState<BoardThemeKey>("whiteboard");
+  const [worldPreset, setWorldPreset] = useState<WorldChannelPresetV65>("dahih_aj");
   const [ratio, setRatio] = useState<"16:9" | "9:16">("16:9");
   const [showHand, setShowHand] = useState(true);
   const [subtitlesOn, setSubtitlesOn] = useState(true);
@@ -935,6 +944,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, W - 10, H - 10);
     drawUltraStudioAtmosphere(ctx, W, H, globalSec, moodAccent, th.isDark, boardKey === "neonGlass");
+    drawWorldClassAtmosphereV65(ctx, W, H, globalSec, localT, worldPreset, moodAccent, th.highlight || "#38bdf8", th.isDark);
 
     // 2. Top Progress Bar + Channel Handle (Reels 9:16 Safe-Zone Margins!)
     const padX = Math.round(W * (isWide ? 0.05 : 0.075));
@@ -1214,6 +1224,9 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
         for (let d = 0; d < list.length; d++) durs.push(Math.max(4, list[d].durationSec || 12));
         drawChapterProgressBar(ctx, W, H, globalSec, durs, sIdx, sc.title || "", moodAccent, !th.isDark);
       }
+      drawLiveStatWidgetV65(ctx, W, H, localT, `${sc.title || ""} ${sc.narration || ""}`, moodAccent, th.isDark, isRtl);
+      drawBroadcastLowerThirdV65(ctx, W, H, localT, sDur, sIdx, list.length, sc.title || "", worldPreset, moodAccent, th.isDark, isRtl);
+      drawWorldClassTransitionOverlayV65(ctx, W, H, localT, sIdx, worldPreset, moodAccent, th.highlight || "#38bdf8");
       drawTransitionFlashOverlay(ctx, W, H, localT, sIdx, transitionStyle, moodAccent);
       drawViralFreeWatermarkV58(ctx, W, H, globalSec, !th.isDark);
     } catch {
@@ -1773,6 +1786,27 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
 
       {/* 4 BOARD SURFACES + SCENE EDITOR */}
       <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3">
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-black text-emerald-300">
+            {isEn ? "🌍 World-Class Channel Engine (V65)" : "🌍 محرك القنوات العالمية V65 (كورتسجيزاجت • فوكس • الدحيح • تيد إيد)"}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+            {WORLD_CHANNEL_PRESETS_V65.map((pr) => (
+              <button
+                key={pr.key}
+                type="button"
+                onClick={() => setWorldPreset(pr.key)}
+                className={`py-2 px-2 rounded-xl text-[10px] font-black border transition ${
+                  worldPreset === pr.key
+                    ? "bg-emerald-500/25 border-emerald-400 text-white shadow"
+                    : "bg-white/5 border-white/10 text-white/70"
+                }`}
+              >
+                {pr.badge} {isEn ? pr.en : pr.ar}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           {(Object.keys(BOARD_THEMES) as BoardThemeKey[]).map((k) => (
             <button

@@ -68,6 +68,48 @@ function getVipRank(name: string): number {
 export async function GET(req: NextRequest) {
   const action = req.nextUrl.searchParams.get("action") || "";
 
+  // V80: Official Verified Quran Search across all 6,236 Ayahs (ZERO AI!)
+  if (action === "search") {
+    const q = (req.nextUrl.searchParams.get("q") || "").trim();
+    if (!q || q.length < 2) {
+      return NextResponse.json({ matches: [] });
+    }
+    try {
+      const apiUrl = `https://api.alquran.cloud/v1/search/${encodeURIComponent(q)}/all/quran-simple-clean`;
+      const res = await fetch(apiUrl, {
+        headers: { "User-Agent": "WamdaQuranStudio/80.0" },
+        next: { revalidate: 3600 },
+      });
+      if (!res.ok) {
+        return NextResponse.json({ matches: [] });
+      }
+      const json = await res.json();
+      const rawMatches = json && json.data && Array.isArray(json.data.matches) ? json.data.matches : [];
+      const matches: Array<{
+        surahNumber: number;
+        surahNameAr: string;
+        numberInSurah: number;
+        text: string;
+      }> = [];
+      for (let i = 0; i < Math.min(20, rawMatches.length); i++) {
+        const m = rawMatches[i];
+        const sNum = Number(m && m.surah ? m.surah.number : 0);
+        const aNum = Number(m ? m.numberInSurah : 0);
+        if (sNum >= 1 && sNum <= 114 && aNum >= 1) {
+          matches.push({
+            surahNumber: sNum,
+            surahNameAr: String((m.surah && m.surah.name) || ""),
+            numberInSurah: aNum,
+            text: String(m.text || "").slice(0, 140),
+          });
+        }
+      }
+      return NextResponse.json({ matches, count: rawMatches.length });
+    } catch {
+      return NextResponse.json({ matches: [] });
+    }
+  }
+
   if (action === "reciters") {
     try {
       const res = await fetch("https://www.mp3quran.net/api/v3/reciters?language=ar", {

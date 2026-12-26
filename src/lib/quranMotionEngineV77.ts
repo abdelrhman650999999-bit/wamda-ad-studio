@@ -9,6 +9,7 @@ import {
   type QuranVisualizerStyleV78,
 } from "./quranReelsPresetsV78";
 import type { QuranFrameStyleV79, QuranTextPosV79 } from "./quranProToolsV79";
+import type { QuranColorGradeV80 } from "./quranSupremeV80";
 
 export type QuranBackdropIdV77 =
   | "starry_night"
@@ -644,6 +645,8 @@ export function renderQuranVerseStageV77(opts: {
   textPos?: QuranTextPosV79; // top | center | bottom
   frameStyle?: QuranFrameStyleV79; // ornate | minimal | none
   subTextSecond?: string; // optional English line when Dual Tafsir + English is active
+  colorGrade?: QuranColorGradeV80;
+  cinemaBars?: boolean;
 }): void {
   const { ctx, W, H, globalSec } = opts;
   const effectiveBackdrop = resolveMontageBackdropV78(
@@ -1159,4 +1162,43 @@ export function renderQuranVerseStageV77(opts: {
   drawRoundedBox(ctx, pad * 2, barY, Math.max(4, barW * clamp01(opts.totalProgress)), 4, 2);
   ctx.fill();
   ctx.restore();
+
+  // V80: Cinema Color Grading Overlay (Pure Canvas2D Atmospheric Tint)
+  const grade = opts.colorGrade || "natural";
+  if (grade !== "natural") {
+    ctx.save();
+    if (grade === "golden_hour") {
+      const gg = ctx.createLinearGradient(0, 0, W, H);
+      gg.addColorStop(0, "rgba(245,158,11,0.12)");
+      gg.addColorStop(1, "rgba(180,83,9,0.10)");
+      ctx.fillStyle = gg;
+      ctx.fillRect(0, 0, W, H);
+    } else if (grade === "midnight_cinema") {
+      const mg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.72);
+      mg.addColorStop(0, "rgba(15,23,42,0)");
+      mg.addColorStop(1, "rgba(2,6,23,0.44)");
+      ctx.fillStyle = mg;
+      ctx.fillRect(0, 0, W, H);
+    } else if (grade === "royal_emerald") {
+      const eg = ctx.createLinearGradient(0, 0, 0, H);
+      eg.addColorStop(0, "rgba(16,185,129,0.11)");
+      eg.addColorStop(1, "rgba(6,78,59,0.14)");
+      ctx.fillStyle = eg;
+      ctx.fillRect(0, 0, W, H);
+    } else if (grade === "vintage_mushaf") {
+      ctx.fillStyle = "rgba(161,98,7,0.12)";
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+
+  // V80: Optional Cinema Film Letterbox Bars (21:9 Film Look)
+  if (opts.cinemaBars) {
+    const barH = Math.round(H * 0.055);
+    ctx.save();
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, W, barH);
+    ctx.fillRect(0, H - barH, W, barH);
+    ctx.restore();
+  }
 }

@@ -54,8 +54,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V79 HOLY QURAN LEGENDARY PRO • Zero Music"
-                : "إصدار V79 الأسطوري (12 خلفية + 10 خطوط + 16 قالب ريلز + 100+ قارئ) • بدون موسيقى"}
+                ? "V80 HOLY QURAN SUPREME TITAN • Zero Music"
+                : "إصدار V80 الخارق (بحث 6,236 آية + 1080p + 12 خلفية + 10 خطوط + 100+ قارئ) • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">
@@ -138,7 +138,7 @@ export default function QuickStartHubV58({
           <div className="flex items-center justify-between">
             <span className="text-base">🎞️</span>
             <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
-              V79 LEGEND
+              V80 TITAN
             </span>
           </div>
           <div className="text-[11px] font-black text-white mt-0.5">

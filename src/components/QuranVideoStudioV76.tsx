@@ -31,6 +31,15 @@ import {
   type QuranFrameStyleV79,
   type QuranTextPosV79,
 } from "../lib/quranProToolsV79";
+import {
+  QURAN_COLOR_GRADES_V80,
+  QURAN_TOPIC_CHIPS_V80,
+  QURAN_WEEKLY_PLAN_V80,
+  enhanceQariVoiceBufferV80,
+  type QuranColorGradeV80,
+  type QuranQualityV80,
+  type QuranWeeklyDayV80,
+} from "../lib/quranSupremeV80";
 
 type Props = {
   isEn: boolean;
@@ -63,7 +72,12 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-function getDimensions(aspect: AspectKey): { W: number; H: number } {
+function getDimensions(aspect: AspectKey, quality: QuranQualityV80 = "720p"): { W: number; H: number } {
+  if (quality === "1080p") {
+    if (aspect === "16:9") return { W: 1920, H: 1080 };
+    if (aspect === "1:1") return { W: 1080, H: 1080 };
+    return { W: 1080, H: 1920 };
+  }
   if (aspect === "16:9") return { W: 1280, H: 720 };
   if (aspect === "1:1") return { W: 1080, H: 1080 };
   return { W: 720, H: 1280 };
@@ -159,6 +173,20 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
   const [basmalahOffsetSec, setBasmalahOffsetSec] = useState(0);
   const [favQariIds, setFavQariIds] = useState<number[]>([]);
   const [captionCopied, setCaptionCopied] = useState(false);
+  const [colorGrade, setColorGrade] = useState<QuranColorGradeV80>("natural");
+  const [cinemaBars, setCinemaBars] = useState(false);
+  const [exportQuality, setExportQuality] = useState<QuranQualityV80>("720p");
+  const [studioVoiceEq, setStudioVoiceEq] = useState(true);
+  const [quranSearchQuery, setQuranSearchQuery] = useState("");
+  const [searchingQuran, setSearchingQuran] = useState(false);
+  const [quranSearchResults, setQuranSearchResults] = useState<Array<{
+    surahNumber: number;
+    surahNameAr: string;
+    numberInSurah: number;
+    text: string;
+  }>>([]);
+  const [showWeeklyPlan, setShowWeeklyPlan] = useState(false);
+  const [carouselBusy, setCarouselBusy] = useState(false);
   const [customImg, setCustomImg] = useState<HTMLImageElement | null>(null);
   const [customVideo, setCustomVideo] = useState<HTMLVideoElement | null>(null);
 
@@ -513,6 +541,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             fontScale,
             textPos,
             frameStyle,
+            colorGrade,
+            cinemaBars,
           });
         }
       }
@@ -593,7 +623,18 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
         totalDur = Math.max(2.5, cursor + 0.3);
       }
 
-      const { W, H } = getDimensions(aspect);
+      if (studioVoiceEq && voiceClips.length > 0) {
+        setExportStatus(
+          isEn
+            ? "🎙️ Mastering pure Qari vocal clarity (Zero Music)..."
+            : "🎙️ جاري تنقية وتحسين وضوح صوت القارئ (بدون أي موسيقى)..."
+        );
+        for (let vi = 0; vi < voiceClips.length; vi++) {
+          voiceClips[vi].buf = await enhanceQariVoiceBufferV80(voiceClips[vi].buf);
+        }
+      }
+
+      const { W, H } = getDimensions(aspect, exportQuality);
       const outCv = document.createElement("canvas");
       outCv.width = W;
       outCv.height = H;
@@ -670,6 +711,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           fontScale,
           textPos,
           frameStyle,
+          colorGrade,
+          cinemaBars,
         });
       };
 
@@ -854,6 +897,104 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
   const allViralTemplates = QURAN_VIRAL_TEMPLATES_V78.concat(QURAN_EXTRA_TEMPLATES_V79);
   const favRecitersList = topReciters.filter((r) => favQariIds.indexOf(r.id) !== -1);
 
+  // V80: Official 6,236-Ayah Verified Quran Search (ZERO AI!)
+  const runQuranSearchV80 = async (overrideQ?: string) => {
+    const q = (typeof overrideQ === "string" ? overrideQ : quranSearchQuery).trim();
+    if (!q || q.length < 2) return;
+    setQuranSearchQuery(q);
+    setSearchingQuran(true);
+    try {
+      const res = await fetch("/api/quran-studio?action=search&q=" + encodeURIComponent(q));
+      const data = await res.json();
+      setQuranSearchResults(Array.isArray(data.matches) ? data.matches : []);
+    } catch {
+      setQuranSearchResults([]);
+    } finally {
+      setSearchingQuran(false);
+    }
+  };
+
+  // V80: 1-Tap Weekly Channel Planner Loader
+  const applyWeeklyDayV80 = (day: QuranWeeklyDayV80) => {
+    setSurahNum(day.surah);
+    setFromAyah(day.fromAyah);
+    setToAyah(day.toAyah);
+    setBackdropId(day.backdropId);
+    setTextStyle(day.textStyle);
+    setAutoMontage(day.autoMontage);
+    setVisualizerStyle(day.visualizer);
+    setColorGrade(day.colorGrade);
+    setAyahReciter(day.ayahReciterFallback);
+    selectVipByKeyword(day.qariKeyword);
+    fetchVerifiedVerses(studioMode, day.surah, day.fromAyah, day.toAyah, day.ayahReciterFallback);
+  };
+
+  // V80: 1-Tap 3-Slide Quran Carousel PNG Pack (Cover + Verified Ayah + Authentic Tafsir)
+  const exportQuranCarousel3SlidesV80 = () => {
+    if (verses.length === 0 || carouselBusy) return;
+    setCarouselBusy(true);
+    try {
+      const { W, H } = getDimensions(aspect, "1080p");
+      const cv = document.createElement("canvas");
+      cv.width = W;
+      cv.height = H;
+      const ctx = cv.getContext("2d");
+      if (!ctx) return;
+      const v0 = verses[previewIdx] || verses[0];
+
+      const slides: Array<{ name: string; intro: number; outro: number; sub: string }> = [
+        { name: `wamda-quran-slide1-cover-s${surahNum}.png`, intro: 0.5, outro: 0, sub: "" },
+        { name: `wamda-quran-slide2-ayah-s${surahNum}-a${v0.numberInSurah}.png`, intro: 0, outro: 0, sub: "" },
+        { name: `wamda-quran-slide3-tafsir-s${surahNum}-a${v0.numberInSurah}.png`, intro: 0, outro: 0, sub: v0.tafsirMuyassar || v0.translationEn },
+      ];
+
+      for (let i = 0; i < slides.length; i++) {
+        const sl = slides[i];
+        renderQuranVerseStageV77({
+          ctx,
+          W,
+          H,
+          globalSec: 2.5 + i * 3,
+          backdropId,
+          textStyle,
+          surahNameAr,
+          qariNameAr: activeQariDisplayName,
+          channelHandle: cleanHandle,
+          showHandle,
+          verseNumber: v0.numberInSurah,
+          verseTextUthmani: v0.textUthmani,
+          subText: sl.sub,
+          subIsRtl: true,
+          localT: 3.5,
+          verseDur: 8,
+          totalProgress: (i + 1) / 3,
+          customImg,
+          customVideo,
+          autoMontage,
+          visualizerStyle,
+          voiceLevel: 0.6,
+          surahNumber: surahNum,
+          introOverlayProgress: sl.intro,
+          outroOverlayProgress: sl.outro,
+          fontScale,
+          textPos,
+          frameStyle,
+          colorGrade,
+          cinemaBars,
+        });
+        const url = cv.toDataURL("image/png");
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = sl.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+    } finally {
+      setTimeout(() => setCarouselBusy(false), 600);
+    }
+  };
+
   return (
     <div className="rounded-3xl bg-gradient-to-br from-emerald-950/90 via-slate-950 to-amber-950/65 border border-amber-400/45 p-4 space-y-4 shadow-2xl">
       {/* Header */}
@@ -862,8 +1003,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           <span>🛡️</span>
           <span>
             {isEn
-              ? "V79 LEGENDARY • 100+ Qaris • 12 Animated BGs • 10 Calligraphy Styles • 16 Viral Reels • Zero Music"
-              : "إصدار V79 الأسطوري • +100 قارئ • 12 خلفية متحركة • 10 طرق كتابة • 16 قالب ريلز • بدون موسيقى"}
+              ? "V80 SUPREME TITAN • 6,236-Ayah Search • 100+ Qaris • 1080p HD • 12 BGs • 10 Styles • Zero Music"
+              : "إصدار V80 الخارق • بحث في 6,236 آية • +100 قارئ • 1080p فائق • 12 خلفية و10 خطوط • بدون موسيقى"}
           </span>
         </div>
         <h2 className="text-base font-black text-white flex items-center gap-2">
@@ -919,6 +1060,107 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             {isEn ? "Pick exact Ayah range (1-20 Ayahs)" : "اختار من آية إلى آية بتزامن صوتي 100%"}
           </div>
         </button>
+      </div>
+
+      {/* V80: Official Verified Search Across All 6,236 Ayahs + 7-Day Channel Planner */}
+      <div className="rounded-2xl bg-black/45 border border-emerald-400/30 p-3 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-[10.5px] font-black text-emerald-300">
+            🔍 {isEn ? "Search All 6,236 Verified Ayahs by Word or Topic:" : "ابحث في المصحف كاملاً (6,236 آية) بأي كلمة أو موضوع:"}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowWeeklyPlan(!showWeeklyPlan)}
+            className={`rounded-full px-2.5 py-0.5 text-[9.5px] font-black border transition ${
+              showWeeklyPlan
+                ? "bg-amber-400 text-slate-950 border-amber-300"
+                : "bg-amber-400/15 text-amber-200 border-amber-400/40"
+            }`}
+          >
+            📅 {isEn ? "7-Day Quran Plan" : "مصنع الأسبوع (7 ريلز)"}
+          </button>
+        </div>
+
+        <div className="flex gap-1.5">
+          <input
+            type="text"
+            value={quranSearchQuery}
+            onChange={(e) => setQuranSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") runQuranSearchV80();
+            }}
+            placeholder={isEn ? "Type an Arabic word (e.g. الصبر, الرزق)..." : "اكتب كلمة من آية أو موضوع (مثلاً: الصبر، الرزق، تطمئن)..."}
+            className="flex-1 rounded-xl bg-black/55 border border-white/15 px-3 py-1.5 text-xs text-white outline-none"
+          />
+          <button
+            type="button"
+            disabled={searchingQuran}
+            onClick={() => runQuranSearchV80()}
+            className="rounded-xl bg-emerald-400 px-3 py-1.5 text-xs font-black text-slate-950 active:scale-95 disabled:opacity-50"
+          >
+            {searchingQuran ? "⏳" : isEn ? "Search" : "بحث"}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-1">
+          {QURAN_TOPIC_CHIPS_V80.map((tp) => (
+            <button
+              key={tp.query}
+              type="button"
+              onClick={() => runQuranSearchV80(tp.query)}
+              className="rounded-full bg-white/10 border border-white/15 px-2.5 py-0.5 text-[9.5px] font-bold text-emerald-100 hover:bg-emerald-400/20"
+            >
+              {tp.icon} {isEn ? tp.en : tp.ar}
+            </button>
+          ))}
+        </div>
+
+        {quranSearchResults.length > 0 && (
+          <div className="max-h-36 overflow-y-auto space-y-1 pt-1 border-t border-white/10">
+            {quranSearchResults.map((m, i) => (
+              <button
+                key={`${m.surahNumber}-${m.numberInSurah}-${i}`}
+                type="button"
+                onClick={() => {
+                  const sMeta = SURAH_LIST_V76[m.surahNumber - 1] || SURAH_LIST_V76[0];
+                  const endA = Math.min(sMeta.ayahs, m.numberInSurah + 2);
+                  setSurahNum(m.surahNumber);
+                  setFromAyah(m.numberInSurah);
+                  setToAyah(endA);
+                  setQuranSearchResults([]);
+                  fetchVerifiedVerses(studioMode, m.surahNumber, m.numberInSurah, endA, ayahReciter);
+                }}
+                className="w-full text-right rounded-xl bg-black/50 hover:bg-emerald-500/20 border border-white/10 px-2.5 py-1.5 transition"
+              >
+                <div className="text-[10px] font-black text-amber-300">
+                  📖 {m.surahNameAr} • الآية {toArabicIndicDigitsV76(m.numberInSurah)}
+                </div>
+                <div className="text-[10.5px] text-white/90 truncate">{m.text}</div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {showWeeklyPlan && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-2 border-t border-white/10">
+            {QURAN_WEEKLY_PLAN_V80.map((day) => (
+              <button
+                key={day.dayEn}
+                type="button"
+                onClick={() => applyWeeklyDayV80(day)}
+                className="rounded-xl bg-gradient-to-br from-amber-400/15 to-emerald-500/15 border border-amber-400/35 p-2 text-right hover:border-amber-300 active:scale-95"
+              >
+                <div className="text-[10px] font-black text-amber-300">
+                  📅 {isEn ? day.dayEn : day.dayAr}
+                </div>
+                <div className="text-[10.5px] font-black text-white leading-tight">
+                  {isEn ? day.themeEn : day.themeAr}
+                </div>
+                <div className="text-[9px] text-emerald-200 font-bold">🎙️ {day.qariKeyword}</div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* V78: 1-Tap Viral Quran Reels Templates */}
@@ -1496,6 +1738,51 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
 
           <button
             type="button"
+            onClick={() => setCinemaBars(!cinemaBars)}
+            className={`rounded-xl px-2 py-1 text-[9.5px] font-bold border ${
+              cinemaBars
+                ? "bg-amber-400/20 border-amber-400/50 text-amber-100"
+                : "bg-black/40 border-white/15 text-white/55"
+            }`}
+          >
+            🎞️ {isEn ? "Cinema Bars" : "أشرطة السينما"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStudioVoiceEq(!studioVoiceEq)}
+            className={`rounded-xl px-2 py-1 text-[9.5px] font-bold border ${
+              studioVoiceEq
+                ? "bg-emerald-400/20 border-emerald-400/50 text-emerald-100"
+                : "bg-black/40 border-white/15 text-white/55"
+            }`}
+          >
+            🎙️ {isEn ? "Pure Voice Clarity" : "نقاء صوت القارئ HD"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setExportQuality(exportQuality === "720p" ? "1080p" : "720p")}
+            className={`rounded-xl px-2.5 py-1 text-[9.5px] font-black border ${
+              exportQuality === "1080p"
+                ? "bg-amber-400 text-slate-950 border-amber-300"
+                : "bg-black/40 text-amber-200 border-amber-400/35"
+            }`}
+          >
+            ⚡ {exportQuality === "1080p" ? "1080p Full HD" : "720p سريع"}
+          </button>
+
+          <button
+            type="button"
+            disabled={verses.length === 0 || carouselBusy}
+            onClick={exportQuranCarousel3SlidesV80}
+            className="rounded-xl bg-teal-400/20 border border-teal-400/50 px-2.5 py-1 text-[9.5px] font-black text-teal-200 active:scale-95 disabled:opacity-50"
+          >
+            📸 {carouselBusy ? "⏳" : isEn ? "3-Slide Carousel PNG" : "تصدير 3 كروت PNG"}
+          </button>
+
+          <button
+            type="button"
             onClick={copyPublishCaption}
             className="rounded-xl bg-amber-400/20 border border-amber-400/50 px-2.5 py-1 text-[9.5px] font-black text-amber-200 active:scale-95"
           >
@@ -1503,6 +1790,27 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
               ? isEn ? "✅ Caption Copied!" : "✅ تم نسخ الوصف والهاشتاجات!"
               : isEn ? "📋 Copy Viral Caption" : "📋 نسخ وصف وهاشتاجات النشر"}
           </button>
+        </div>
+
+        {/* V80 Cinema Color Grading Row */}
+        <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-white/10">
+          <span className="text-[9.5px] font-black text-amber-200 ml-1">
+            🎨 {isEn ? "Color Grade:" : "فلتر الألوان:"}
+          </span>
+          {QURAN_COLOR_GRADES_V80.map((cg) => (
+            <button
+              key={cg.id}
+              type="button"
+              onClick={() => setColorGrade(cg.id)}
+              className={`rounded-lg px-2 py-0.5 text-[9.5px] font-bold border ${
+                colorGrade === cg.id
+                  ? "bg-amber-400 text-slate-950 border-amber-300"
+                  : "bg-black/40 text-white/75 border-white/15"
+              }`}
+            >
+              {cg.icon} {isEn ? cg.en : cg.ar}
+            </button>
+          ))}
         </div>
       </div>
 

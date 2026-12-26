@@ -416,7 +416,7 @@ export async function exportDeckToNarratedMp4V63(opts: {
       ctx.fillRect(0, H - 8, W * prog, 8);
       ctx.restore();
 
-      drawViralFreeWatermarkV58(ctx, W, H, tSec);
+      drawViralFreeWatermarkV58(ctx, W, H, tSec, !th.isDark);
     };
 
     onProgress("🎬 جاري تحويل الشرائح الـ 4K لفيديو MP4 مشروح...", 58);
@@ -430,8 +430,10 @@ export async function exportDeckToNarratedMp4V63(opts: {
       voiceClips,
       sfxOffsets: [],
       sfxEnabled: false,
+      playSfx: () => {},
       onProgress: (p) => {
-        onProgress(`🎬 جاري تصدير فيديو الشرح (${Math.round(p * 100)}%)...`, Math.round(58 + p * 40));
+        const norm = p > 1 ? Math.min(1, p / 100) : Math.max(0, p);
+        onProgress(`🎬 جاري تصدير فيديو الشرح (${Math.round(norm * 100)}%)...`, Math.round(58 + norm * 40));
       },
     });
 

@@ -405,6 +405,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     if (generatingSceneArt || scenes.length === 0) return;
     setGeneratingSceneArt(true);
     let doneCount = 0;
+    let lastEngine = "";
     for (let i = 0; i < scenes.length; i++) {
       setExportMsg(
         isEn
@@ -424,21 +425,22 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
         });
         const data = await res.json();
         if (res.ok && data?.dataUrl) {
-          getCachedImg(data.dataUrl);
           const url = String(data.dataUrl);
+          getCachedImg(url);
+          if (data?.engine) lastEngine = String(data.engine);
           setScenes((prev) => prev.map((s, idx) => (idx === i ? { ...s, photoDataUrl: url } : s)));
           doneCount++;
         }
       } catch {
         // continue next scene
       }
-      if (i < scenes.length - 1) await waitMs(350);
+      if (i < scenes.length - 1) await waitMs(300);
     }
     setGeneratingSceneArt(false);
     setExportMsg(
       isEn
-        ? `✅ AI Art ready for ${doneCount}/${scenes.length} scenes!`
-        : `✅ تم رسم ${doneCount} من ${scenes.length} مشهد بالذكاء الاصطناعي!`
+        ? `✅ AI Art ready for ${doneCount}/${scenes.length} scenes!${lastEngine ? ` (${lastEngine})` : ""}`
+        : `✅ تم رسم ${doneCount} من ${scenes.length} مشهد بالذكاء الاصطناعي!${lastEngine ? ` (${lastEngine})` : ""}`
     );
   };
   const [channelHandle, setChannelHandle] = useState("@WamdaWai");
@@ -599,7 +601,9 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
     if (imgCacheRef.current[url]) return imgCacheRef.current[url];
     if (typeof window === "undefined") return null;
     const im = new window.Image();
-    im.crossOrigin = "anonymous";
+    if (url.indexOf("http") === 0) {
+      im.crossOrigin = "anonymous";
+    }
     im.src = url;
     imgCacheRef.current[url] = im;
     return im;

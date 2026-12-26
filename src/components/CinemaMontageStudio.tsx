@@ -1,4 +1,5 @@
 "use client";
+import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
 import {
   CameraMotionKey,
@@ -1219,7 +1220,7 @@ export default function CinemaMontageStudio({
       if (!res.ok) throw new Error("Voiceover failed");
       const arr = await res.arrayBuffer();
       voBufRef.current = arr;
-      setVoUrl(URL.createObjectURL(new Blob([arr], { type: "audio/wav" })));
+      setVoUrl(replaceTrackedBlobUrl("montage:vo", new Blob([arr], { type: "audio/wav" })));
       setVoEnabled(true);
       setStatusMsg(isEn ? "🎙️ Human voiceover ready (Zero Music)!" : "🎙️ التعليق الصوتي البشري جاهز (بدون موسيقى)!");
     } catch {
@@ -1247,7 +1248,7 @@ export default function CinemaMontageStudio({
         stream.getTracks().forEach((tr) => tr.stop());
         const blob = new Blob(micChunksRef.current, { type: rec.mimeType || "audio/webm" });
         voBufRef.current = await blob.arrayBuffer();
-        setVoUrl(URL.createObjectURL(blob));
+        setVoUrl(replaceTrackedBlobUrl("montage:vo", blob));
         setVoEnabled(true);
         setStatusMsg(isEn ? "🎙️ Mic voice recorded!" : "🎙️ تم تسجيل صوتك وربطه بالفيديو!");
       };
@@ -1456,7 +1457,7 @@ export default function CinemaMontageStudio({
       }
 
       setExportedExt(isMp4 ? "mp4" : "webm");
-      setExportedUrl(URL.createObjectURL(finalBlob));
+      setExportedUrl(replaceTrackedBlobUrl("montage:export", finalBlob));
       setExportProgress(100);
       setStatusMsg(
         isEn
@@ -2520,7 +2521,7 @@ export default function CinemaMontageStudio({
                     accept="image/*"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
-                      if (f) setLogoUrl(URL.createObjectURL(f));
+                      if (f) setLogoUrl(replaceTrackedBlobUrl("montage:logo", f));
                     }}
                     className="hidden"
                   />

@@ -1,4 +1,5 @@
 "use client";
+import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useEffect, useRef, useState } from "react";
 import {
   CAPTION_LOOKS_V88,
@@ -543,7 +544,7 @@ export default function CinemaAnimStudioV88({ isEn, onSwitchClassic }: Props) {
       });
 
       if (fastStd) {
-        setExportedUrl(URL.createObjectURL(fastStd.blob));
+        setExportedUrl(replaceTrackedBlobUrl("cinemaAnim:export", fastStd.blob));
         setExportProgress(100);
         setExportMsg(
           isEn
@@ -614,7 +615,7 @@ export default function CinemaAnimStudioV88({ isEn, onSwitchClassic }: Props) {
           // keep original blob
         }
       }
-      setExportedUrl(URL.createObjectURL(blob));
+      setExportedUrl(replaceTrackedBlobUrl("cinemaAnim:export", blob));
       setExportProgress(100);
       setExportMsg(isEn ? "✅ Video Ready to Download!" : "✅ الفيديو جاهز للتحميل والمشاركة!");
     } catch (err) {

@@ -1,4 +1,5 @@
 "use client";
+import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
 
 type TitanMode = "captions" | "podcast" | "carousel" | "factory";
@@ -336,7 +337,7 @@ export default function TitanPowerSuite({
     const file = e.target.files?.[0];
     if (!file) return;
     capFileRef.current = file;
-    const url = URL.createObjectURL(file);
+    const url = replaceTrackedBlobUrl("titan:capSrc", file);
     setCapVideoUrl(url);
     setCapSegments([]);
     setCapExportUrl(null);
@@ -582,7 +583,7 @@ export default function TitanPowerSuite({
       rec.stop();
       let blob = await doneP;
       if (isMp4) blob = await patchMp4Duration(blob, dur);
-      setCapExportUrl(URL.createObjectURL(blob));
+      setCapExportUrl(replaceTrackedBlobUrl("titan:capOut", blob));
       setCapExportExt(isMp4 ? "mp4" : "webm");
       setCapProgress(100);
       setCapMsg(isEn ? "✅ Captioned video exported cleanly!" : "✅ تم تصدير الفيديو بالكابشن المتزامن بنجاح!");
@@ -845,7 +846,7 @@ export default function TitanPowerSuite({
       rec.stop();
       let blob = await doneP;
       if (isMp4) blob = await patchMp4Duration(blob, totalDur);
-      setPodVideoUrl(URL.createObjectURL(blob));
+      setPodVideoUrl(replaceTrackedBlobUrl("titan:podOut", blob));
       setPodVideoExt(isMp4 ? "mp4" : "webm");
       setPodProgress(100);
       setPodMsg(
@@ -1300,7 +1301,7 @@ export default function TitanPowerSuite({
       rec.stop();
       let blob = await doneP;
       if (isMp4) blob = await patchMp4Duration(blob, dur);
-      setFacVideoUrl(URL.createObjectURL(blob));
+      setFacVideoUrl(replaceTrackedBlobUrl("titan:facOut", blob));
     } finally {
       if (audioCtx) audioCtx.close().catch(() => {});
       setFacExporting(false);
@@ -1732,7 +1733,7 @@ export default function TitanPowerSuite({
                     accept="image/*"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
-                      if (f) setThumbPhotoUrl(URL.createObjectURL(f));
+                      if (f) setThumbPhotoUrl(replaceTrackedBlobUrl("titan:thumb", f));
                     }}
                     className="hidden"
                   />

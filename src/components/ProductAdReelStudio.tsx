@@ -1,4 +1,5 @@
 "use client";
+import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 import { exportStandardMp4WithWebCodecs } from "../lib/standardMp4Encoder";
@@ -478,7 +479,7 @@ export default function ProductAdReelStudio({ isEn, adLang }: Props) {
         },
       });
       if (!resMp4 || !resMp4.blob) throw new Error("MP4 encoder unavailable on this browser");
-      const url = URL.createObjectURL(resMp4.blob);
+      const url = replaceTrackedBlobUrl("productad:export", resMp4.blob);
       setExportedUrl(url);
       setExportMsg(isEn ? "✅ Sales Ad Reel Ready to Download!" : "✅ فيديو الإعلان جاهز للتحميل والنشر فورًا!");
     } catch (err: unknown) {

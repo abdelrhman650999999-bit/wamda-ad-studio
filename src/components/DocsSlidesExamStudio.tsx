@@ -1,4 +1,5 @@
 "use client";
+import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
 import {
   DeckData,
@@ -500,7 +501,7 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
           setDeckVideoPct(pct);
         },
       });
-      const url = URL.createObjectURL(res.blob);
+      const url = replaceTrackedBlobUrl("docs:video", res.blob);
       setDeckVideoUrl(url);
       setDeckVideoPct(100);
       setStatusMsg(`✅ تم تحويل الباوربوينت لفيديو MP4 مشروح (${res.durationSec.toFixed(1)} ثانية — بدون موسيقى)!`);
@@ -622,7 +623,7 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
         const master = mixVoiceClipsToSingleMasterBuffer(clips, cursor + 0.5, audioCtx);
         if (!master) throw new Error("تعذر دمج صوت البودكاست");
         const wavBlob = encodeAudioBufferToWavBlob(master);
-        const url = URL.createObjectURL(wavBlob);
+        const url = replaceTrackedBlobUrl("docs:podcast", wavBlob);
         setPodcastAudioUrl(url);
         setStatusMsg("✅ حلقة البودكاست الحوارية جاهزة للاستماع والتحميل الآن!");
       } finally {

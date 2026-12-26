@@ -1,4 +1,5 @@
 "use client";
+import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
 
 type LongThemeKey = "cinemaDoc" | "youtubePro" | "goldHistory" | "techFuture" | "cleanCourse";
@@ -867,7 +868,7 @@ export default function LongFormVideoStudio({ isEn, adLang, dialect, defaultTopi
       rec.stop();
       let blob = await doneP;
       if (isMp4) blob = await patchMp4Duration(blob, finalTotal);
-      setExportedUrl(URL.createObjectURL(blob));
+      setExportedUrl(replaceTrackedBlobUrl("longform:export", blob));
       setExportedExt(isMp4 ? "mp4" : "webm");
       setExportProgress(100);
       setStatusMsg(

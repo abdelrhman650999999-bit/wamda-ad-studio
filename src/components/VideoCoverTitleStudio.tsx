@@ -1,4 +1,5 @@
 "use client";
+import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
 
@@ -276,7 +277,7 @@ export default function VideoCoverTitleStudio({ isEn, adLang, dialect }: Props) 
     const file = e.target.files?.[0];
     if (!file) return;
     videoFileRef.current = file;
-    const url = URL.createObjectURL(file);
+    const url = replaceTrackedBlobUrl("cover:src", file);
     setVideoUrl(url);
     setMergedVideoUrl(null);
     extractKeyframesFromVideo(url);
@@ -653,7 +654,7 @@ export default function VideoCoverTitleStudio({ isEn, adLang, dialect }: Props) 
       rec.stop();
       let blob = await doneP;
       if (isMp4) blob = await fixMp4DurationForReels(blob, totalDur);
-      setMergedVideoUrl(URL.createObjectURL(blob));
+      setMergedVideoUrl(replaceTrackedBlobUrl("cover:merged", blob));
       setMergedExt(isMp4 ? "mp4" : "webm");
       setMergeProgress(100);
       setStatusMsg(

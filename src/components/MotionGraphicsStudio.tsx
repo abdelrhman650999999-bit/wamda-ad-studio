@@ -1,4 +1,5 @@
 "use client";
+import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import {
   WORLD_CHANNEL_PRESETS_V65,
   drawWorldClassAtmosphereV65,
@@ -1236,7 +1237,7 @@ export default function MotionGraphicsStudio({
       const arrBuf = await res.arrayBuffer();
       voBufferRef.current = arrBuf;
       const blob = new Blob([arrBuf], { type: "audio/wav" });
-      const url = URL.createObjectURL(blob);
+      const url = replaceTrackedBlobUrl("motion:vo", blob);
       setVoUrl(url);
 
       // Measure audio duration
@@ -1430,7 +1431,7 @@ export default function MotionGraphicsStudio({
     if (isMp4) {
       finalBlob = await fixMp4DurationForReels(finalBlob, exportTotal);
     }
-    const url = URL.createObjectURL(finalBlob);
+    const url = replaceTrackedBlobUrl("motion:export", finalBlob);
     setExportedUrl(url);
     setExportedExt(isMp4 ? "mp4" : "webm");
     setExportProgress(100);

@@ -55,8 +55,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V89 TURBO CLEAN PRO • 3D Cinema AI + Holy Quran • Zero Music"
-                : "إصدار V89 تيربو السريع (تحميل فوري للموبايل + استوديو الأنيميشن السينمائي AI + القرآن الكريم + حماية متطورة) • بدون موسيقى"}
+                ? "V90 FINAL ZERO-LEAK PRO • 3D Cinema AI + Holy Quran • Zero Music"
+                : "إصدار V90 النهائي المقفول (صفر تسرّب رام + صفر انقطاع سيرفر) (تحميل فوري للموبايل + استوديو الأنيميشن السينمائي AI + القرآن الكريم + حماية متطورة) • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">

@@ -9,7 +9,7 @@ import * as crypto from "crypto";
 const TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
 const EDGE_HOST = "speech.platform.bing.com";
 const EDGE_UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0";
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36 Edg/136.0.0.0";
 
 function generateSecMsGec(): string {
   // Windows filetime ticks (100-ns intervals since 1601-01-01), rounded down to 5-min boundary
@@ -102,7 +102,7 @@ export function synthesizeEdgeNeuralMp3(
     const reqId = crypto.randomBytes(16).toString("hex");
     const wsKey = crypto.randomBytes(16).toString("base64");
     const secMsGec = generateSecMsGec();
-    const path = `/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${TRUSTED_CLIENT_TOKEN}&Sec-MS-GEC=${secMsGec}&Sec-MS-GEC-Version=1-130.0.2849.68&ConnectionId=${reqId}`;
+    const path = `/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${TRUSTED_CLIENT_TOKEN}&Sec-MS-GEC=${secMsGec}&Sec-MS-GEC-Version=1-136.0.3240.64&ConnectionId=${reqId}`;
 
     let finished = false;
     let upgraded = false;

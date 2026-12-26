@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v75-world-class-animation-titan";
+const CACHE_NAME = "wamda-pro-v76-holy-quran-cinema-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -5,7 +5,7 @@ import { loadBrandKitV71, saveBrandKitV71 } from "../lib/brandKitV71";
 import WeeklyBatchFactoryV73 from "./WeeklyBatchFactoryV73";
 import CreatorEmpireSuiteV74 from "./CreatorEmpireSuiteV74";
 
-type QuickPathKey = "autopilot" | "whiteboard" | "scriptmotion" | "montage" | "productad" | "docssuite";
+type QuickPathKey = "autopilot" | "whiteboard" | "scriptmotion" | "montage" | "productad" | "docssuite" | "quran";
 
 type Props = {
   isEn: boolean;
@@ -54,8 +54,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V75 WORLD-CLASS ANIMATION TITAN • Gemini 2.5 • Zero Music"
-                : "إصدار V75 محرك الأنيميشن العالمي • Gemini 2.5 نشط • بدون موسيقى"}
+                ? "V76 HOLY QURAN & CREATOR TITAN • Zero Music"
+                : "إصدار V76 القرآن الكريم والأنيميشن العالمي • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">
@@ -95,6 +95,37 @@ export default function QuickStartHubV58({
         </button>
       </div>
 
+      {/* V76 Crown Jewel: Holy Quran Luxury Cinema Studio (100% Verified Uthmani • Zero Music) */}
+      <button
+        type="button"
+        onClick={() => onSelectPath("quran")}
+        className={`w-full text-right rounded-2xl p-3 border transition active:scale-[0.98] flex items-center justify-between gap-3 ${
+          activeTab === "quran"
+            ? "bg-gradient-to-r from-emerald-800/80 via-teal-900/80 to-amber-700/60 border-amber-400 shadow-lg"
+            : "bg-gradient-to-r from-emerald-950/90 via-slate-900/90 to-amber-950/70 border-amber-400/50 hover:border-amber-300"
+        }`}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="text-2xl">📖</span>
+          <div>
+            <div className="text-xs font-black text-white flex items-center gap-1.5">
+              <span>{isEn ? "Holy Quran Luxury Video Studio" : "استوديو فيديوهات القرآن الكريم الفاخر"}</span>
+              <span className="rounded-full bg-emerald-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
+                {isEn ? "100% VERIFIED" : "موثّق 100%"}
+              </span>
+            </div>
+            <div className="text-[10px] text-amber-200/85">
+              {isEn
+                ? "114 Surahs • Uthmani Mushaf • 9 Real Qaris • Tafsir • HD MP4 • Zero Music"
+                : "114 سورة بالرسم العثماني • 9 قرّاء • تفسير ميسّر • تصدير HD بدون موسيقى"}
+            </div>
+          </div>
+        </div>
+        <span className="shrink-0 rounded-xl bg-amber-400 px-2.5 py-1.5 text-[10px] font-black text-slate-950">
+          {isEn ? "Open →" : "افتح القسم ←"}
+        </span>
+      </button>
+
       {/* 6 Big Clear Executive Studio Paths (Including Flagship 1-Tap AI Montage!) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         <button
@@ -109,7 +140,7 @@ export default function QuickStartHubV58({
           <div className="flex items-center justify-between">
             <span className="text-base">🎞️</span>
             <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
-              V75 PRO
+              V76 PRO
             </span>
           </div>
           <div className="text-[11px] font-black text-white mt-0.5">

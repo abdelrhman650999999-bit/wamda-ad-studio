@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cairo } from "next/font/google";
+import { Cairo, Amiri } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 
@@ -7,6 +7,12 @@ const cairo = Cairo({
   subsets: ["arabic", "latin"],
   weight: ["400", "600", "700", "800", "900"],
   variable: "--font-cairo",
+});
+
+const amiri = Amiri({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "700"],
+  variable: "--font-amiri",
 });
 
 export const metadata: Metadata = {
@@ -40,7 +46,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ar" dir="rtl" className={cairo.variable}>
+    <html lang="ar" dir="rtl" className={`${cairo.variable} ${amiri.variable}`}>
       <body className="font-cairo antialiased min-h-screen bg-[#070510] text-white">
         {children}
         <Script id="wamda-sw-register" strategy="afterInteractive">

@@ -5,6 +5,7 @@ import { loadBrandKitV71, saveBrandKitV71 } from "../lib/brandKitV71";
 import dynamic from "next/dynamic";
 const WeeklyBatchFactoryV73 = dynamic(() => import("./WeeklyBatchFactoryV73"), { ssr: false });
 const CreatorEmpireSuiteV74 = dynamic(() => import("./CreatorEmpireSuiteV74"), { ssr: false });
+const GrowthEmpireHubV91 = dynamic(() => import("./GrowthEmpireHubV91"), { ssr: false });
 
 type QuickPathKey = "autopilot" | "whiteboard" | "scriptmotion" | "montage" | "productad" | "docssuite" | "quran";
 
@@ -55,8 +56,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V90 FINAL ZERO-LEAK PRO • 3D Cinema AI + Holy Quran • Zero Music"
-                : "إصدار V90 النهائي المقفول (صفر تسرّب رام + صفر انقطاع سيرفر) (تحميل فوري للموبايل + استوديو الأنيميشن السينمائي AI + القرآن الكريم + حماية متطورة) • بدون موسيقى"}
+                ? "V91 GROWTH EMPIRE PRO • 3D Cinema AI + Holy Quran • Zero Music"
+                : "إصدار V91 إمبراطورية النمو (بروفايل القناة + مصنع 5 ريلز + صور مصغّرة HD + دعوة + واتساب أدمن) (تحميل فوري للموبايل + استوديو الأنيميشن السينمائي AI + القرآن الكريم + حماية متطورة) • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">
@@ -319,6 +320,8 @@ export default function QuickStartHubV58({
           🎁 شارك التطبيق على واتساب
         </a>
       </div>
+    
+      <GrowthEmpireHubV91 isEn={isEn} onSendScriptToAnim={(sc, h) => launchTemplate("scriptmotion", sc)} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v90-final-pro";
+const CACHE_NAME = "wamda-pro-v91-growth-empire";
 const CORE_ASSETS = [
   "/",
   "/manifest.json",

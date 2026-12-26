@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v61-notebooklm-podcast-mindmap-pro";
+const CACHE_NAME = "wamda-pro-v62-ultra-4k-engraved-pptx-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

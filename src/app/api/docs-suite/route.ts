@@ -14,7 +14,7 @@ function parseJsonStrict(raw: string): unknown {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const mode = String(body.mode || "slides"); // slides | pdf | infographic | exam | chunkDistill | ocrImage
+    const mode = String(body.mode || "slides"); // slides | pdf | infographic | exam | podcast | mindmap | flashcards | chunkDistill | ocrImage
     const lang = String(body.lang || "ar");
     const keys = getGeminiApiKeys();
 
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "Empty chunk" }, { status: 400 });
       }
       const distillPrompt = `You are distilling "${chunkLabel}" of a large book (200+ pages).
-Extract the most important headings, key concepts, numbers/dates, definitions, and 2–3 high-value facts from this excerpt in ${
+Extract the most important headings, key concepts, numbers/dates, geographic regions/maps if any, definitions, and 2–3 high-value facts from this excerpt in ${
         lang === "en" ? "concise English" : "العربية الفصحى الواضحة والمركزة"
       } (max 220 words, structured bullet points).
 Excerpt:
@@ -116,7 +116,7 @@ ${chunkText}`;
     }
 
     // ------------------------------------------------------------------------
-    // MODE C: Final Generation (Slides up to 30, PDF, Infographic, Exam up to 40)
+    // MODE C: Final Generation (V62 4K Engraved + Maps Slides up to 30, PDF, Infographic, Exam, Podcast, MindMap, Flashcards)
     // ------------------------------------------------------------------------
     const topic = String(body.topic || "").trim().slice(0, 32000);
     const count = Math.max(4, Math.min(mode === "exam" ? 40 : 30, Number(body.count || 7)));
@@ -132,12 +132,15 @@ ${chunkText}`;
 
     let prompt = "";
     if (mode === "slides") {
-      prompt = `Design a world-class ${count}-slide PowerPoint presentation covering ALL major chapters/ideas in this material:
+      prompt = `Design a world-class ${count}-slide 4K visual PowerPoint presentation covering ALL major chapters/ideas in this material:
 "${topic}"
 ${langRule}
+IMPORTANT VISUAL & MAP RULES:
+- For EVERY slide, include a vivid, concrete English "imagePrompt" (12 to 20 words, NO text in image) describing a symbolic visual artwork or map for that slide.
+- If the topic involves geography, countries, continents, Egypt, the Arab world, empires, history, battles, climate, rivers, or trade routes, include 1 to 3 slides with layout "map", setting "isMap": true, "mapRegion": "اسم المنطقة أو القارة", "mapHighlights": ["أهم معلم 1","أهم معلم 2","أهم معلم 3"], and a detailed cartographic English "imagePrompt" of that exact region.
 Return ONLY valid JSON:
-{"deckTitle":"...","subtitle":"...","slides":[{"layout":"cover"|"bullets"|"stats"|"compare"|"closing","title":"...","subtitle":"...","bullets":["..."],"stats":[{"value":"85%","label":"..."}],"leftTitle":"...","leftPoints":["..."],"rightTitle":"...","rightPoints":["..."],"speakerNote":"..."}]}
-Slide 1 must be "cover", last slide "closing", middle slides varied across "bullets", "stats", and "compare".`;
+{"deckTitle":"...","subtitle":"...","slides":[{"layout":"cover"|"bullets"|"stats"|"compare"|"map"|"closing","title":"...","subtitle":"...","bullets":["..."],"stats":[{"value":"85%","label":"..."}],"leftTitle":"...","leftPoints":["..."],"rightTitle":"...","rightPoints":["..."],"isMap":false,"mapRegion":"","mapHighlights":["..."],"imagePrompt":"vivid English visual scene or geographic map description without text","speakerNote":"..."}]}
+Slide 1 must be "cover", last slide "closing", middle slides varied across "bullets", "stats", "compare", and "map" (whenever geography/places/history appear).`;
     } else if (mode === "pdf") {
       prompt = `Design a comprehensive, print-ready A4 PDF master guide covering ALL major chapters/ideas in this material:
 "${topic}"

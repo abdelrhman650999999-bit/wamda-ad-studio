@@ -4,6 +4,8 @@ import {
   DeckData,
   DeckThemeKey,
   DECK_THEMES,
+  SlideArtStyle,
+  SlideTransitionStyle,
   exportRealPptxV59,
 } from "../lib/deckExportV59";
 import {
@@ -124,9 +126,13 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
   const [toPage, setToPage] = useState<string>("");
   const [readingBook, setReadingBook] = useState(false);
 
-  // Slides state
+  // Slides state (V62: 4K Engraved + Ultra 4K + Maps + Transitions + Auto-Play)
   const [deck, setDeck] = useState<DeckData | null>(null);
-  const [deckTheme, setDeckTheme] = useState<DeckThemeKey>("royalDark");
+  const [deckTheme, setDeckTheme] = useState<DeckThemeKey>("royalEngraved");
+  const [artStyle, setArtStyle] = useState<SlideArtStyle>("engraved4k");
+  const [transitionStyle, setTransitionStyle] = useState<SlideTransitionStyle>("autoMix");
+  const [drawingSlideArt, setDrawingSlideArt] = useState(false);
+  const [autoPlayDeck, setAutoPlayDeck] = useState(false);
   const [slideIdx, setSlideIdx] = useState(0);
   const [exportingPptx, setExportingPptx] = useState(false);
 
@@ -167,6 +173,60 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
       renderMindMapCanvasV61(mindMapCanvasRef.current, mindMapData, brandName);
     }
   }, [mindMapData, brandName]);
+
+  useEffect(() => {
+    if (!autoPlayDeck || !deck || !deck.slides || deck.slides.length <= 1) return;
+    const t = setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % deck.slides.length);
+    }, 3800);
+    return () => clearInterval(t);
+  }, [autoPlayDeck, deck]);
+
+  const draw4kArtForDeck = async (targetDeck: DeckData, chosenStyle: SlideArtStyle) => {
+    if (!targetDeck || !targetDeck.slides || targetDeck.slides.length === 0) return;
+    setDrawingSlideArt(true);
+    const updatedSlides = targetDeck.slides.slice();
+    try {
+      for (let i = 0; i < updatedSlides.length; i++) {
+        const s = updatedSlides[i];
+        const needsArt =
+          s.layout === "cover" ||
+          s.layout === "bullets" ||
+          s.layout === "map" ||
+          s.layout === "closing" ||
+          Boolean(s.isMap);
+        if (!needsArt) continue;
+        const reqMode: SlideArtStyle = s.layout === "map" || s.isMap ? "map4k" : chosenStyle;
+        setStatusMsg(
+          reqMode === "map4k"
+            ? `🗺️ جاري رسم خريطة 4K للشريحة ${i + 1} من ${updatedSlides.length}...`
+            : `🏛️ جاري رسم لوحة 4K (${chosenStyle === "engraved4k" ? "محفورة" : "ألترا"}) للشريحة ${i + 1} من ${updatedSlides.length}...`
+        );
+        try {
+          const artRes = await fetch("/api/scene-art", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: s.mapRegion || s.title || targetDeck.deckTitle,
+              narration: s.imagePrompt || s.subtitle || (s.bullets || []).join(" "),
+              mode: reqMode,
+              ratio: "16:9",
+            }),
+          });
+          const artJson = await artRes.json();
+          if (artRes.ok && artJson?.dataUrl) {
+            updatedSlides[i] = { ...s, imageUrl: String(artJson.dataUrl) };
+            setDeck({ ...targetDeck, slides: updatedSlides.slice() });
+          }
+        } catch {
+          // continue remaining slides gracefully
+        }
+      }
+      setStatusMsg("✅ اكتمل رسم جميع اللوحات المحفورة والخرايط 4K! اضغط تحميل PowerPoint الآن.");
+    } finally {
+      setDrawingSlideArt(false);
+    }
+  };
 
   const handleMegaPdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -298,8 +358,11 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
       const json = await res.json();
       if (!res.ok || !json?.ok) throw new Error(json?.error || `Status ${res.status}`);
       if (mode === "slides") {
-        setDeck(json.data as DeckData);
+        const newDeck = json.data as DeckData;
+        setDeck(newDeck);
         setSlideIdx(0);
+        setAutoPlayDeck(false);
+        void draw4kArtForDeck(newDeck, artStyle);
       } else if (mode === "pdf") {
         setPdfDoc(json.data as PdfDocData);
       } else if (mode === "infographic") {
@@ -333,7 +396,7 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
     setExportingPptx(true);
     setErrorMsg("");
     try {
-      await exportRealPptxV59(deck, deckTheme, brandName, adLang === "ar");
+      await exportRealPptxV59(deck, deckTheme, brandName, adLang === "ar", transitionStyle);
     } catch (e: unknown) {
       setErrorMsg(e instanceof Error ? e.message : "تعذر تصدير PowerPoint");
     } finally {
@@ -698,50 +761,156 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
         )}
       </div>
 
-      {/* MODE 1 RESULT: POWERPOINT STUDIO */}
+      {/* MODE 1 RESULT: POWERPOINT STUDIO (V62 4K ENGRAVED + MAPS + TRANSITIONS) */}
       {mode === "slides" && deck && deck.slides && deck.slides.length > 0 && (
-        <div className="rounded-3xl bg-white/[0.04] border border-white/15 p-4 space-y-3">
+        <div className="rounded-3xl bg-white/[0.04] border border-amber-400/30 p-4 space-y-3">
+          <style>{`
+            @keyframes wamdaFadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+            @keyframes wamdaPushIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
+            @keyframes wamdaZoomIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+            @keyframes wamdaWipeIn { from { clip-path: inset(0 100% 0 0); opacity: 0.4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+          `}</style>
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-black text-amber-300">📊 {deck.deckTitle}</h4>
-            <button
-              type="button"
-              onClick={handleDownloadPptx}
-              disabled={exportingPptx}
-              className="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-black text-slate-950"
-            >
-              {exportingPptx ? "⏳ جاري التصدير..." : "⬇️ تحميل PowerPoint (.pptx)"}
-            </button>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            {(Object.keys(DECK_THEMES) as DeckThemeKey[]).map((tk) => (
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
-                key={tk}
                 type="button"
-                onClick={() => setDeckTheme(tk)}
-                className={`py-1.5 px-2 rounded-xl text-[10px] font-black border ${
-                  deckTheme === tk
-                    ? "bg-amber-500/25 border-amber-400 text-white"
-                    : "bg-white/5 border-white/10 text-white/70"
+                onClick={() => setAutoPlayDeck((p) => !p)}
+                className={`rounded-xl px-2.5 py-2 text-[11px] font-black border ${
+                  autoPlayDeck
+                    ? "bg-amber-400 text-slate-950 border-amber-300"
+                    : "bg-white/10 text-white border-white/15"
                 }`}
               >
-                {DECK_THEMES[tk].ar}
+                {autoPlayDeck ? "⏸️ إيقاف العرض" : "▶️ عرض سينمائي"}
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={handleDownloadPptx}
+                disabled={exportingPptx || drawingSlideArt}
+                className="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-black text-slate-950 disabled:opacity-50"
+              >
+                {exportingPptx ? "⏳ جاري التصدير..." : "⬇️ تحميل PowerPoint 4K (.pptx)"}
+              </button>
+            </div>
+          </div>
+
+          {/* 6 Distinctive 4K Luxury Backgrounds */}
+          <div className="space-y-1">
+            <div className="text-[10px] font-bold text-white/70">🎨 خلفيات مميزة 4K:</div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {(Object.keys(DECK_THEMES) as DeckThemeKey[]).map((tk) => (
+                <button
+                  key={tk}
+                  type="button"
+                  onClick={() => setDeckTheme(tk)}
+                  className={`py-1.5 px-2 rounded-xl text-[10px] font-black border transition ${
+                    deckTheme === tk
+                      ? "bg-amber-500/25 border-amber-400 text-white shadow"
+                      : "bg-white/5 border-white/10 text-white/70"
+                  }`}
+                >
+                  {DECK_THEMES[tk].ar}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Art Style (Engraved 4K / Ultra 4K / Maps) + Entrance Transition Picker */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="rounded-2xl bg-black/35 border border-white/10 p-2 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold text-amber-200">🏛️ ستايل الرسومات 4K:</span>
+                <button
+                  type="button"
+                  disabled={drawingSlideArt}
+                  onClick={() => void draw4kArtForDeck(deck, artStyle)}
+                  className="rounded-lg bg-amber-400/20 border border-amber-400/50 px-2 py-0.5 text-[9px] font-black text-amber-200 disabled:opacity-50"
+                >
+                  {drawingSlideArt ? "⏳ جاري الرسم..." : "✨ إعادة رسم الشرائح"}
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                {[
+                  { id: "engraved4k" as SlideArtStyle, lbl: "🏛️ محفور 4K" },
+                  { id: "ultra4k" as SlideArtStyle, lbl: "🎬 ألترا 4K" },
+                  { id: "map4k" as SlideArtStyle, lbl: "🗺️ خرايط 4K" },
+                ].map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setArtStyle(st.id)}
+                    className={`py-1 px-1.5 rounded-lg text-[9px] font-black border ${
+                      artStyle === st.id
+                        ? "bg-amber-400 text-slate-950 border-amber-300"
+                        : "bg-white/5 border-white/10 text-white/75"
+                    }`}
+                  >
+                    {st.lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-black/35 border border-white/10 p-2 space-y-1.5">
+              <div className="text-[10px] font-bold text-sky-200">✨ تأثيرات الدخول (Transitions):</div>
+              <div className="grid grid-cols-5 gap-1">
+                {[
+                  { id: "autoMix" as SlideTransitionStyle, lbl: "🎭 تلقائي" },
+                  { id: "fade" as SlideTransitionStyle, lbl: "✨ تلاشي" },
+                  { id: "push" as SlideTransitionStyle, lbl: "🚀 دفع" },
+                  { id: "wipe" as SlideTransitionStyle, lbl: "🌊 مسح" },
+                  { id: "zoom" as SlideTransitionStyle, lbl: "🔍 تكبير" },
+                ].map((tr) => (
+                  <button
+                    key={tr.id}
+                    type="button"
+                    onClick={() => setTransitionStyle(tr.id)}
+                    className={`py-1 px-1 rounded-lg text-[9px] font-black border ${
+                      transitionStyle === tr.id
+                        ? "bg-sky-400 text-slate-950 border-sky-300"
+                        : "bg-white/5 border-white/10 text-white/75"
+                    }`}
+                  >
+                    {tr.lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {(() => {
-            const sc = deck.slides[Math.min(slideIdx, deck.slides.length - 1)];
-            const th = DECK_THEMES[deckTheme];
+            const safeIdx = Math.min(slideIdx, deck.slides.length - 1);
+            const sc = deck.slides[safeIdx];
+            const th = DECK_THEMES[deckTheme] || DECK_THEMES.royalEngraved;
+            const animName =
+              transitionStyle === "push"
+                ? "wamdaPushIn"
+                : transitionStyle === "zoom"
+                ? "wamdaZoomIn"
+                : transitionStyle === "wipe"
+                ? "wamdaWipeIn"
+                : transitionStyle === "autoMix"
+                ? ["wamdaFadeIn", "wamdaPushIn", "wamdaZoomIn", "wamdaWipeIn"][safeIdx % 4]
+                : "wamdaFadeIn";
+
             return (
               <div
-                className="rounded-2xl p-4 min-h-[240px] border border-white/20 flex flex-col justify-between"
-                style={{ backgroundColor: `#${th.bg}`, color: `#${th.text}` }}
+                key={`${safeIdx}-${deckTheme}-${transitionStyle}`}
+                className="rounded-2xl p-4 min-h-[265px] border-2 flex flex-col justify-between overflow-hidden"
+                style={{
+                  background: th.cssPreviewBg,
+                  color: `#${th.text}`,
+                  borderColor: `#${th.accent}66`,
+                  animation: `${animName} 0.48s cubic-bezier(0.22, 1, 0.36, 1) both`,
+                }}
               >
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-[10px] opacity-75">
-                    <span>{brandName}</span>
-                    <span>
-                      {slideIdx + 1} / {deck.slides.length}
+                  <div className="flex items-center justify-between text-[10px] opacity-80">
+                    <span className="font-bold">✦ {brandName}</span>
+                    <span className="rounded-full px-2 py-0.5 text-[9px] font-black" style={{ backgroundColor: `#${th.accent}25`, color: `#${th.accent}` }}>
+                      {sc.layout === "map" || sc.isMap ? "🗺️ خريطة 4K" : "4K ULTRA"} • {safeIdx + 1} / {deck.slides.length}
                     </span>
                   </div>
                   <div className="text-base font-black">{sc.title}</div>
@@ -750,13 +919,38 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
                       {sc.subtitle}
                     </div>
                   )}
-                  {sc.layout === "stats" && sc.stats && sc.stats.length > 0 ? (
+
+                  {sc.layout === "map" || sc.isMap ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 items-center">
+                      <div className="rounded-xl overflow-hidden border-2" style={{ borderColor: `#${th.accent}` }}>
+                        {sc.imageUrl ? (
+                          <img src={sc.imageUrl} alt={sc.mapRegion || sc.title} className="w-full h-36 object-cover" />
+                        ) : (
+                          <div className="h-36 flex items-center justify-center text-xs font-bold opacity-75" style={{ backgroundColor: `#${th.card}` }}>
+                            🗺️ جاري رسم الخريطة 4K...
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-1.5">
+                        {sc.mapRegion && (
+                          <div className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black" style={{ backgroundColor: `#${th.accent}`, color: th.isDark ? "#0A0C16" : "#FFFFFF" }}>
+                            🗺️ {sc.mapRegion}
+                          </div>
+                        )}
+                        {(sc.mapHighlights && sc.mapHighlights.length > 0 ? sc.mapHighlights : sc.bullets || []).slice(0, 4).map((mp, idx) => (
+                          <div key={idx} className="rounded-lg px-2.5 py-1 text-[11px] font-bold" style={{ backgroundColor: `#${th.card}` }}>
+                            📍 {mp}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : sc.layout === "stats" && sc.stats && sc.stats.length > 0 ? (
                     <div className="grid grid-cols-3 gap-2 pt-1">
                       {sc.stats.slice(0, 3).map((st, idx) => (
                         <div
                           key={idx}
-                          className="rounded-xl p-2.5 text-center"
-                          style={{ backgroundColor: `#${th.card}` }}
+                          className="rounded-xl p-2.5 text-center border"
+                          style={{ backgroundColor: `#${th.card}`, borderColor: `#${th.accent}55` }}
                         >
                           <div className="text-lg font-black" style={{ color: `#${th.accent}` }}>
                             {st.value}
@@ -767,7 +961,7 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
                     </div>
                   ) : sc.layout === "compare" ? (
                     <div className="grid grid-cols-2 gap-2 pt-1">
-                      <div className="rounded-xl p-2.5" style={{ backgroundColor: `#${th.card}` }}>
+                      <div className="rounded-xl p-2.5 border" style={{ backgroundColor: `#${th.card}`, borderColor: `#${th.accent}55` }}>
                         <div className="text-xs font-black mb-1" style={{ color: `#${th.accent}` }}>
                           {sc.leftTitle}
                         </div>
@@ -777,7 +971,7 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
                           </div>
                         ))}
                       </div>
-                      <div className="rounded-xl p-2.5" style={{ backgroundColor: `#${th.card}` }}>
+                      <div className="rounded-xl p-2.5 border" style={{ backgroundColor: `#${th.card}`, borderColor: `#${th.accent2}55` }}>
                         <div className="text-xs font-black mb-1" style={{ color: `#${th.accent2}` }}>
                           {sc.rightTitle}
                         </div>
@@ -789,21 +983,28 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
                       </div>
                     </div>
                   ) : (
-                    <div className="space-y-1.5">
-                      {(sc.bullets || []).slice(0, 4).map((b, idx) => (
-                        <div
-                          key={idx}
-                          className="rounded-xl px-3 py-1.5 text-xs font-bold"
-                          style={{ backgroundColor: `#${th.card}` }}
-                        >
-                          {idx + 1}. {b}
+                    <div className={`grid gap-2.5 pt-1 items-center ${sc.imageUrl ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+                      {sc.imageUrl && (
+                        <div className="rounded-xl overflow-hidden border-2 shadow-lg" style={{ borderColor: `#${th.accent}` }}>
+                          <img src={sc.imageUrl} alt={sc.title} className="w-full h-36 object-cover" />
                         </div>
-                      ))}
+                      )}
+                      <div className="space-y-1.5">
+                        {(sc.bullets || []).slice(0, 4).map((b, idx) => (
+                          <div
+                            key={idx}
+                            className="rounded-xl px-3 py-1.5 text-xs font-bold border"
+                            style={{ backgroundColor: `#${th.card}`, borderColor: `#${th.accent}35` }}
+                          >
+                            {idx + 1}. {b}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
                 {sc.speakerNote && (
-                  <div className="mt-3 pt-2 border-t border-white/15 text-[10px] opacity-75">
+                  <div className="mt-3 pt-2 border-t border-white/15 text-[10px] opacity-80">
                     🎙️ {sc.speakerNote}
                   </div>
                 )}

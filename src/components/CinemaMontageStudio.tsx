@@ -25,6 +25,7 @@ import {
 } from "../lib/montageMasterV69";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 import { playCinemaSfxV70, scheduleAllAutoSfxV70, transitionToSfxKindV70 } from "../lib/montageSfxV70";
+import { loadBrandKitV71 } from "../lib/brandKitV71";
 
 export type MontageRatioKey = "9:16" | "1:1" | "16:9" | "4:5";
 export type MontageLutKey =
@@ -529,6 +530,10 @@ export default function CinemaMontageStudio({
 
   // Branding & PiP Logo
   const [watermarkText, setWatermarkText] = useState("@wamda.studio");
+  useEffect(() => {
+    const kit = loadBrandKitV71();
+    if (kit.channelHandle) setWatermarkText(kit.channelHandle);
+  }, []);
   const [logoUrl, setLogoUrl] = useState<string | null>(defaultBrandLogo || null);
   const [logoCorner, setLogoCorner] = useState<"tr" | "tl" | "br" | "bl">("tr");
   const logoImgRef = useRef<HTMLImageElement | null>(null);

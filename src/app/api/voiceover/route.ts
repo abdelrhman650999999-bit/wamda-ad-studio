@@ -533,6 +533,14 @@ async function fetchUnlimitedFallbackMp3(text: string): Promise<Uint8Array | nul
   return merged;
 }
 
+function cleanTtsScriptV71(raw: string): string {
+  return String(raw || "")
+    .replace(/[*_`#~<>|]+/g, " ")
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();

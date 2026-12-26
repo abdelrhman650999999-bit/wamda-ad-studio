@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
+import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 import { exportStandardMp4WithWebCodecs } from "../lib/standardMp4Encoder";
 import {
   createUnlockedExportAudio,
@@ -643,6 +644,15 @@ export default function ProductAdReelStudio({ isEn, adLang }: Props) {
         >
           {exporting ? "⏳ جاري إنتاج الإعلان..." : "🎬 صدّر فيديو الإعلان MP4 بصوت بشري"}
         </button>
+
+        {/* V71: 1-Tap Viral Publish Pack & Auto-Thumbnail */}
+        <ViralPublishPackModalV68
+          isEn={isEn}
+          adLang={adLang}
+          scriptText={voiceScript}
+          sceneTitle={productTitle}
+          channelHandle={brandName}
+        />
 
         {exportMsg && (
           <div className="rounded-xl bg-black/45 border border-white/15 px-3 py-2 text-center text-[11px] font-bold text-amber-200">

@@ -8,6 +8,8 @@ import {
   type WorldChannelPresetV65,
 } from "../lib/worldClassAnimEngineV65";
 import React, { useState, useRef, useEffect } from "react";
+import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
+import { loadBrandKitV71 } from "../lib/brandKitV71";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import {
   CharacterType,
@@ -526,6 +528,10 @@ export default function MotionGraphicsStudio({
   const [showChart, setShowChart] = useState(true);
   const [showParticles, setShowParticles] = useState(true);
   const [watermarkHandle, setWatermarkHandle] = useState("@wamda.studio");
+  useEffect(() => {
+    const kit = loadBrandKitV71();
+    if (kit.channelHandle) setWatermarkHandle(kit.channelHandle);
+  }, []);
   const [customLogoUrl, setCustomLogoUrl] = useState<string | null>(defaultBrandLogo || null);
   const logoImgRef = useRef<HTMLImageElement | null>(null);
 
@@ -2132,6 +2138,15 @@ export default function MotionGraphicsStudio({
             />
           </div>
         )}
+
+        {/* V71: 1-Tap Viral Publish Pack & Auto-Thumbnail */}
+        <ViralPublishPackModalV68
+          isEn={isEn}
+          adLang={adLang}
+          scriptText={`${topic} — ${offer}`}
+          sceneTitle={topic}
+          channelHandle={watermarkHandle}
+        />
 
         {statusMsg && <p className="text-xs text-emerald-200 font-bold text-center">{statusMsg}</p>}
 

@@ -1,8 +1,9 @@
 "use client";
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { savePendingStudioScript } from "../lib/brandBrain";
+import { loadBrandKitV71, saveBrandKitV71 } from "../lib/brandKitV71";
 
-type QuickPathKey = "autopilot" | "whiteboard" | "scriptmotion" | "productad" | "docssuite";
+type QuickPathKey = "autopilot" | "whiteboard" | "scriptmotion" | "montage" | "productad" | "docssuite";
 
 type Props = {
   isEn: boolean;
@@ -19,44 +20,149 @@ export default function QuickStartHubV58({
   onSelectPath,
   onOpenPricing,
 }: Props) {
+  const [channelHandle, setChannelHandle] = useState("@WamdaWai");
+  const [savedToast, setSavedToast] = useState(false);
+
+  useEffect(() => {
+    const kit = loadBrandKitV71();
+    setChannelHandle(kit.channelHandle);
+  }, []);
+
+  const handleSaveBrand = () => {
+    const clean = channelHandle.trim() || "@WamdaWai";
+    saveBrandKitV71({ channelHandle: clean });
+    setSavedToast(true);
+    setTimeout(() => setSavedToast(false), 1800);
+  };
+
   const launchTemplate = (target: QuickPathKey, script: string) => {
+    const cleanHandle = channelHandle.trim() || "@WamdaWai";
     if (script) {
-      savePendingStudioScript(script, target === "whiteboard" ? "whiteboard" : "motion", "@WamdaWai");
+      savePendingStudioScript(script, target === "whiteboard" ? "whiteboard" : "motion", cleanHandle);
     }
     onSelectPath(target);
   };
 
   return (
-    <div className="rounded-3xl bg-gradient-to-br from-indigo-950/75 via-slate-900/90 to-fuchsia-950/65 border border-fuchsia-400/30 p-3.5 space-y-3 shadow-2xl">
-      <div className="flex items-center justify-between gap-2">
+    <div className="rounded-3xl bg-gradient-to-br from-indigo-950/80 via-slate-900/95 to-fuchsia-950/70 border border-fuchsia-400/35 p-3.5 space-y-3 shadow-2xl titan-border-glow">
+      {/* V71 Live Engine Status + Header */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
+          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[9px] font-black text-emerald-200 mb-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
+            <span>
+              {isEn
+                ? "V71 ULTRA TITAN • Gemini 2.5 Active • Zero Music"
+                : "إصدار V71 العالمي • محرك Gemini 2.5 نشط • بدون موسيقى"}
+            </span>
+          </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">
             <span>⚡</span>
-            <span>{isEn ? "Quick-Start Studio Hub" : "ابدأ مشروعك في ثواني"}</span>
+            <span>{isEn ? "Global Executive Studio Hub" : "مركز التحكم العالمي السريع"}</span>
           </h2>
-          <p className="text-[10px] text-white/65">
-            {isEn
-              ? "Pick one clear path or launch a 1-tap pro template"
-              : "اختار المسار اللي عايزه أو شغّل قالب جاهز بضغطة واحدة"}
-          </p>
         </div>
         {!isPro && (
           <button
             type="button"
             onClick={onOpenPricing}
-            className="shrink-0 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-2.5 py-1.5 text-[10px] font-black text-slate-950 shadow-lg active:scale-95"
+            className="shrink-0 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-2.5 py-1.5 text-[10px] font-black text-slate-950 shadow-lg active:scale-95 pro-sheen"
           >
             {isEn ? "👑 Remove Watermark" : "👑 شيل العلامة المائية"}
           </button>
         )}
       </div>
 
-      {/* 4 Big Clear Executive Paths */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* V71 1-Tap Brand Handle Sync Bar */}
+      <div className="flex items-center gap-1.5 rounded-2xl bg-black/40 border border-white/10 px-2.5 py-1.5">
+        <span className="text-[10px] font-black text-amber-300 shrink-0">
+          🏷️ {isEn ? "Channel:" : "قناتك:"}
+        </span>
+        <input
+          type="text"
+          value={channelHandle}
+          onChange={(e) => setChannelHandle(e.target.value)}
+          placeholder="@WamdaWai"
+          className="flex-1 bg-transparent text-[11px] font-bold text-white outline-none min-w-0"
+        />
+        <button
+          type="button"
+          onClick={handleSaveBrand}
+          className="px-2.5 py-1 rounded-xl bg-amber-400/20 border border-amber-400/40 text-[10px] font-black text-amber-200 active:scale-95 shrink-0"
+        >
+          {savedToast ? (isEn ? "✅ Saved" : "✅ تم الحفظ") : isEn ? "Save Brand" : "حفظ الهوية"}
+        </button>
+      </div>
+
+      {/* 6 Big Clear Executive Studio Paths (Including Flagship 1-Tap AI Montage!) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={() => onSelectPath("montage")}
+          className={`text-right rounded-2xl p-2.5 border transition active:scale-[0.97] ${
+            activeTab === "montage"
+              ? "bg-gradient-to-br from-rose-600/40 to-amber-500/30 border-amber-400"
+              : "bg-gradient-to-br from-rose-500/15 to-amber-500/10 border-rose-400/35 hover:border-amber-400/60"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-base">🎞️</span>
+            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
+              V71 AI
+            </span>
+          </div>
+          <div className="text-[11px] font-black text-white mt-0.5">
+            {isEn ? "1-Tap Auto Montage" : "مونتاج ذكي بضغطة"}
+          </div>
+          <div className="text-[9px] text-amber-200/85">
+            {isEn ? "Zoom In/Out + Captions + SFX" : "زووم + كابشن + ألوان + صوتيات"}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectPath("whiteboard")}
+          className={`text-right rounded-2xl p-2.5 border transition active:scale-[0.97] ${
+            activeTab === "whiteboard"
+              ? "bg-gradient-to-br from-amber-500/35 to-orange-500/25 border-amber-400/70"
+              : "bg-white/[0.04] border-white/12 hover:bg-white/[0.08]"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-base">🖍️</span>
+            <span className="rounded-full bg-emerald-400/25 border border-emerald-400/40 px-1.5 py-0.5 text-[8px] font-black text-emerald-200">
+              33 رسمة
+            </span>
+          </div>
+          <div className="text-[11px] font-black text-white mt-0.5">
+            {isEn ? "Whiteboard Pro" : "أنيميشن يد وسبورة"}
+          </div>
+          <div className="text-[9px] text-white/65">
+            {isEn ? "Real Hand + Ink AI + Human Voice" : "يد بترسم + حبر AI + صوت بشري"}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSelectPath("scriptmotion")}
+          className={`text-right rounded-2xl p-2.5 border transition active:scale-[0.97] ${
+            activeTab === "scriptmotion"
+              ? "bg-gradient-to-br from-sky-500/35 to-indigo-500/25 border-sky-400/70"
+              : "bg-white/[0.04] border-white/12 hover:bg-white/[0.08]"
+          }`}
+        >
+          <div className="text-base">🎬</div>
+          <div className="text-[11px] font-black text-white mt-0.5">
+            {isEn ? "Cinema Motion Pro" : "موشن سينمائي PRO"}
+          </div>
+          <div className="text-[9px] text-white/65">
+            {isEn ? "Kurzgesagt / Vox + Viral Pack" : "ستايل الدحيح وVox + حزمة نشر"}
+          </div>
+        </button>
+
         <button
           type="button"
           onClick={() => onSelectPath("autopilot")}
-          className={`text-right rounded-2xl p-2.5 border transition active:scale-[0.98] ${
+          className={`text-right rounded-2xl p-2.5 border transition active:scale-[0.97] ${
             activeTab === "autopilot"
               ? "bg-gradient-to-br from-fuchsia-600/35 to-amber-500/25 border-amber-400/70"
               : "bg-white/[0.04] border-white/12 hover:bg-white/[0.08]"
@@ -73,44 +179,8 @@ export default function QuickStartHubV58({
 
         <button
           type="button"
-          onClick={() => onSelectPath("whiteboard")}
-          className={`text-right rounded-2xl p-2.5 border transition active:scale-[0.98] ${
-            activeTab === "whiteboard"
-              ? "bg-gradient-to-br from-amber-500/35 to-orange-500/25 border-amber-400/70"
-              : "bg-white/[0.04] border-white/12 hover:bg-white/[0.08]"
-          }`}
-        >
-          <div className="text-base">🖍️</div>
-          <div className="text-[11px] font-black text-white mt-0.5">
-            {isEn ? "Whiteboard Master" : "أنيميشن سبورة V58"}
-          </div>
-          <div className="text-[9px] text-white/65">
-            {isEn ? "6 layouts + AI sketches + Voice" : "6 قوالب + رسم AI + صوت بشري"}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectPath("scriptmotion")}
-          className={`text-right rounded-2xl p-2.5 border transition active:scale-[0.98] ${
-            activeTab === "scriptmotion"
-              ? "bg-gradient-to-br from-sky-500/35 to-indigo-500/25 border-sky-400/70"
-              : "bg-white/[0.04] border-white/12 hover:bg-white/[0.08]"
-          }`}
-        >
-          <div className="text-base">🎬</div>
-          <div className="text-[11px] font-black text-white mt-0.5">
-            {isEn ? "Cinema Motion Pro" : "موشن سينمائي PRO"}
-          </div>
-          <div className="text-[9px] text-white/65">
-            {isEn ? "Kurzgesagt 3D + Viral Captions" : "ستايل الدحيح + كابشن فيروسي"}
-          </div>
-        </button>
-
-        <button
-          type="button"
           onClick={() => onSelectPath("productad")}
-          className={`text-right rounded-2xl p-2.5 border transition active:scale-[0.98] ${
+          className={`text-right rounded-2xl p-2.5 border transition active:scale-[0.97] ${
             activeTab === "productad"
               ? "bg-gradient-to-br from-emerald-500/35 to-teal-500/25 border-emerald-400/70"
               : "bg-emerald-500/10 border-emerald-400/30 hover:bg-emerald-500/20"
@@ -119,40 +189,40 @@ export default function QuickStartHubV58({
           <div className="flex items-center justify-between">
             <span className="text-base">🛍️</span>
             <span className="rounded-full bg-emerald-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
-              {isEn ? "NEW" : "جديد للتجار"}
+              {isEn ? "SALES" : "للتجار"}
             </span>
           </div>
           <div className="text-[11px] font-black text-white mt-0.5">
-            {isEn ? "1-Tap Product Ad Reel" : "إعلان ريلز لمنتجك"}
+            {isEn ? "1-Tap Product Ad" : "إعلان ريلز لمنتجك"}
           </div>
           <div className="text-[9px] text-emerald-200/80">
             {isEn ? "Photo + Price → Ready Sales Video" : "صورة + سعر → فيديو بيع جاهز"}
           </div>
         </button>
-      </div>
 
-      {/* V59 Flagship Banner: PowerPoint + PDF + Infographic + Exam Auto-Grader */}
-      <button
-        type="button"
-        onClick={() => onSelectPath("docssuite")}
-        className={`w-full text-right rounded-2xl p-3 border transition active:scale-[0.99] flex items-center justify-between gap-2 ${
-          activeTab === "docssuite"
-            ? "bg-gradient-to-r from-indigo-600/45 via-fuchsia-600/35 to-amber-500/35 border-amber-400"
-            : "bg-gradient-to-r from-indigo-900/45 via-slate-900/60 to-amber-900/35 border-indigo-400/40 hover:border-amber-400/60"
-        }`}
-      >
-        <div>
-          <div className="text-xs font-black text-white">
-            {isEn ? "📚 PowerPoint • PDF • Infographic • Exam Auto-Grader" : "📚 عروض PowerPoint • PDF • إنفوجرافيك • امتحانات بتصحيح ذكي"}
+        <button
+          type="button"
+          onClick={() => onSelectPath("docssuite")}
+          className={`text-right rounded-2xl p-2.5 border transition active:scale-[0.97] ${
+            activeTab === "docssuite"
+              ? "bg-gradient-to-br from-indigo-600/40 to-amber-500/30 border-amber-400"
+              : "bg-indigo-900/30 border-indigo-400/35 hover:border-amber-400/60"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-base">📚</span>
+            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
+              PPTX/PDF
+            </span>
           </div>
-          <div className="text-[10px] text-amber-200/90 mt-0.5">
-            {isEn ? "Real .pptx decks, printable A4 PDFs, HD PNG infographics & graded certificates" : "كتب 200+ صفحة → بوربوينت + PDF + بودكاست مذيع ومذيعة + خريطة ذهنية + امتحانات"}
+          <div className="text-[11px] font-black text-white mt-0.5">
+            {isEn ? "Slides • PDF • Exams" : "بوربوينت • PDF • امتحانات"}
           </div>
-        </div>
-        <span className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
-          V61
-        </span>
-      </button>
+          <div className="text-[9px] text-indigo-200/85">
+            {isEn ? "4K Decks, A4 PDFs & Auto-Grader" : "عروض 4K وبودكاست وخرائط ذهنية"}
+          </div>
+        </button>
+      </div>
 
       {/* 3 Instant 1-Tap Pro Templates */}
       <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -164,7 +234,7 @@ export default function QuickStartHubV58({
               "هل تعلم إن أكبر سبب للتسويف مش الكسل، لكن الخوف من البداية؟ قاعدة الـ 5 دقايق بتخدع عقلك: قول لنفسك هشتغل 5 دقايق بس، وبمجرد ما تبدأ الدوبامين بيتحرك وتكمل الساعة كلها بسهولة!"
             )
           }
-          className="rounded-full bg-white/[0.06] border border-white/15 px-2.5 py-1 text-[10px] font-bold text-amber-200 hover:bg-white/10"
+          className="rounded-full bg-white/[0.06] border border-white/15 px-2.5 py-1 text-[10px] font-bold text-amber-200 hover:bg-white/10 active:scale-95"
         >
           ⚡ قالب: ريلز تطوير ذات جاهز
         </button>
@@ -176,19 +246,19 @@ export default function QuickStartHubV58({
               "3 عادات صباحية بسيطة بتضاعف تركيزك طول اليوم: أولاً ابعد الموبايل أول 30 دقيقة، ثانياً اشرب كوباية مية قبل القهوة، ثالثاً اكتب أهم مهمة واحدة بس لازم تخلصها النهاردة."
             )
           }
-          className="rounded-full bg-white/[0.06] border border-white/15 px-2.5 py-1 text-[10px] font-bold text-sky-200 hover:bg-white/10"
+          className="rounded-full bg-white/[0.06] border border-white/15 px-2.5 py-1 text-[10px] font-bold text-sky-200 hover:bg-white/10 active:scale-95"
         >
           🎬 قالب: موشن 3 نصائح سريعة
         </button>
         <button
           type="button"
-          onClick={() => onSelectPath("productad")}
-          className="rounded-full bg-emerald-500/15 border border-emerald-400/35 px-2.5 py-1 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/25"
+          onClick={() => onSelectPath("montage")}
+          className="rounded-full bg-rose-500/15 border border-rose-400/35 px-2.5 py-1 text-[10px] font-bold text-rose-200 hover:bg-rose-500/25 active:scale-95"
         >
-          🛍️ قالب: إعلان خصم 30% للتجار
+          🎞️ قالب: مونتاج ذكي بضغطة واحدة
         </button>
         <a
-          href="https://wa.me/?text=%D8%AC%D8%B1%D9%91%D8%A8%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%85%D8%B6%D8%A9%20%D8%B3%D8%AA%D9%88%D8%AF%D9%8A%D9%88%20PRO%20%F0%9F%9A%80%20%D8%A8%D9%8A%D8%B9%D9%85%D9%84%20%D9%81%D9%8A%D8%AF%D9%8A%D9%88%D9%87%D8%A7%D8%AA%20%D8%A3%D9%86%D9%8A%D9%85%D9%8A%D8%B4%D9%86%20%D9%88%D8%A8%D9%88%D8%B1%D8%A8%D9%88%D9%8A%D9%86%D8%AA%20%D9%88%D8%A8%D9%88%D8%AF%D9%83%D8%A7%D8%B3%D8%AA%20%D9%88%D8%A7%D9%85%D8%AA%D8%AD%D8%A7%D9%86%D8%A7%D8%AA%20%D9%85%D9%86%20%D8%A3%D9%8A%20%D9%83%D8%AA%D8%A7%D8%A8%20PDF%20%D9%81%D9%8A%20%D8%AB%D9%88%D8%A7%D9%86%D9%8A%3A%20https%3A%2F%2Fwamda-ad-studio.vercel.app"
+          href="https://wa.me/?text=%D8%AC%D8%B1%D9%91%D8%A8%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%85%D8%B6%D8%A9%20%D8%B3%D8%AA%D9%88%D8%AF%D9%8A%D9%88%20PRO%20%F0%9F%9A%80%20%D8%A8%D9%8A%D8%B9%D9%85%D9%84%20%D9%85%D9%88%D9%86%D8%AA%D8%A7%D8%AC%20%D8%B0%D9%83%D9%8A%20%D8%A8%D8%B6%D8%BA%D8%B7%D8%A9%20%D9%88%D8%A7%D8%AD%D8%AF%D8%A9%20%D9%88%D8%A3%D9%86%D9%8A%D9%85%D9%8A%D8%B4%D9%86%20%D9%88%D8%A8%D9%88%D8%B1%D8%A8%D9%88%D9%8A%D9%86%D8%AA%20%D9%88%D8%A8%D9%88%D8%AF%D9%83%D8%A7%D8%B3%D8%AA%20%D8%A8%D8%AF%D9%88%D9%86%20%D9%85%D9%88%D8%B3%D9%8A%D9%82%D9%89%3A%20https%3A%2F%2Fwamda-ad-studio.vercel.app"
           target="_blank"
           rel="noreferrer"
           className="rounded-full bg-emerald-500/20 border border-emerald-400/50 px-2.5 py-1 text-[10px] font-black text-emerald-200"

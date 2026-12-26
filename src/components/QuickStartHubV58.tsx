@@ -2,7 +2,7 @@
 import React from "react";
 import { savePendingStudioScript } from "../lib/brandBrain";
 
-type QuickPathKey = "autopilot" | "whiteboard" | "scriptmotion" | "productad";
+type QuickPathKey = "autopilot" | "whiteboard" | "scriptmotion" | "productad" | "docssuite";
 
 type Props = {
   isEn: boolean;
@@ -130,6 +130,29 @@ export default function QuickStartHubV58({
           </div>
         </button>
       </div>
+
+      {/* V59 Flagship Banner: PowerPoint + PDF + Infographic + Exam Auto-Grader */}
+      <button
+        type="button"
+        onClick={() => onSelectPath("docssuite")}
+        className={`w-full text-right rounded-2xl p-3 border transition active:scale-[0.99] flex items-center justify-between gap-2 ${
+          activeTab === "docssuite"
+            ? "bg-gradient-to-r from-indigo-600/45 via-fuchsia-600/35 to-amber-500/35 border-amber-400"
+            : "bg-gradient-to-r from-indigo-900/45 via-slate-900/60 to-amber-900/35 border-indigo-400/40 hover:border-amber-400/60"
+        }`}
+      >
+        <div>
+          <div className="text-xs font-black text-white">
+            {isEn ? "📚 PowerPoint • PDF • Infographic • Exam Auto-Grader" : "📚 عروض PowerPoint • PDF • إنفوجرافيك • امتحانات بتصحيح ذكي"}
+          </div>
+          <div className="text-[10px] text-amber-200/90 mt-0.5">
+            {isEn ? "Real .pptx decks, printable A4 PDFs, HD PNG infographics & graded certificates" : "ملفات .pptx حقيقية + مذكرات PDF + إنفوجرافيك HD + امتحانات بشهادة نتيجة"}
+          </div>
+        </div>
+        <span className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
+          V59
+        </span>
+      </button>
 
       {/* 3 Instant 1-Tap Pro Templates */}
       <div className="flex flex-wrap gap-1.5 pt-0.5">

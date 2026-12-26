@@ -11,6 +11,7 @@ import WhiteboardAnimationStudio from "../components/WhiteboardAnimationStudio";
 import AutoPilotEpisodeStudio from "../components/AutoPilotEpisodeStudio";
 import QuickStartHubV58 from "../components/QuickStartHubV58";
 import ProductAdReelStudio from "../components/ProductAdReelStudio";
+import DocsSlidesExamStudio from "../components/DocsSlidesExamStudio";
 
 type Variant = {
   title: string;
@@ -540,7 +541,7 @@ export default function Home() {
 
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
-  const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "whiteboard" | "videocover" | "scriptmotion" | "productad" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("autopilot");
+  const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "whiteboard" | "videocover" | "scriptmotion" | "productad" | "docssuite" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("autopilot");
   const [socialProofPopups, setSocialProofPopups] = useState(true);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewTick, setPreviewTick] = useState(0);
@@ -4888,6 +4889,12 @@ ${tags}`;
           {photoStudioTab === "productad" && (
             <StudioErrorBoundary>
               <ProductAdReelStudio isEn={isEn} adLang={adLang} />
+            </StudioErrorBoundary>
+          )}
+
+          {photoStudioTab === "docssuite" && (
+            <StudioErrorBoundary>
+              <DocsSlidesExamStudio isEn={isEn} adLang={adLang} />
             </StudioErrorBoundary>
           )}
 

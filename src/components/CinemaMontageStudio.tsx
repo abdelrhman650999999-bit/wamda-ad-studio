@@ -24,6 +24,7 @@ import {
   drawMontageProgressBarV69,
 } from "../lib/montageMasterV69";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
+import { playCinemaSfxV70, scheduleAllAutoSfxV70, transitionToSfxKindV70 } from "../lib/montageSfxV70";
 
 export type MontageRatioKey = "9:16" | "1:1" | "16:9" | "4:5";
 export type MontageLutKey =
@@ -467,6 +468,10 @@ export default function CinemaMontageStudio({
   const [playheadSec, setPlayheadSec] = useState(0);
   const playheadRef = useRef(0);
   const lastRafRef = useRef(0);
+  // V70 Live Preview Cinema SFX Refs (ZERO MUSIC)
+  const previewAudioCtxRef = useRef<AudioContext | null>(null);
+  const lastSfxClipIdxRef = useRef<number>(-1);
+  const lastSfxCapIdRef = useRef<string>("");
   const activeVideoKeyRef = useRef<string>("");
 
   // Color Grading LUT + Sliders
@@ -1103,6 +1108,55 @@ export default function CinemaMontageStudio({
             }
             lastRafRef.current = now;
             setPlayheadSec(playheadRef.current);
+
+            // V70 Live Preview Cinema SFX (Whoosh/Shutter on clip cuts + Pop on captions — ZERO MUSIC)
+            if (sfxEnabled) {
+              try {
+                if (!previewAudioCtxRef.current && typeof window !== "undefined") {
+                  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+                  if (AudioCtx) previewAudioCtxRef.current = new AudioCtx();
+                }
+                const pCtx = previewAudioCtxRef.current;
+                if (pCtx && pCtx.state === "suspended") {
+                  pCtx.resume().catch(() => {});
+                }
+                if (pCtx && pCtx.state === "running") {
+                  let accT = 0;
+                  let curIdx = 0;
+                  for (let ci = 0; ci < clips.length; ci++) {
+                    const cd = getClipEffectiveDuration(clips[ci]);
+                    if (playheadRef.current <= accT + cd || ci === clips.length - 1) {
+                      curIdx = ci;
+                      break;
+                    }
+                    accT += cd;
+                  }
+                  if (lastSfxClipIdxRef.current !== -1 && curIdx !== lastSfxClipIdxRef.current) {
+                    const prevClip = clips[lastSfxClipIdxRef.current];
+                    const tr = prevClip ? prevClip.transitionOut : "whip";
+                    if (tr !== "cut") {
+                      playCinemaSfxV70(pCtx, pCtx.destination, pCtx.currentTime, transitionToSfxKindV70(tr), 0.75);
+                    }
+                  }
+                  lastSfxClipIdxRef.current = curIdx;
+
+                  let activeCapId = "";
+                  for (let ki = 0; ki < captions.length; ki++) {
+                    const cp = captions[ki];
+                    if (playheadRef.current >= cp.startSec && playheadRef.current <= cp.endSec && cp.text.trim()) {
+                      activeCapId = cp.id;
+                      break;
+                    }
+                  }
+                  if (activeCapId && activeCapId !== lastSfxCapIdRef.current) {
+                    playCinemaSfxV70(pCtx, pCtx.destination, pCtx.currentTime, "pop", 0.65);
+                  }
+                  lastSfxCapIdRef.current = activeCapId;
+                }
+              } catch {
+                // Ignore live preview SFX errors
+              }
+            }
           } else {
             lastRafRef.current = 0;
             // Pause all cached video elements when paused
@@ -1271,18 +1325,61 @@ export default function CinemaMontageStudio({
     );
   };
 
-  // AI Montage Director (API #27 /api/montage-director)
+  // V70: 1-TAP FULL AI AUTO-MONTAGE MAGIC (Auto-Split + Captions + Zoom In/Out + Colors + VFX + Cinema SFX — ZERO MUSIC)
   const runAiMontageDirector = async () => {
     setAiLoading(true);
     setAiMsg("");
     try {
+      // Step 1: Smart Auto-Split if user uploaded 1 long clip (>= 6.5s) so it gets real Zoom In/Out cuts & SFX!
+      let workingClips = [...clips];
+      if (workingClips.length === 1) {
+        const single = workingClips[0];
+        const effDur = getClipEffectiveDuration(single);
+        if (effDur >= 6.5) {
+          const segCount = Math.min(5, Math.max(3, Math.round(effDur / 3.8)));
+          const srcSpan = single.trimEnd - single.trimStart;
+          const segSrcDur = srcSpan / segCount;
+          const splitList: MontageClip[] = [];
+          for (let si = 0; si < segCount; si++) {
+            const segId = si === 0 ? single.id : `clip-${Date.now()}-auto-${si}`;
+            const segStart = Number((single.trimStart + si * segSrcDur).toFixed(2));
+            const segEnd = Number((single.trimStart + (si + 1) * segSrcDur).toFixed(2));
+            if (si > 0) {
+              if (single.kind === "video") {
+                const cloneVid = document.createElement("video");
+                cloneVid.src = single.url;
+                cloneVid.playsInline = true;
+                cloneVid.muted = true;
+                cloneVid.preload = "auto";
+                cloneVid.crossOrigin = "anonymous";
+                videoMapRef.current.set(segId, cloneVid);
+              } else if (single.kind === "image") {
+                const origImg = imageMapRef.current.get(single.id);
+                if (origImg) imageMapRef.current.set(segId, origImg);
+              }
+            }
+            splitList.push({
+              ...single,
+              id: segId,
+              name: `${single.name} #${si + 1}`,
+              trimStart: segStart,
+              trimEnd: segEnd,
+            });
+          }
+          workingClips = splitList;
+        }
+      }
+
+      const effTotalDur = getTimelineDuration(workingClips);
+
+      // Step 2: Request full 1-tap AI blueprint from /api/montage-director
       const res = await fetch("/api/montage-director", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          topic: aiTopic.trim() || "Viral Video",
-          clipCount: clips.length,
-          totalDuration,
+          topic: aiTopic.trim() || (isEn ? "Viral High-Retention Video" : "فيديو فيرال احترافي"),
+          clipCount: workingClips.length,
+          totalDuration: effTotalDur,
           dialect,
           adLang,
           vibe: isEn ? "Fast viral retention montage" : "مونتاج سريع فايرال يخطف الانتباه",
@@ -1291,40 +1388,117 @@ export default function CinemaMontageStudio({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Director failed");
 
+      // Step 3: Apply Hollywood Colors (LUT + V69 Color Wash + Fine Grading)
       if (data.recommendedLut && LUT_PRESETS.some((l) => l.id === data.recommendedLut)) {
         setLutKey(data.recommendedLut as MontageLutKey);
       }
-      if (data.recommendedTransition && TRANSITIONS.some((t) => t.id === data.recommendedTransition)) {
-        setClips((prev) =>
-          prev.map((c, idx) =>
-            idx < prev.length - 1 ? { ...c, transitionOut: data.recommendedTransition } : c
-          )
-        );
+      if (data.recommendedV69Lut && MONTAGE_LUT_PRESETS_V69.some((l) => l.key === data.recommendedV69Lut)) {
+        setV69Lut(data.recommendedV69Lut as MontageLutKeyV69);
       }
+      if (typeof data.brightness === "number") setBrightness(Math.max(70, Math.min(130, data.brightness)));
+      if (typeof data.contrast === "number") setContrast(Math.max(80, Math.min(145, data.contrast)));
+      if (typeof data.saturation === "number") setSaturation(Math.max(0, Math.min(160, data.saturation)));
+      if (typeof data.vignette === "number") setVignette(Math.max(0, Math.min(70, data.vignette)));
+
+      // Step 4: Apply VFX, Cinema Bars, Viral Sticker & Retention Bar
+      if (data.recommendedVfx && MONTAGE_VFX_OPTIONS.some((v) => v.id === data.recommendedVfx)) {
+        setVfxOverlay(data.recommendedVfx as MontageVfxKey);
+      }
+      if (typeof data.cinemaBars === "boolean") setCinemaBars(data.cinemaBars);
+      if (data.recommendedSticker && MONTAGE_STICKER_OPTIONS_V69.some((s) => s.key === data.recommendedSticker)) {
+        setViralSticker(data.recommendedSticker as MontageStickerKeyV69);
+      }
+      setShowRetentionBar(true);
+
+      // Step 5: Apply Alternating Zoom-In / Zoom-Out Motions + Dynamic Transitions to EVERY clip
+      const defaultCycle: CameraMotionKey[] = ["zoomIn", "zoomOut", "zoomPunch", "zoomOutPunch", "panRight", "zoomIn"];
+      const validMotions: CameraMotionKey[] = ["zoomIn", "zoomOut", "zoomPunch", "zoomOutPunch", "panLeft", "panRight", "handheld", "none"];
+      const transPool: MontageTransKey[] = ["whip", "zoom", "zoomOut", "flash", "lightLeak", "shutter", "dissolve"];
+      const recTrans: MontageTransKey =
+        data.recommendedTransition && TRANSITIONS.some((t) => t.id === data.recommendedTransition)
+          ? (data.recommendedTransition as MontageTransKey)
+          : "whip";
+
+      const enhancedClips: MontageClip[] = workingClips.map((c, idx) => {
+        const aiMotion =
+          Array.isArray(data.perClipMotions) &&
+          data.perClipMotions[idx] &&
+          validMotions.indexOf(data.perClipMotions[idx]) !== -1
+            ? (data.perClipMotions[idx] as CameraMotionKey)
+            : defaultCycle[idx % defaultCycle.length];
+        const nextTrans: MontageTransKey =
+          idx < workingClips.length - 1
+            ? idx % 2 === 0
+              ? recTrans
+              : transPool[(idx + 1) % transPool.length]
+            : "cut";
+        return {
+          ...c,
+          cameraMotion: aiMotion,
+          transitionOut: nextTrans,
+        };
+      });
+      setClips(enhancedClips);
+      setActiveClipIdx(0);
+
+      // Step 6: Apply AI-Chosen Timed Captions with Kinetic Animations
+      const validAnims: CaptionAnimKey[] = ["karaoke", "typewriter", "bouncePop", "slideUp", "zoomBurst", "glowWave"];
+      const defaultAnim: CaptionAnimKey =
+        data.recommendedCaptionAnim && validAnims.indexOf(data.recommendedCaptionAnim) !== -1
+          ? (data.recommendedCaptionAnim as CaptionAnimKey)
+          : "karaoke";
+
       if (Array.isArray(data.timedCaptions) && data.timedCaptions.length > 0) {
         const mapped: TimedCaption[] = data.timedCaptions.map((cap: Partial<TimedCaption>, i: number) => ({
           id: `aicap-${Date.now()}-${i}`,
           startSec: Math.max(0, Number(cap.startSec) || 0),
-          endSec: Math.min(totalDuration, Number(cap.endSec) || Math.min(totalDuration, (i + 1) * 2.5)),
+          endSec: Math.min(effTotalDur, Number(cap.endSec) || Math.min(effTotalDur, (i + 1) * 2.5)),
           text: String(cap.text || ""),
           style:
             cap.style && ["hormozi", "gold", "neon", "lowerThird"].indexOf(cap.style) !== -1
               ? (cap.style as CaptionStyleKey)
               : "hormozi",
+          anim:
+            cap.anim && validAnims.indexOf(cap.anim) !== -1
+              ? (cap.anim as CaptionAnimKey)
+              : defaultAnim,
           posY: "bottom",
           scale: 1,
         }));
         setCaptions(mapped);
         setActiveCapIdx(0);
       }
+
+      // Step 7: Auto-Enable Pure Cinema SFX (ZERO MUSIC!) & play crisp confirmation pop
+      setSfxEnabled(true);
+      try {
+        if (!previewAudioCtxRef.current && typeof window !== "undefined") {
+          const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+          if (AudioCtx) previewAudioCtxRef.current = new AudioCtx();
+        }
+        const pCtx = previewAudioCtxRef.current;
+        if (pCtx) {
+          if (pCtx.state === "suspended") pCtx.resume().catch(() => {});
+          playCinemaSfxV70(pCtx, pCtx.destination, pCtx.currentTime + 0.02, "pop", 0.9);
+        }
+      } catch {
+        // ignore audio init error
+      }
+
       if (data.voiceoverScript) {
         setVoScript(String(data.voiceoverScript));
       }
-      setAiMsg(
-        isEn
-          ? `✨ AI applied LUT, transitions & ${data.timedCaptions?.length || 0} synced captions! ${data.proTip || ""}`
-          : `✨ تم ضبط الألوان والانتقالات وتوليد ${data.timedCaptions?.length || 0} كابشن متزامن! ${data.proTip || ""}`
-      );
+
+      playheadRef.current = 0;
+      setPlayheadSec(0);
+      lastSfxClipIdxRef.current = -1;
+      lastSfxCapIdRef.current = "";
+
+      const summary = isEn
+        ? `✨ 1-Tap AI Montage Done! (${enhancedClips.length} Zoom In/Out cuts + ${data.timedCaptions?.length || 0} animated captions + Hollywood colors + VFX + Cinema SFX — Zero Music!)`
+        : `✨ تم المونتاج الذكي بالكامل بضغطة واحدة! (${enhancedClips.length} مقاطع زووم إن/أوت + ${data.timedCaptions?.length || 0} كابشن متزامن + ألوان + تأثيرات + مؤثرات صوتية بدون موسيقى!)`;
+      setAiMsg(summary);
+      setStatusMsg(summary);
     } catch (err: unknown) {
       setAiMsg(
         isEn
@@ -1336,7 +1510,6 @@ export default function CinemaMontageStudio({
     }
   };
 
-  // Caption CRUD
   const addCaption = () => {
     const start = Number(playheadRef.current.toFixed(1));
     const end = Number(Math.min(totalDuration, start + 2.5).toFixed(1));
@@ -1485,21 +1658,16 @@ export default function CinemaMontageStudio({
         }
       }
 
-      // 2. Automatic Pro Transition SFX (ZERO MUSIC!)
+      // 2. V70 Automatic Cinema SFX (Hook Boom + Transition Whoosh/Shutter + Caption Pops — ZERO MUSIC!)
       if (sfxEnabled) {
-        let cursor = 0;
-        for (let i = 0; i < clips.length; i++) {
-          const d = getClipEffectiveDuration(clips[i]);
-          cursor += d;
-          if (i < clips.length - 1 && clips[i].transitionOut !== "cut") {
-            triggerMontageSfx(
-              audioCtx,
-              dest,
-              audioCtx.currentTime + Math.max(0.1, cursor - 0.22),
-              clips[i].transitionOut
-            );
-          }
-        }
+        scheduleAllAutoSfxV70(
+          audioCtx,
+          dest,
+          audioCtx.currentTime,
+          clips.map((c) => getClipEffectiveDuration(c)),
+          clips.map((c) => c.transitionOut),
+          captions.filter((cp) => cp.text.trim().length > 0).map((cp) => cp.startSec)
+        );
       }
 
       const videoStream = outCanvas.captureStream(30);
@@ -1598,7 +1766,7 @@ export default function CinemaMontageStudio({
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-200 border border-rose-400/30 mb-1">
-              🎞️ V33 CINEMA MONTAGE NLE PRO
+              🎞️ V70 AI AUTO-MONTAGE MASTER PRO
             </span>
             <h2 className="text-lg font-black text-white">
               {isEn ? "Pro Video Montage & NLE Studio" : "استوديو المونتاج السينمائي الضخم"}
@@ -1620,6 +1788,57 @@ export default function CinemaMontageStudio({
             />
           </label>
         </div>
+      </div>
+
+      {/* V70: 1-TAP FULL AI AUTO-MONTAGE HERO BAR */}
+      <div className="rounded-3xl bg-gradient-to-r from-indigo-950/90 via-fuchsia-950/75 to-amber-950/80 border border-amber-400/40 p-3.5 shadow-2xl space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <div className="text-xs font-black text-amber-300">
+              ⚡ {isEn ? "1-Tap Full AI Auto-Montage (V70)" : "مونتاج الفيديو بالكامل بضغطة واحدة (V70)"}
+            </div>
+            <p className="text-[11px] text-white/75">
+              {isEn
+                ? "Auto-picks captions, Zoom In/Out, colors, VFX & Cinema SFX (Zero Music) in 1 click!"
+                : "يختار الكتابة المناسبة + زووم إن وأوت + الألوان + التأثيرات + المؤثرات الصوتية (بدون موسيقى) تلقائياً!"}
+            </p>
+          </div>
+          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black text-emerald-200">
+            🔇 {isEn ? "SFX Only • Zero Music" : "مؤثرات صوتية فقط • بدون موسيقى"}
+          </span>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={aiTopic}
+            onChange={(e) => setAiTopic(e.target.value)}
+            placeholder={
+              isEn
+                ? "Video topic (optional — leave blank for instant viral edit)..."
+                : "اكتب موضوع الفيديو (اختياري — أو سيبه فاضي للمونتاج التلقائي)..."
+            }
+            className="flex-1 rounded-2xl bg-black/45 border border-white/15 px-3.5 py-2.5 text-xs text-white placeholder:text-white/45"
+          />
+          <button
+            type="button"
+            onClick={runAiMontageDirector}
+            disabled={aiLoading}
+            className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-600 text-white font-black text-xs shadow-lg active:scale-95 transition disabled:opacity-50 shrink-0"
+          >
+            {aiLoading
+              ? isEn
+                ? "✨ Auto-Editing Video..."
+                : "✨ جاري مونتاج الفيديو تلقائياً..."
+              : isEn
+              ? "✨ 1-Tap Auto-Montage"
+              : "✨ منتج الفيديو بضغطة واحدة"}
+          </button>
+        </div>
+        {aiMsg && (
+          <div className="rounded-xl bg-black/40 border border-amber-400/30 px-3 py-2 text-[11px] font-bold text-amber-200">
+            {aiMsg}
+          </div>
+        )}
       </div>
 
       {/* LIVE CINEMA MONITOR + CONTROLS */}

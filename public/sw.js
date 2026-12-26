@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v69-montage-master-pro";
+const CACHE_NAME = "wamda-pro-v70-one-tap-auto-montage-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

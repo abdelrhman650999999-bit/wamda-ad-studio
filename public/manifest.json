@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "ومضة ستوديو PRO — وكالة الإعلانات الذكية",
-  "short_name": "ومضة ستوديو",
-  "description": "مصنع الإعلانات الذكي: فيديو سينمائي MP4 بمذيع بشري، تصوير منتجات 3D، كاشف المنافسين، وخطط استهداف كاملة.",
+  "name": "ومضة ستوديو PRO — استوديو الأنيميشن والقرآن والإعلانات",
+  "short_name": "ومضة ستوديو PRO",
+  "description": "استوديو صناعة المحتوى الذكي V89: أنيميشن سينمائي بالذكاء الاصطناعي، فيديوهات القرآن الكريم، مونتاج وإعلانات احترافية بدون موسيقى.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -11,7 +11,11 @@
   "lang": "ar",
   "background_color": "#070510",
   "theme_color": "#7c3aed",
-  "categories": ["business", "productivity", "utilities"],
+  "categories": [
+    "business",
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "/icon-192.png",

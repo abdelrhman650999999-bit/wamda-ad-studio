@@ -1,19 +1,29 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
-import LuxuryPortraitStudio from "../components/LuxuryPortraitStudio";
-import MotionGraphicsStudio from "../components/MotionGraphicsStudio";
-import CinemaMontageStudio from "../components/CinemaMontageStudio";
-import TitanPowerSuite from "../components/TitanPowerSuite";
-import LongFormVideoStudio from "../components/LongFormVideoStudio";
-import ScriptToMotionStudio from "../components/ScriptToMotionStudio";
-import CinemaAnimStudioV88 from "../components/CinemaAnimStudioV88";
-import VideoCoverTitleStudio from "../components/VideoCoverTitleStudio";
-import WhiteboardAnimationStudio from "../components/WhiteboardAnimationStudio";
-import AutoPilotEpisodeStudio from "../components/AutoPilotEpisodeStudio";
+import dynamic from "next/dynamic";
 import QuickStartHubV58 from "../components/QuickStartHubV58";
-import QuranVideoStudioV76 from "../components/QuranVideoStudioV76";
-import ProductAdReelStudio from "../components/ProductAdReelStudio";
-import DocsSlidesExamStudio from "../components/DocsSlidesExamStudio";
+
+const StudioLazyFallback = () => (
+  <div className="rounded-3xl bg-slate-900/80 border border-fuchsia-500/25 p-8 text-center animate-pulse my-4">
+    <div className="text-2xl mb-2">⚡</div>
+    <div className="text-sm font-black text-white">جاري تجهيز الاستوديو بأقصى سرعة...</div>
+    <div className="text-[11px] text-slate-400 mt-1">V89 Turbo Lazy Loader</div>
+  </div>
+);
+
+const LuxuryPortraitStudio = dynamic(() => import("../components/LuxuryPortraitStudio"), { ssr: false, loading: StudioLazyFallback });
+const MotionGraphicsStudio = dynamic(() => import("../components/MotionGraphicsStudio"), { ssr: false, loading: StudioLazyFallback });
+const CinemaMontageStudio = dynamic(() => import("../components/CinemaMontageStudio"), { ssr: false, loading: StudioLazyFallback });
+const TitanPowerSuite = dynamic(() => import("../components/TitanPowerSuite"), { ssr: false, loading: StudioLazyFallback });
+const LongFormVideoStudio = dynamic(() => import("../components/LongFormVideoStudio"), { ssr: false, loading: StudioLazyFallback });
+const ScriptToMotionStudio = dynamic(() => import("../components/ScriptToMotionStudio"), { ssr: false, loading: StudioLazyFallback });
+const CinemaAnimStudioV88 = dynamic(() => import("../components/CinemaAnimStudioV88"), { ssr: false, loading: StudioLazyFallback });
+const VideoCoverTitleStudio = dynamic(() => import("../components/VideoCoverTitleStudio"), { ssr: false, loading: StudioLazyFallback });
+const WhiteboardAnimationStudio = dynamic(() => import("../components/WhiteboardAnimationStudio"), { ssr: false, loading: StudioLazyFallback });
+const AutoPilotEpisodeStudio = dynamic(() => import("../components/AutoPilotEpisodeStudio"), { ssr: false, loading: StudioLazyFallback });
+const QuranVideoStudioV76 = dynamic(() => import("../components/QuranVideoStudioV76"), { ssr: false, loading: StudioLazyFallback });
+const ProductAdReelStudio = dynamic(() => import("../components/ProductAdReelStudio"), { ssr: false, loading: StudioLazyFallback });
+const DocsSlidesExamStudio = dynamic(() => import("../components/DocsSlidesExamStudio"), { ssr: false, loading: StudioLazyFallback });
 
 type Variant = {
   title: string;

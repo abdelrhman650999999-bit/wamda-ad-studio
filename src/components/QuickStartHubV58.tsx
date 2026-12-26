@@ -2,8 +2,9 @@
 import React, { useState, useEffect } from "react";
 import { savePendingStudioScript } from "../lib/brandBrain";
 import { loadBrandKitV71, saveBrandKitV71 } from "../lib/brandKitV71";
-import WeeklyBatchFactoryV73 from "./WeeklyBatchFactoryV73";
-import CreatorEmpireSuiteV74 from "./CreatorEmpireSuiteV74";
+import dynamic from "next/dynamic";
+const WeeklyBatchFactoryV73 = dynamic(() => import("./WeeklyBatchFactoryV73"), { ssr: false });
+const CreatorEmpireSuiteV74 = dynamic(() => import("./CreatorEmpireSuiteV74"), { ssr: false });
 
 type QuickPathKey = "autopilot" | "whiteboard" | "scriptmotion" | "montage" | "productad" | "docssuite" | "quran";
 
@@ -54,8 +55,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V86 HOLY QURAN SPOKEN BASMALAH PRO • Zero Music"
-                : "إصدار V86 إتقان ونطق البسملة (تلاوة البسملة بصوت القارئ + 24 خلفية + 14 خط + 100+ قارئ) • بدون موسيقى"}
+                ? "V89 TURBO CLEAN PRO • 3D Cinema AI + Holy Quran • Zero Music"
+                : "إصدار V89 تيربو السريع (تحميل فوري للموبايل + استوديو الأنيميشن السينمائي AI + القرآن الكريم + حماية متطورة) • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">

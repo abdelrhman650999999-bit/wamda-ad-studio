@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     }
 
     const genAI = getRotatingGeminiAI();
-    const model = genAI.getGenerativeModel({ model: "gemini-3.5-flash-lite" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
     const prompt = isEn
       ? `You are a $10,000/month Performance Marketing & Creative Director.

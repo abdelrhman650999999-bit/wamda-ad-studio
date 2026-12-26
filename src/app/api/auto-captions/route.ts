@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     const dur = Math.max(2, Math.min(180, Number(durationSec) || 15));
     const genAI = getRotatingGeminiAI();
     const model = genAI.getGenerativeModel({
-      model: "gemini-3.5-flash-lite",
+      model: "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
 

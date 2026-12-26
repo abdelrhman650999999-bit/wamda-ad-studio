@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     const isEn = adLang === "en";
     const genAI = getRotatingGeminiAI();
     const model = genAI.getGenerativeModel({
-      model: "gemini-3.5-flash-lite",
+      model: "gemini-2.5-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
 

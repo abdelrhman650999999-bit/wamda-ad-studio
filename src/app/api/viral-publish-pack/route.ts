@@ -87,7 +87,7 @@ Script: ${scriptText.slice(0, 1500)}`
 العنوان: ${title}
 السكربت: ${scriptText.slice(0, 1500)}`;
 
-    const models = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+    const models = ["gemini-2.5-flash", "gemini-2.5-flash"];
     for (let k = 0; k < Math.min(3, keys.length); k++) {
       for (let m = 0; m < models.length; m++) {
         try {

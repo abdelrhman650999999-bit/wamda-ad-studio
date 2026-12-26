@@ -19,8 +19,21 @@ import {
   compressImageForOcr,
 } from "../lib/megaPdfReaderV60";
 import { savePendingStudioScript } from "../lib/brandBrain";
+import {
+  MindMapData,
+  PodcastData,
+  FlashcardsData,
+  renderMindMapCanvasV61,
+  encodeAudioBufferToWavBlob,
+} from "../lib/mindMapAndPodcastV61";
+import {
+  createUnlockedExportAudio,
+  fetchSceneVoiceBuffer,
+  mixVoiceClipsToSingleMasterBuffer,
+  ScheduledVoiceClip,
+} from "../lib/audioSyncEngine";
 
-type DocsMode = "slides" | "pdf" | "infographic" | "exam";
+type DocsMode = "slides" | "pdf" | "infographic" | "exam" | "podcast" | "mindmap" | "flashcards";
 
 type PdfDocData = {
   docTitle: string;
@@ -75,6 +88,21 @@ const SAMPLE_PROMPTS: Record<DocsMode, string[]> = {
     "اختبار أساسيات التسويق الرقمي وإعلانات السوشيال ميديا",
     "امتحان قواعد اللغة الإنجليزية (الأزمنة والمبني للمجهول)",
   ],
+  podcast: [
+    "لماذا يقع معظم الناس في فخ التسويف وكيف نكسره علميًا؟",
+    "أسرار بناء مشروع ناجح من الصفر على الإنترنت في 2026",
+    "كيف تذاكر بذكاء في نصف الوقت وتتفوق في الامتحانات؟",
+  ],
+  mindmap: [
+    "خريطة ذهنية شاملة للذكاء الاصطناعي وتطبيقاته اليومية",
+    "قواعد النجاح المالي وإدارة المصروف والادخار",
+    "خريطة مراجعة شاملة لمنهج التاريخ الحديث",
+  ],
+  flashcards: [
+    "أهم المصطلحات والمفاهيم في التسويق الرقمي",
+    "مراجعة سريعة لقواعد اللغة الإنجليزية الأساسية",
+    "أهم التواريخ والشخصيات في التاريخ الحديث",
+  ],
 };
 
 type Props = {
@@ -117,11 +145,28 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
   const [submittedExam, setSubmittedExam] = useState(false);
   const [showAnswerKeyPrint, setShowAnswerKeyPrint] = useState(false);
 
+  // V61: 2-Host AI Podcast, Visual Mind Map, and 3D Study Flashcards
+  const [podcastData, setPodcastData] = useState<PodcastData | null>(null);
+  const [podcastAudioUrl, setPodcastAudioUrl] = useState<string | null>(null);
+  const [renderingPodcast, setRenderingPodcast] = useState(false);
+  const [mindMapData, setMindMapData] = useState<MindMapData | null>(null);
+  const mindMapCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [flashcardsData, setFlashcardsData] = useState<FlashcardsData | null>(null);
+  const [cardIdx, setCardIdx] = useState(0);
+  const [cardFlipped, setCardFlipped] = useState(false);
+  const [masteredCards, setMasteredCards] = useState<Record<number, boolean>>({});
+
   useEffect(() => {
     if (infoData && infoCanvasRef.current) {
       renderInfographicV59(infoCanvasRef.current, infoData, infoPalette, brandName);
     }
   }, [infoData, infoPalette, brandName]);
+
+  useEffect(() => {
+    if (mindMapData && mindMapCanvasRef.current) {
+      renderMindMapCanvasV61(mindMapCanvasRef.current, mindMapData, brandName);
+    }
+  }, [mindMapData, brandName]);
 
   const handleMegaPdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -259,6 +304,16 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
         setPdfDoc(json.data as PdfDocData);
       } else if (mode === "infographic") {
         setInfoData(json.data as InfographicData);
+      } else if (mode === "podcast") {
+        setPodcastData(json.data as PodcastData);
+        setPodcastAudioUrl(null);
+      } else if (mode === "mindmap") {
+        setMindMapData(json.data as MindMapData);
+      } else if (mode === "flashcards") {
+        setFlashcardsData(json.data as FlashcardsData);
+        setCardIdx(0);
+        setCardFlipped(false);
+        setMasteredCards({});
       } else {
         setExamData(json.data as ExamData);
         setAnswers({});
@@ -284,6 +339,58 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
     } finally {
       setExportingPptx(false);
     }
+  };
+
+  const synthesizeTwoHostPodcast = async () => {
+    if (!podcastData || !podcastData.turns || podcastData.turns.length === 0 || renderingPodcast) return;
+    setRenderingPodcast(true);
+    setErrorMsg("");
+    setStatusMsg("🎙️ جاري تسجيل حوار البودكاست بصوتين بشريين (مذيع + مذيعة بدون موسيقى)...");
+    try {
+      const { audioCtx, stopKeepAlive } = await createUnlockedExportAudio();
+      const clips: ScheduledVoiceClip[] = [];
+      let cursor = 0.2;
+      try {
+        for (let i = 0; i < podcastData.turns.length; i++) {
+          const turn = podcastData.turns[i];
+          setStatusMsg(`🎙️ تسجيل جملة ${i + 1} من ${podcastData.turns.length} (${turn.name})...`);
+          const voiceId = turn.speaker === "female" ? "Kore" : "Charon";
+          const styleStr = adLang === "en" ? "warm natural podcast host" : "حوار بودكاست مصري طبيعي ودافي";
+          const buf = await fetchSceneVoiceBuffer(turn.line, voiceId, styleStr, audioCtx);
+          if (buf) {
+            clips.push({ buf, startSec: cursor });
+            cursor += buf.duration + 0.22;
+          }
+        }
+        if (clips.length === 0) throw new Error("تعذر توليد الصوت، حاول مرة أخرى");
+        const master = mixVoiceClipsToSingleMasterBuffer(clips, cursor + 0.5, audioCtx);
+        if (!master) throw new Error("تعذر دمج صوت البودكاست");
+        const wavBlob = encodeAudioBufferToWavBlob(master);
+        const url = URL.createObjectURL(wavBlob);
+        setPodcastAudioUrl(url);
+        setStatusMsg("✅ حلقة البودكاست الحوارية جاهزة للاستماع والتحميل الآن!");
+      } finally {
+        stopKeepAlive();
+        try {
+          await audioCtx.close();
+        } catch {
+          // ignore
+        }
+      }
+    } catch (e: unknown) {
+      setErrorMsg(e instanceof Error ? e.message : "خطأ أثناء تسجيل البودكاست");
+      setStatusMsg("");
+    } finally {
+      setRenderingPodcast(false);
+    }
+  };
+
+  const handleDownloadMindMap = () => {
+    if (!mindMapCanvasRef.current) return;
+    const link = document.createElement("a");
+    link.download = `wamda-mindmap-${Date.now()}.png`;
+    link.href = mindMapCanvasRef.current.toDataURL("image/png");
+    link.click();
   };
 
   const handleDownloadInfographic = () => {
@@ -400,6 +507,9 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
             { id: "pdf" as DocsMode, icon: "📄", label: "مصمم PDF" },
             { id: "infographic" as DocsMode, icon: "🎨", label: "إنفوجرافيك HD" },
             { id: "exam" as DocsMode, icon: "📝", label: "امتحان وتصحيح" },
+            { id: "podcast" as DocsMode, icon: "🎙️", label: "بودكاست حواري" },
+            { id: "mindmap" as DocsMode, icon: "🧠", label: "خريطة ذهنية HD" },
+            { id: "flashcards" as DocsMode, icon: "🃏", label: "بطاقات مذاكرة" },
           ].map((m) => (
             <button
               key={m.id}
@@ -572,6 +682,12 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
             ? "📄 صمّم ملف PDF فاخر للطباعة"
             : mode === "infographic"
             ? "🎨 صمّم إنفوجرافيك عالي الدقة (PNG)"
+            : mode === "podcast"
+            ? "🎙️ اصنع بودكاست حواري (مذيع + مذيعة)"
+            : mode === "mindmap"
+            ? "🧠 ارسم خريطة ذهنية احترافية HD"
+            : mode === "flashcards"
+            ? "🃏 أنشئ بطاقات المذاكرة الذكية 3D"
             : "📝 أنشئ الامتحان التفاعلي + التصحيح الذكي"}
         </button>
 
@@ -913,6 +1029,154 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
               </button>
             )}
           </div>
+        </div>
+      )}
+
+      {/* MODE 5 RESULT: 2-HOST AI PODCAST (NOTEBOOKLM KILLER!) */}
+      {mode === "podcast" && podcastData && (
+        <div className="rounded-3xl bg-gradient-to-br from-fuchsia-950/60 via-slate-900 to-indigo-950/70 border border-fuchsia-400/40 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-black text-amber-300">🎙️ {podcastData.episodeTitle}</h4>
+              <p className="text-[11px] text-white/75">{podcastData.summary}</p>
+            </div>
+            <button
+              type="button"
+              onClick={synthesizeTwoHostPodcast}
+              disabled={renderingPodcast}
+              className="rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 px-3.5 py-2 text-xs font-black text-slate-950 shadow-lg disabled:opacity-50"
+            >
+              {renderingPodcast ? "⏳ جاري التسجيل..." : "🔊 سجّل الحلقة بصوتين بشريين"}
+            </button>
+          </div>
+
+          {podcastAudioUrl && (
+            <div className="rounded-2xl bg-black/50 border border-emerald-400/40 p-3 space-y-2">
+              <audio src={podcastAudioUrl} controls className="w-full" />
+              <a
+                href={podcastAudioUrl}
+                download={`wamda-podcast-${Date.now()}.wav`}
+                className="block w-full rounded-xl bg-emerald-500 py-2 text-center text-xs font-black text-slate-950"
+              >
+                ⬇️ تحميل حلقة البودكاست الكاملة (WAV بدون موسيقى)
+              </a>
+            </div>
+          )}
+
+          <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+            {(podcastData.turns || []).map((t, idx) => (
+              <div
+                key={idx}
+                className={`rounded-2xl p-3 border text-xs leading-relaxed ${
+                  t.speaker === "female"
+                    ? "bg-fuchsia-500/15 border-fuchsia-400/35 text-fuchsia-50"
+                    : "bg-sky-500/15 border-sky-400/35 text-sky-50"
+                }`}
+              >
+                <div className="font-black text-[11px] mb-1 text-amber-300">
+                  {t.speaker === "female" ? "🎙️👩" : "🎙️👨"} {t.name}
+                </div>
+                <div>{t.line}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* MODE 6 RESULT: VISUAL RADIAL MIND MAP HD (1920x1080 PNG) */}
+      {mode === "mindmap" && mindMapData && (
+        <div className="rounded-3xl bg-white/[0.04] border border-white/15 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black text-amber-300">🧠 خريطة ذهنية فائقة الجودة (1920×1080)</span>
+            <button
+              type="button"
+              onClick={handleDownloadMindMap}
+              className="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-black text-slate-950"
+            >
+              ⬇️ تحميل الخريطة الذهنية (PNG)
+            </button>
+          </div>
+          <div className="bg-black/50 rounded-2xl p-2 border border-white/10">
+            <canvas ref={mindMapCanvasRef} className="w-full h-auto rounded-xl" />
+          </div>
+        </div>
+      )}
+
+      {/* MODE 7 RESULT: 3D FLIP STUDY FLASHCARDS WITH MASTERY TRACKER */}
+      {mode === "flashcards" && flashcardsData && flashcardsData.cards && flashcardsData.cards.length > 0 && (
+        <div className="rounded-3xl bg-white/[0.04] border border-white/15 p-4 space-y-3">
+          {(() => {
+            const totalC = flashcardsData.cards.length;
+            const cur = flashcardsData.cards[Math.min(cardIdx, totalC - 1)];
+            let masteredCount = 0;
+            for (let m = 0; m < totalC; m++) {
+              if (masteredCards[m]) masteredCount++;
+            }
+            return (
+              <>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-black text-amber-300">🃏 {flashcardsData.deckTitle}</span>
+                  <span className="font-bold text-emerald-300">
+                    تم حفظ {masteredCount} / {totalC}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCardFlipped((f) => !f)}
+                  className={`w-full min-h-[190px] rounded-2xl p-5 border text-center flex flex-col items-center justify-center gap-2 transition active:scale-[0.99] ${
+                    cardFlipped
+                      ? "bg-gradient-to-br from-emerald-950/80 to-slate-900 border-emerald-400/60"
+                      : "bg-gradient-to-br from-indigo-950/80 to-fuchsia-950/60 border-indigo-400/50"
+                  }`}
+                >
+                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                    {cardFlipped ? "✅ الإجابة — اضغط للرجوع للسؤال" : "❓ السؤال — اضغط لكشف الإجابة"}
+                  </span>
+                  <div className="text-base font-black text-white leading-relaxed">
+                    {cardFlipped ? cur.back : cur.front}
+                  </div>
+                  {cardFlipped && cur.tip && (
+                    <div className="mt-1 rounded-xl bg-amber-400/15 border border-amber-400/35 px-3 py-1.5 text-[11px] font-bold text-amber-200">
+                      💡 حيلة للحفظ: {cur.tip}
+                    </div>
+                  )}
+                </button>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCardFlipped(false);
+                      setCardIdx((i) => Math.max(0, i - 1));
+                    }}
+                    className="rounded-xl bg-white/10 py-2 text-xs font-black text-white"
+                  >
+                    ◀ السابق
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMasteredCards((prev) => ({ ...prev, [cardIdx]: !prev[cardIdx] }));
+                      setCardFlipped(false);
+                      if (cardIdx < totalC - 1) setCardIdx((i) => i + 1);
+                    }}
+                    className="rounded-xl bg-emerald-500 py-2 text-xs font-black text-slate-950"
+                  >
+                    {masteredCards[cardIdx] ? "✓ محفوظة" : "✅ حفظتها"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCardFlipped(false);
+                      setCardIdx((i) => Math.min(totalC - 1, i + 1));
+                    }}
+                    className="rounded-xl bg-white/10 py-2 text-xs font-black text-white"
+                  >
+                    التالي ▶
+                  </button>
+                </div>
+              </>
+            );
+          })()}
         </div>
       )}
     </div>

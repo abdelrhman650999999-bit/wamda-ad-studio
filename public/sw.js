@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v60-mega-200page-book-engine-pro";
+const CACHE_NAME = "wamda-pro-v61-notebooklm-podcast-mindmap-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

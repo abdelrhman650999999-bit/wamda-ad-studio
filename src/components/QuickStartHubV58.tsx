@@ -146,11 +146,11 @@ export default function QuickStartHubV58({
             {isEn ? "📚 PowerPoint • PDF • Infographic • Exam Auto-Grader" : "📚 عروض PowerPoint • PDF • إنفوجرافيك • امتحانات بتصحيح ذكي"}
           </div>
           <div className="text-[10px] text-amber-200/90 mt-0.5">
-            {isEn ? "Real .pptx decks, printable A4 PDFs, HD PNG infographics & graded certificates" : "يدعم كتب 200+ صفحة PDF + صور كتب → .pptx حقيقي + PDF + إنفوجرافيك + امتحانات"}
+            {isEn ? "Real .pptx decks, printable A4 PDFs, HD PNG infographics & graded certificates" : "كتب 200+ صفحة → بوربوينت + PDF + بودكاست مذيع ومذيعة + خريطة ذهنية + امتحانات"}
           </div>
         </div>
         <span className="shrink-0 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black text-slate-950">
-          V60
+          V61
         </span>
       </button>
 
@@ -187,6 +187,14 @@ export default function QuickStartHubV58({
         >
           🛍️ قالب: إعلان خصم 30% للتجار
         </button>
+        <a
+          href="https://wa.me/?text=%D8%AC%D8%B1%D9%91%D8%A8%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D9%88%D9%85%D8%B6%D8%A9%20%D8%B3%D8%AA%D9%88%D8%AF%D9%8A%D9%88%20PRO%20%F0%9F%9A%80%20%D8%A8%D9%8A%D8%B9%D9%85%D9%84%20%D9%81%D9%8A%D8%AF%D9%8A%D9%88%D9%87%D8%A7%D8%AA%20%D8%A3%D9%86%D9%8A%D9%85%D9%8A%D8%B4%D9%86%20%D9%88%D8%A8%D9%88%D8%B1%D8%A8%D9%88%D9%8A%D9%86%D8%AA%20%D9%88%D8%A8%D9%88%D8%AF%D9%83%D8%A7%D8%B3%D8%AA%20%D9%88%D8%A7%D9%85%D8%AA%D8%AD%D8%A7%D9%86%D8%A7%D8%AA%20%D9%85%D9%86%20%D8%A3%D9%8A%20%D9%83%D8%AA%D8%A7%D8%A8%20PDF%20%D9%81%D9%8A%20%D8%AB%D9%88%D8%A7%D9%86%D9%8A%3A%20https%3A%2F%2Fwamda-ad-studio.vercel.app"
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-full bg-emerald-500/20 border border-emerald-400/50 px-2.5 py-1 text-[10px] font-black text-emerald-200"
+        >
+          🎁 شارك التطبيق على واتساب
+        </a>
       </div>
     </div>
   );

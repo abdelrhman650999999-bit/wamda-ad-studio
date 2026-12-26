@@ -152,6 +152,30 @@ ${langRule}
 Return ONLY valid JSON:
 {"title":"...","subtitle":"...","heroStats":[{"value":"90%","label":"..."},{"value":"3x","label":"..."},{"value":"5 د","label":"..."}],"steps":[{"icon":"🚀","title":"...","desc":"..."}],"takeaway":"..."}
 Include 5 crisp steps.`;
+    } else if (mode === "podcast") {
+      prompt = `You are a viral NotebookLM-style 2-host podcast producer.
+Create an engaging, lively, natural 2-host podcast dialogue (8 to 10 back-and-forth turns, alternating male host "أحمد" and female host "سلمى") discussing and simplifying the deepest insights of this material:
+"${topic}"
+${
+  lang === "en"
+    ? "Write in super natural, warm conversational English."
+    : "اكتب الحوار بالعامية المصرية الراقية القريبة للقلب زي بودكاست يوتيوب شهير، مع أسئلة ذكية وردود ممتعة بدون أي مقدمات مملة."
+}
+Return ONLY valid JSON:
+{"episodeTitle":"عنوان الحلقة الجذاب","summary":"ملخص سريع للحلقة في سطرين","turns":[{"speaker":"male","name":"أحمد","line":"..."},{"speaker":"female","name":"سلمى","line":"..."}]}`;
+    } else if (mode === "mindmap") {
+      prompt = `Distill this material into a crisp visual Mind Map structure:
+"${topic}"
+${langRule}
+Return ONLY valid JSON:
+{"centerTitle":"الفكرة المركزية (4 كلمات بحد أقصى)","branches":[{"title":"فرع رئيسي قصير","items":["نقطة قصيرة 1","نقطة قصيرة 2","نقطة قصيرة 3"]}]}
+Include exactly 6 main branches, each with 3 ultra-concise items (max 4 words per item).`;
+    } else if (mode === "flashcards") {
+      prompt = `Create ${Math.max(8, Math.min(20, count))} high-retention study flashcards covering the most important concepts, definitions, and exam traps in this material:
+"${topic}"
+${langRule}
+Return ONLY valid JSON:
+{"deckTitle":"عنوان مجموعة البطاقات","cards":[{"front":"سؤال قصير أو مصطلح","back":"الإجابة الواضحة المركزة","tip":"حيلة ذكية لتثبيت المعلومة في الذاكرة"}]}`;
     } else {
       prompt = `Create a thorough interactive exam with ${count} questions (mix of mcq with 4 options and tf with 2 options) covering ALL sections of this material:
 "${topic}"

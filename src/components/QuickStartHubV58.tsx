@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { savePendingStudioScript } from "../lib/brandBrain";
 import { loadBrandKitV71, saveBrandKitV71 } from "../lib/brandKitV71";
 import WeeklyBatchFactoryV73 from "./WeeklyBatchFactoryV73";
+import CreatorEmpireSuiteV74 from "./CreatorEmpireSuiteV74";
 
 type QuickPathKey = "autopilot" | "whiteboard" | "scriptmotion" | "montage" | "productad" | "docssuite";
 
@@ -53,8 +54,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V73 ULTRA CREATOR SUITE • Gemini 2.5 Active • Zero Music"
-                : "إصدار V73 الخارق • محرك Gemini 2.5 نشط • بدون موسيقى"}
+                ? "V74 CREATOR EMPIRE SUITE • Gemini 2.5 Active • Zero Music"
+                : "إصدار V74 إمبراطورية المحتوى • Gemini 2.5 نشط • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">
@@ -108,7 +109,7 @@ export default function QuickStartHubV58({
           <div className="flex items-center justify-between">
             <span className="text-base">🎞️</span>
             <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
-              V73 PRO
+              V74 PRO
             </span>
           </div>
           <div className="text-[11px] font-black text-white mt-0.5">
@@ -227,6 +228,14 @@ export default function QuickStartHubV58({
 
       {/* V73 Feature #3: 7-Day Viral Batch Factory */}
       <WeeklyBatchFactoryV73
+        isEn={isEn}
+        channelHandle={channelHandle}
+        onOpenWhiteboard={() => onSelectPath("whiteboard")}
+        onOpenMotion={() => onSelectPath("scriptmotion")}
+      />
+
+      {/* V74 Creator Empire Suite (5 Pro Tools: Carousel ZIP, Thumbnails, Hook Doctor, 1-to-5, Quote Cards) */}
+      <CreatorEmpireSuiteV74
         isEn={isEn}
         channelHandle={channelHandle}
         onOpenWhiteboard={() => onSelectPath("whiteboard")}

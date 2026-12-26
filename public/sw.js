@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v71-global-ultra-titan-pro";
+const CACHE_NAME = "wamda-pro-v73-ultra-creator-suite-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

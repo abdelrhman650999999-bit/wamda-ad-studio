@@ -7,7 +7,6 @@ import {
   CAMERA_MOTION_OPTIONS,
   CAPTION_ANIM_OPTIONS,
   MONTAGE_VFX_OPTIONS,
-  easeInOutCubic,
   computeCameraMotionTransform,
   drawMontageVfxOverlay,
   drawKineticMontageCaptionV64,
@@ -23,64 +22,58 @@ import {
   drawAnimatedViralStickerV69,
   drawMontageProgressBarV69,
 } from "../lib/montageMasterV69";
-import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
-import { playCinemaSfxV70, scheduleAllAutoSfxV70, transitionToSfxKindV70 } from "../lib/montageSfxV70";
+import {
+  playCinemaSfxV70,
+  scheduleAllAutoSfxV70,
+  transitionToSfxKindV70,
+} from "../lib/montageSfxV70";
+import {
+  PipOverlayV72,
+  extractVideoThumbnailV72,
+  splitScriptToTimedCaptionsV72,
+  drawPipOverlayV72,
+  patchMp4DurationV72,
+} from "../lib/montageNleCoreV72";
 import { loadBrandKitV71 } from "../lib/brandKitV71";
+import {
+  encodeAudioBufferTo16kWavBase64V73,
+  detectSpeechSegmentsV73,
+  connectWithStudioEnhancerV73,
+} from "../lib/audioStudioMasterV73";
+import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 
 export type MontageRatioKey = "9:16" | "1:1" | "16:9" | "4:5";
-export type MontageLutKey =
-  | "original"
-  | "tealOrange"
-  | "golden"
-  | "cinema"
-  | "cyber"
-  | "vintage"
-  | "noir"
-  | "vivid";
 export type MontageTransKey =
   | "cut"
   | "dissolve"
   | "zoom"
   | "zoomOut"
-  | "spinZoom"
   | "whip"
   | "flash"
   | "lightLeak"
-  | "shutter"
-  | "circleReveal"
-  | "glitch"
-  | "slide";
-export type CaptionStyleKey =
-  | "hormozi"
-  | "gold"
-  | "neon"
-  | "lowerThird"
-  | "glassCard"
-  | "fireViral"
-  | "cinemaTitle";
-export type DockTabKey = "clips" | "color" | "text" | "audio" | "export";
+  | "shutter";
+
+export type CaptionStyleKey = "hormozi" | "gold" | "neon" | "lowerThird" | "glass" | "fire";
+type DockTabKey = "edit" | "pip" | "text" | "color" | "audio" | "export";
 
 export type MontageClip = {
   id: string;
   name: string;
-  kind: "video" | "image" | "demo";
+  kind: "video" | "image";
   url: string;
-  thumbUrl?: string;
+  thumbUrl: string;
   sourceDuration: number;
   trimStart: number;
   trimEnd: number;
   speed: number;
-  volume: number;
+  volume: number; // 0 .. 1.5
   muted: boolean;
   fitMode: "cover" | "blur";
-  zoom: number;
+  zoom: number; // 1 .. 1.8
   flipX: boolean;
-  rotation: number;
-  cameraMotion?: CameraMotionKey;
+  rotation: number; // 0, 90, 180, 270
+  cameraMotion: CameraMotionKey;
   transitionOut: MontageTransKey;
-  demoColor1?: string;
-  demoColor2?: string;
-  demoLabel?: string;
 };
 
 export type TimedCaption = {
@@ -89,358 +82,56 @@ export type TimedCaption = {
   endSec: number;
   text: string;
   style: CaptionStyleKey;
-  anim?: CaptionAnimKey;
+  anim: CaptionAnimKey;
   posY: "top" | "center" | "bottom";
   scale: number;
 };
 
-type LutPreset = {
-  id: MontageLutKey;
-  labelAr: string;
-  labelEn: string;
-  filter: string;
-  tint: string;
-  badge: string;
-};
-
-const LUT_PRESETS: LutPreset[] = [
-  { id: "original", labelAr: "أصلي نقي", labelEn: "Original", filter: "none", tint: "rgba(0,0,0,0)", badge: "⚪" },
-  {
-    id: "tealOrange",
-    labelAr: "هوليوود Teal",
-    labelEn: "Teal & Orange",
-    filter: "contrast(1.18) saturate(1.25)",
-    tint: "rgba(14,116,144,0.16)",
-    badge: "🎬",
-  },
-  {
-    id: "golden",
-    labelAr: "ذهبي فاخر",
-    labelEn: "Golden Hour",
-    filter: "contrast(1.1) saturate(1.3) sepia(0.24)",
-    tint: "rgba(245,158,11,0.14)",
-    badge: "✨",
-  },
-  {
-    id: "cinema",
-    labelAr: "سينما داكنة",
-    labelEn: "Moody Cinema",
-    filter: "contrast(1.28) brightness(0.9) saturate(0.85)",
-    tint: "rgba(15,23,42,0.22)",
-    badge: "🎥",
-  },
-  {
-    id: "cyber",
-    labelAr: "سايبر نيون",
-    labelEn: "Cyber Neon",
-    filter: "contrast(1.25) saturate(1.55) hue-rotate(-14deg)",
-    tint: "rgba(168,85,247,0.16)",
-    badge: "⚡",
-  },
-  {
-    id: "vintage",
-    labelAr: "فيلم 35mm",
-    labelEn: "Vintage 35mm",
-    filter: "contrast(1.06) sepia(0.36) saturate(0.9)",
-    tint: "rgba(180,83,9,0.12)",
-    badge: "🎞️",
-  },
-  {
-    id: "noir",
-    labelAr: "أبيض وأسود فخم",
-    labelEn: "Luxury Noir",
-    filter: "grayscale(1) contrast(1.35) brightness(0.95)",
-    tint: "rgba(0,0,0,0.08)",
-    badge: "🖤",
-  },
-  {
-    id: "vivid",
-    labelAr: "ألوان فايرال",
-    labelEn: "Vivid Viral",
-    filter: "contrast(1.15) saturate(1.48) brightness(1.05)",
-    tint: "rgba(0,0,0,0)",
-    badge: "🔥",
-  },
+const TRANSITIONS: Array<{ id: MontageTransKey; icon: string; ar: string; en: string }> = [
+  { id: "cut", icon: "✂️", ar: "قطع مباشر", en: "Hard Cut" },
+  { id: "whip", icon: "💨", ar: "سحب سريع", en: "Whip Pan" },
+  { id: "zoom", icon: "🔍", ar: "زووم إن", en: "Zoom In" },
+  { id: "zoomOut", icon: "🔭", ar: "زووم أوت", en: "Zoom Out" },
+  { id: "flash", icon: "⚡", ar: "فلاش أبيض", en: "Flash" },
+  { id: "lightLeak", icon: "☀️", ar: "إضاءة سينما", en: "Light Leak" },
+  { id: "shutter", icon: "📸", ar: "شاتر كاميرا", en: "Shutter" },
+  { id: "dissolve", icon: "🌫️", ar: "تلاشي ناعم", en: "Dissolve" },
 ];
 
-const TRANSITIONS: { id: MontageTransKey; labelAr: string; labelEn: string; icon: string }[] = [
-  { id: "cut", labelAr: "قطع حاد", labelEn: "Hard Cut", icon: "✂️" },
-  { id: "zoom", labelAr: "زووم إن خاطف", labelEn: "Zoom In Punch", icon: "💥" },
-  { id: "zoomOut", labelAr: "زووم آوت سينمائي", labelEn: "Zoom Out Spin", icon: "🔎" },
-  { id: "spinZoom", labelAr: "دوران زووم CapCut", labelEn: "Spin Zoom", icon: "🌀" },
-  { id: "whip", labelAr: "ويب بان سريع", labelEn: "Whip Pan", icon: "💨" },
-  { id: "lightLeak", labelAr: "وميض سينمائي", labelEn: "Light Leak", icon: "🌅" },
-  { id: "shutter", labelAr: "شاتر كاميرا", labelEn: "Cinema Shutter", icon: "📷" },
-  { id: "circleReveal", labelAr: "كشف دائري", labelEn: "Iris Reveal", icon: "⭕" },
-  { id: "flash", labelAr: "فلاش أبيض", labelEn: "White Flash", icon: "⚡" },
-  { id: "glitch", labelAr: "جليتش رقمي", labelEn: "RGB Glitch", icon: "📺" },
-  { id: "slide", labelAr: "انزلاق جانبي", labelEn: "Slide Push", icon: "➡️" },
-  { id: "dissolve", labelAr: "تلاشي ناعم", labelEn: "Dissolve", icon: "🌫️" },
+const CAPTION_STYLES: Array<{ id: CaptionStyleKey; ar: string; en: string }> = [
+  { id: "hormozi", ar: "🔥 هورموزي فيرال", en: "🔥 Hormozi Viral" },
+  { id: "gold", ar: "👑 ذهبي فاخر", en: "👑 Luxury Gold" },
+  { id: "neon", ar: "⚡ نيون سايبر", en: "⚡ Cyber Neon" },
+  { id: "lowerThird", ar: "📺 شريط أخبار", en: "📺 Lower Third" },
+  { id: "glass", ar: "💎 زجاجي حديث", en: "💎 Frosted Glass" },
+  { id: "fire", ar: "🔴 أحمر ناري", en: "🔴 Fire Impact" },
 ];
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-const VOICE_OPTIONS = [
-  { id: "Fenrir", labelAr: "شاب حماسي (Fenrir)", labelEn: "Energetic Male (Fenrir)" },
-  { id: "Charon", labelAr: "رجل فخم (Charon)", labelEn: "Luxury Deep Male (Charon)" },
-  { id: "Puck", labelAr: "شاب شبابي (Puck)", labelEn: "Youthful Male (Puck)" },
-  { id: "Zephyr", labelAr: "بنت حماسية (Zephyr)", labelEn: "Upbeat Female (Zephyr)" },
-  { id: "Kore", labelAr: "بنت واثقة (Kore)", labelEn: "Confident Female (Kore)" },
-  { id: "Sulafat", labelAr: "بنت ناعمة (Sulafat)", labelEn: "Warm Female (Sulafat)" },
-];
-
 function getClipEffectiveDuration(c: MontageClip): number {
-  const raw = Math.max(0.4, c.trimEnd - c.trimStart);
-  const spd = Math.max(0.25, c.speed || 1);
-  return Math.max(0.4, raw / spd);
+  const span = Math.max(0.3, c.trimEnd - c.trimStart);
+  return Math.max(0.3, span / Math.max(0.25, c.speed || 1));
 }
 
-function clamp01(v: number): number {
-  return Math.max(0, Math.min(1, v));
+function getTimelineDuration(list: MontageClip[]): number {
+  let sum = 0;
+  for (let i = 0; i < list.length; i++) sum += getClipEffectiveDuration(list[i]);
+  return Math.max(0.5, sum);
 }
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  const rr = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
+function getBaseDims(ratio: MontageRatioKey): { w: number; h: number } {
+  if (ratio === "16:9") return { w: 1280, h: 720 };
+  if (ratio === "1:1") return { w: 960, h: 960 };
+  if (ratio === "4:5") return { w: 864, h: 1080 };
+  return { w: 720, h: 1280 };
 }
 
-function wrapTextLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
-  const words = (text || "").trim().split(/\s+/);
-  const lines: string[] = [];
-  let cur = "";
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i];
-    const test = cur ? `${cur} ${w}` : w;
-    if (ctx.measureText(test).width > maxWidth && cur) {
-      lines.push(cur);
-      cur = w;
-      if (lines.length >= maxLines - 1) break;
-    } else {
-      cur = test;
-    }
-  }
-  if (cur) lines.push(cur);
-  return lines.slice(0, maxLines);
-}
-
-// Pure-JS ISO BMFF MP4 Duration Patcher (guarantees TikTok/Reels/Shorts accept duration > 3s)
-async function patchMp4Duration(blob: Blob, durationSec: number): Promise<Blob> {
-  try {
-    if (!blob.type.includes("mp4")) return blob;
-    const buf = await blob.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    const view = new DataView(buf);
-    const len = bytes.length;
-    const safeDur = Math.max(3.5, durationSec);
-
-    const readType = (offset: number) =>
-      String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
-
-    const patchBox = (start: number, end: number) => {
-      let pos = start;
-      while (pos + 8 <= end) {
-        let size = view.getUint32(pos, false);
-        const type = readType(pos + 4);
-        if (size === 0) size = end - pos;
-        if (size < 8 || pos + size > end) break;
-        const boxEnd = pos + size;
-        if (type === "moov" || type === "trak" || type === "mdia") {
-          patchBox(pos + 8, boxEnd);
-        } else if (type === "mvhd") {
-          const ver = bytes[pos + 8];
-          if (ver === 0 && pos + 28 <= boxEnd) {
-            const ts = view.getUint32(pos + 20, false) || 1000;
-            view.setUint32(pos + 24, Math.round(safeDur * ts), false);
-          } else if (ver === 1 && pos + 40 <= boxEnd) {
-            const ts = view.getUint32(pos + 28, false) || 1000;
-            const total = Math.round(safeDur * ts);
-            view.setUint32(pos + 32, Math.floor(total / 4294967296), false);
-            view.setUint32(pos + 36, total >>> 0, false);
-          }
-        } else if (type === "tkhd") {
-          const ver = bytes[pos + 8];
-          if (ver === 0 && pos + 32 <= boxEnd) {
-            view.setUint32(pos + 28, Math.round(safeDur * 1000), false);
-          }
-        } else if (type === "mdhd") {
-          const ver = bytes[pos + 8];
-          if (ver === 0 && pos + 28 <= boxEnd) {
-            const ts = view.getUint32(pos + 20, false) || 1000;
-            view.setUint32(pos + 24, Math.round(safeDur * ts), false);
-          }
-        }
-        pos = boxEnd;
-      }
-    };
-    patchBox(0, len);
-    return new Blob([buf], { type: blob.type });
-  } catch {
-    return blob;
-  }
-}
-
-// Pure Procedural Transition SFX (ZERO MUSIC!)
-function triggerMontageSfx(
-  ctx: AudioContext,
-  dest: AudioNode,
-  when: number,
-  trans: MontageTransKey
-) {
-  try {
-    if (trans === "cut") return;
-    if (trans === "glitch") {
-      // Digital RGB Glitch Burst
-      const osc = ctx.createOscillator();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(190, when);
-      osc.frequency.setValueAtTime(920, when + 0.04);
-      osc.frequency.setValueAtTime(310, when + 0.09);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.001, when);
-      g.gain.linearRampToValueAtTime(0.16, when + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.001, when + 0.16);
-      osc.connect(g);
-      g.connect(dest);
-      osc.start(when);
-      osc.stop(when + 0.18);
-      return;
-    }
-    if (trans === "flash") {
-      // Camera Shutter / Bright Flash Snap
-      const osc = ctx.createOscillator();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(1400, when);
-      osc.frequency.exponentialRampToValueAtTime(280, when + 0.12);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.001, when);
-      g.gain.linearRampToValueAtTime(0.22, when + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.001, when + 0.14);
-      osc.connect(g);
-      g.connect(dest);
-      osc.start(when);
-      osc.stop(when + 0.16);
-      return;
-    }
-    // Whoosh + Sub-Slam for whip / zoom / slide / dissolve
-    const dur = 0.26;
-    const count = Math.floor(ctx.sampleRate * dur);
-    const buf = ctx.createBuffer(1, count, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < count; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.sin((i / count) * Math.PI);
-    }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-    const flt = ctx.createBiquadFilter();
-    flt.type = "bandpass";
-    flt.frequency.setValueAtTime(350, when);
-    flt.frequency.exponentialRampToValueAtTime(2400, when + dur * 0.5);
-    flt.frequency.exponentialRampToValueAtTime(420, when + dur);
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.001, when);
-    ng.gain.linearRampToValueAtTime(0.24, when + 0.07);
-    ng.gain.exponentialRampToValueAtTime(0.001, when + dur);
-    noise.connect(flt);
-    flt.connect(ng);
-    ng.connect(dest);
-    noise.start(when);
-    noise.stop(when + dur + 0.02);
-
-    if (trans === "zoom" || trans === "whip") {
-      const sub = ctx.createOscillator();
-      sub.type = "sine";
-      sub.frequency.setValueAtTime(135, when);
-      sub.frequency.exponentialRampToValueAtTime(38, when + 0.22);
-      const sg = ctx.createGain();
-      sg.gain.setValueAtTime(0.001, when);
-      sg.gain.linearRampToValueAtTime(0.3, when + 0.02);
-      sg.gain.exponentialRampToValueAtTime(0.001, when + 0.25);
-      sub.connect(sg);
-      sg.connect(dest);
-      sub.start(when);
-      sub.stop(when + 0.27);
-    }
-  } catch {
-    // Ignore Web Audio edge cases
-  }
-}
-
-function makeDemoClips(isEn: boolean): MontageClip[] {
-  return [
-    {
-      id: "demo-1",
-      name: isEn ? "Scene 1 • Hook" : "لقطة 1 • خطف الانتباه",
-      kind: "demo",
-      url: "",
-      sourceDuration: 3.5,
-      trimStart: 0,
-      trimEnd: 3.5,
-      speed: 1,
-      volume: 1,
-      muted: false,
-      fitMode: "cover",
-      zoom: 1,
-      flipX: false,
-      rotation: 0,
-      transitionOut: "whip",
-      demoColor1: "#0f172a",
-      demoColor2: "#4f46e5",
-      demoLabel: isEn ? "UPLOAD YOUR CLIPS" : "ارفع فيديوهاتك وصورك هنا",
-    },
-    {
-      id: "demo-2",
-      name: isEn ? "Scene 2 • Action" : "لقطة 2 • الحركة والقص",
-      kind: "demo",
-      url: "",
-      sourceDuration: 3.5,
-      trimStart: 0,
-      trimEnd: 3.5,
-      speed: 1,
-      volume: 1,
-      muted: false,
-      fitMode: "cover",
-      zoom: 1,
-      flipX: false,
-      rotation: 0,
-      transitionOut: "zoom",
-      demoColor1: "#1e1b4b",
-      demoColor2: "#0891b2",
-      demoLabel: isEn ? "PRO LUTS & TRANSITIONS" : "ألوان هوليوود + انتقالات سينمائية",
-    },
-    {
-      id: "demo-3",
-      name: isEn ? "Scene 3 • Finale" : "لقطة 3 • الختام الناري",
-      kind: "demo",
-      url: "",
-      sourceDuration: 3.5,
-      trimStart: 0,
-      trimEnd: 3.5,
-      speed: 1,
-      volume: 1,
-      muted: false,
-      fitMode: "cover",
-      zoom: 1,
-      flipX: false,
-      rotation: 0,
-      transitionOut: "cut",
-      demoColor1: "#1c1917",
-      demoColor2: "#d97706",
-      demoLabel: isEn ? "EXPORT FULL HD 1080P" : "تصدير 1080p بدون موسيقى",
-    },
-  ];
+function fmtTime(sec: number): string {
+  const s = Math.max(0, sec);
+  const mins = Math.floor(s / 60);
+  const rem = s - mins * 60;
+  return `${mins}:${rem < 10 ? "0" : ""}${rem.toFixed(1)}`;
 }
 
 type Props = {
@@ -458,196 +149,180 @@ export default function CinemaMontageStudio({
   defaultTopic,
   defaultBrandLogo,
 }: Props) {
-  const [clips, setClips] = useState<MontageClip[]>(() => makeDemoClips(isEn));
+  // Core NLE Project State (Starts clean like CapCut!)
+  const [clips, setClips] = useState<MontageClip[]>([]);
+  const [undoStack, setUndoStack] = useState<MontageClip[][]>([]);
   const [activeClipIdx, setActiveClipIdx] = useState(0);
-  const [dockTab, setDockTab] = useState<DockTabKey>("clips");
+  const [pips, setPips] = useState<PipOverlayV72[]>([]);
+  const [activePipIdx, setActivePipIdx] = useState(0);
+  const [captions, setCaptions] = useState<TimedCaption[]>([]);
+  const [activeCapIdx, setActiveCapIdx] = useState(0);
+
+  // Canvas & Playback State
   const [ratio, setRatio] = useState<MontageRatioKey>("9:16");
   const [quality, setQuality] = useState<"720p" | "1080p">("720p");
-
-  // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
   const [playheadSec, setPlayheadSec] = useState(0);
-  const playheadRef = useRef(0);
-  const lastRafRef = useRef(0);
-  // V70 Live Preview Cinema SFX Refs (ZERO MUSIC)
-  const previewAudioCtxRef = useRef<AudioContext | null>(null);
-  const lastSfxClipIdxRef = useRef<number>(-1);
-  const lastSfxCapIdRef = useRef<string>("");
-  const activeVideoKeyRef = useRef<string>("");
+  const [dockTab, setDockTab] = useState<DockTabKey>("edit");
 
-  // Color Grading LUT + Sliders
-  const [lutKey, setLutKey] = useState<MontageLutKey>("tealOrange");
-  // V69 Montage Pro Master Suite states
+  // Color, VFX, Sticker & Branding
   const [v69Lut, setV69Lut] = useState<MontageLutKeyV69>("natural");
+  const [vfxOverlay, setVfxOverlay] = useState<MontageVfxKey>("none");
   const [viralSticker, setViralSticker] = useState<MontageStickerKeyV69>("none");
-  const [showRetentionBar, setShowRetentionBar] = useState<boolean>(true);
-  const [vfxOverlay, setVfxOverlay] = useState<MontageVfxKey>("goldDust");
+  const [showRetentionBar, setShowRetentionBar] = useState(true);
   const [brightness, setBrightness] = useState(100);
-  const [contrast, setContrast] = useState(105);
-  const [saturation, setSaturation] = useState(110);
-  const [vignette, setVignette] = useState(25);
+  const [contrast, setContrast] = useState(104);
+  const [saturation, setSaturation] = useState(108);
+  const [vignette, setVignette] = useState(20);
   const [cinemaBars, setCinemaBars] = useState(false);
+  const [watermarkText, setWatermarkText] = useState("@WamdaWai");
+  const [logoUrl, setLogoUrl] = useState<string | null>(defaultBrandLogo || null);
 
-  // Timed Captions & AI Montage Director
-  const [captions, setCaptions] = useState<TimedCaption[]>([
-    {
-      id: "cap-1",
-      startSec: 0.2,
-      endSec: 3.3,
-      text: isEn ? "PRO CINEMA MONTAGE" : "مونتاج سينمائي احترافي 🔥",
-      style: "hormozi",
-      posY: "bottom",
-      scale: 1,
-    },
-    {
-      id: "cap-2",
-      startSec: 3.6,
-      endSec: 6.8,
-      text: isEn ? "FAST CUTS • ZERO MUSIC" : "قص سريع + ألوان هوليوود 🎬",
-      style: "gold",
-      posY: "bottom",
-      scale: 1,
-    },
-  ]);
-  const [activeCapIdx, setActiveCapIdx] = useState(0);
-  const [aiTopic, setAiTopic] = useState(defaultTopic || (isEn ? "My Viral Video" : "فيديو إعلاني احترافي"));
+  // AI Auto-Montage & Script-to-Captions
+  const [aiTopic, setAiTopic] = useState(defaultTopic || "");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMsg, setAiMsg] = useState("");
+  const [pasteScript, setPasteScript] = useState("");
 
-  // Zero-Music Audio: SFX + Gemini Human Voiceover + Live Mic Recorder
+  // Audio, Original Video Audio, Voiceover & Pure Cinema SFX (ZERO MUSIC!)
   const [sfxEnabled, setSfxEnabled] = useState(true);
+  // V73: True Auto-Captions, Silence Remover & Studio Mic Enhancer
+  const [autoCaptionLoading, setAutoCaptionLoading] = useState(false);
+  const [silenceRemoving, setSilenceRemoving] = useState(false);
+  const [studioVoiceEnhance, setStudioVoiceEnhance] = useState(true);
   const [voScript, setVoScript] = useState("");
-  const [voVoice, setVoVoice] = useState("Fenrir");
-  const [voEnabled, setVoEnabled] = useState(false);
+  const [voVoice, setVoVoice] = useState<"male" | "female">("male");
   const [voLoading, setVoLoading] = useState(false);
+  const [voEnabled, setVoEnabled] = useState(false);
   const [voUrl, setVoUrl] = useState<string | null>(null);
-  const voBufRef = useRef<ArrayBuffer | null>(null);
-
-  // Live Mic Recorder
   const [micRecording, setMicRecording] = useState(false);
-  const micRecorderRef = useRef<MediaRecorder | null>(null);
-  const micChunksRef = useRef<Blob[]>([]);
 
-  // Branding & PiP Logo
-  const [watermarkText, setWatermarkText] = useState("@wamda.studio");
-  useEffect(() => {
-    const kit = loadBrandKitV71();
-    if (kit.channelHandle) setWatermarkText(kit.channelHandle);
-  }, []);
-  const [logoUrl, setLogoUrl] = useState<string | null>(defaultBrandLogo || null);
-  const [logoCorner, setLogoCorner] = useState<"tr" | "tl" | "br" | "bl">("tr");
-  const logoImgRef = useRef<HTMLImageElement | null>(null);
-
-  // Export state
+  // Export State
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [exportedUrl, setExportedUrl] = useState<string | null>(null);
   const [exportedExt, setExportedExt] = useState<"mp4" | "webm">("mp4");
   const [statusMsg, setStatusMsg] = useState("");
+  const [uploadingMedia, setUploadingMedia] = useState(false);
 
-  // Media element caches (ES5-safe Map usage: use forEach only)
-  const videoMapRef = useRef<Map<string, HTMLVideoElement>>(new Map());
-  const imageMapRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  // Media Refs (Video elements, Raw audio buffers for 100% real original audio export, Images, PiPs)
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoMapRef = useRef<Map<string, HTMLVideoElement>>(new Map());
+  const rawVideoBufMapRef = useRef<Map<string, ArrayBuffer>>(new Map());
+  const imageMapRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const pipImgMapRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const logoImgRef = useRef<HTMLImageElement | null>(null);
+  const voBufRef = useRef<ArrayBuffer | null>(null);
+  const voAudioElRef = useRef<HTMLAudioElement | null>(null);
+  const micRecorderRef = useRef<MediaRecorder | null>(null);
+  const micChunksRef = useRef<Blob[]>([]);
 
-  // Load Brand Logo
+  // Smooth Playback & Live SFX Refs
+  const playheadRef = useRef<number>(0);
+  const lastRafRef = useRef<number>(0);
+  const activeVideoKeyRef = useRef<string>("");
+  const previewAudioCtxRef = useRef<AudioContext | null>(null);
+  const lastSfxClipIdxRef = useRef<number>(-1);
+  const lastSfxCapIdRef = useRef<string>("");
+
+  const totalDuration = clips.length > 0 ? getTimelineDuration(clips) : 0;
+  const safeClipIdx = Math.min(activeClipIdx, Math.max(0, clips.length - 1));
+  const activeClip = clips[safeClipIdx] || null;
+  const safeCapIdx = Math.min(activeCapIdx, Math.max(0, captions.length - 1));
+  const activeCap = captions[safeCapIdx] || null;
+  const safePipIdx = Math.min(activePipIdx, Math.max(0, pips.length - 1));
+  const activePip = pips[safePipIdx] || null;
+
+  useEffect(() => {
+    const kit = loadBrandKitV71();
+    if (kit.channelHandle) setWatermarkText(kit.channelHandle);
+  }, []);
+
   useEffect(() => {
     if (!logoUrl) {
       logoImgRef.current = null;
       return;
     }
-    const img = new Image();
+    const img = new window.Image();
     img.crossOrigin = "anonymous";
-    img.onload = () => {
-      logoImgRef.current = img;
-    };
     img.src = logoUrl;
+    logoImgRef.current = img;
   }, [logoUrl]);
 
-  // Compute total timeline duration
-  const getTimelineDuration = (list: MontageClip[]) => {
-    let sum = 0;
-    for (let i = 0; i < list.length; i++) {
-      sum += getClipEffectiveDuration(list[i]);
-    }
-    return Math.max(1, sum);
+  // Push snapshot to Undo stack before mutating clips
+  const commitClips = (next: MontageClip[]) => {
+    setUndoStack((prev) => [...prev.slice(-12), clips]);
+    setClips(next);
   };
 
-  const totalDuration = getTimelineDuration(clips);
-  const safeClipIdx = Math.min(activeClipIdx, Math.max(0, clips.length - 1));
-  const activeClip = clips[safeClipIdx] || clips[0];
-  const safeCapIdx = Math.min(activeCapIdx, Math.max(0, captions.length - 1));
-  const activeCaption = captions[safeCapIdx] || null;
-
-  const getBaseDims = (r: MontageRatioKey): { w: number; h: number } => {
-    if (r === "1:1") return { w: 720, h: 720 };
-    if (r === "16:9") return { w: 1280, h: 720 };
-    if (r === "4:5") return { w: 720, h: 900 };
-    return { w: 720, h: 1280 };
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setClips(prev);
+    setActiveClipIdx(Math.min(activeClipIdx, Math.max(0, prev.length - 1)));
+    setStatusMsg(isEn ? "↩️ Undone!" : "↩️ تم التراجع عن آخر خطوة");
   };
 
-  // Upload Multiple Videos & Photos into the Timeline
+  // Upload Videos or Photos with Real Thumbnails + Original Audio Buffer Capture!
   const handleAddMediaFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    setStatusMsg(isEn ? "Importing clips to timeline..." : "جاري استيراد المقاطع للتيم لاين...");
+    setUploadingMedia(true);
+    setStatusMsg(isEn ? "⏳ Loading clips & extracting thumbnails..." : "⏳ جاري تجهيز المقاطع واستخراج الصوت والصور...");
 
     const added: MontageClip[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const url = URL.createObjectURL(file);
-      const id = `clip-${Date.now()}-${i}`;
-      const isVid = file.type.startsWith("video/");
+      const id = `clip-${Date.now()}-${i}-${Math.floor(Math.random() * 999)}`;
 
-      if (isVid) {
+      if (file.type.indexOf("video") === 0) {
+        // Store raw ArrayBuffer so export mixes 100% REAL original video audio!
+        try {
+          const ab = await file.arrayBuffer();
+          rawVideoBufMapRef.current.set(id, ab);
+        } catch {
+          // ignore
+        }
+
+        const { thumbUrl, duration } = await extractVideoThumbnailV72(url);
         const vid = document.createElement("video");
         vid.src = url;
         vid.playsInline = true;
-        vid.muted = true;
         vid.preload = "auto";
         vid.crossOrigin = "anonymous";
-
-        const dur = await new Promise<number>((resolve) => {
-          const timer = setTimeout(() => resolve(5), 4000);
-          vid.onloadedmetadata = () => {
-            clearTimeout(timer);
-            resolve(Number.isFinite(vid.duration) && vid.duration > 0.3 ? vid.duration : 5);
-          };
-          vid.onerror = () => {
-            clearTimeout(timer);
-            resolve(5);
-          };
-        });
+        vid.muted = false;
         videoMapRef.current.set(id, vid);
+
         added.push({
           id,
-          name: file.name.slice(0, 22),
+          name: file.name.replace(/\.[^.]+$/, "").slice(0, 18),
           kind: "video",
           url,
-          sourceDuration: dur,
+          thumbUrl,
+          sourceDuration: duration,
           trimStart: 0,
-          trimEnd: Math.min(dur, 15),
+          trimEnd: duration,
           speed: 1,
           volume: 1,
           muted: false,
-          fitMode: "blur",
+          fitMode: "cover",
           zoom: 1,
           flipX: false,
           rotation: 0,
+          cameraMotion: "none",
           transitionOut: "whip",
         });
-      } else {
-        const img = new Image();
+      } else if (file.type.indexOf("image") === 0) {
+        const img = new window.Image();
         img.crossOrigin = "anonymous";
-        await new Promise<void>((resolve) => {
-          img.onload = () => resolve();
-          img.onerror = () => resolve();
-          img.src = url;
-        });
+        img.src = url;
         imageMapRef.current.set(id, img);
+
         added.push({
           id,
-          name: file.name.slice(0, 22),
+          name: file.name.replace(/\.[^.]+$/, "").slice(0, 18),
           kind: "image",
           url,
           thumbUrl: url,
@@ -661,140 +336,121 @@ export default function CinemaMontageStudio({
           zoom: 1,
           flipX: false,
           rotation: 0,
-          transitionOut: "zoom",
+          cameraMotion: "zoomIn",
+          transitionOut: "whip",
         });
       }
     }
 
-    setClips((prev) => {
-      // Replace demo clips automatically when user uploads their first real media
-      const hasOnlyDemo = prev.length > 0 && prev.every((c) => c.kind === "demo");
-      const next = hasOnlyDemo ? added : [...prev, ...added];
-      return next;
-    });
-    setActiveClipIdx(0);
-    playheadRef.current = 0;
-    setPlayheadSec(0);
-    setStatusMsg(
-      isEn
-        ? `✅ Added ${added.length} clip(s) to your Cinema Timeline!`
-        : `✅ تم إضافة ${added.length} مقطع بنجاح للتيم لاين!`
-    );
+    if (added.length > 0) {
+      const next = [...clips, ...added];
+      commitClips(next);
+      setActiveClipIdx(clips.length);
+      setStatusMsg(
+        isEn
+          ? `✅ Added ${added.length} clip(s) with real original audio!`
+          : `✅ تم إضافة ${added.length} مقطع بنجاح مع الحفاظ على الصوت الأصلي!`
+      );
+    }
+    setUploadingMedia(false);
     e.target.value = "";
   };
 
-  // Draw a single clip onto canvas with Fit/Blur-BG, Zoom, Flip, Rotate, and Ken Burns
+  // Upload B-Roll / Picture-in-Picture Overlay Image
+  const handleAddPipImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const id = `pip-${Date.now()}`;
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.src = url;
+    pipImgMapRef.current.set(id, img);
+
+    const start = Number(Math.min(Math.max(0, playheadSec), Math.max(0, totalDuration - 1)).toFixed(2));
+    const end = Number(Math.min(Math.max(2, totalDuration), start + 3.5).toFixed(2));
+    const nextPip: PipOverlayV72 = {
+      id,
+      name: file.name.replace(/\.[^.]+$/, "").slice(0, 16),
+      url,
+      startSec: start,
+      endSec: end,
+      position: "topCenter",
+      scale: 0.42,
+      rounded: true,
+    };
+    setPips((prev) => [...prev, nextPip]);
+    setActivePipIdx(pips.length);
+    setDockTab("pip");
+    setStatusMsg(isEn ? "🖼️ Added B-Roll / PiP layer!" : "🖼️ تم إضافة طبقة صورة (PiP) فوق الفيديو!");
+    e.target.value = "";
+  };
+
+  // Helper to clone media references for split or duplicate
+  const cloneMediaRef = (srcClip: MontageClip, newId: string) => {
+    if (srcClip.kind === "video") {
+      const cloneVid = document.createElement("video");
+      cloneVid.src = srcClip.url;
+      cloneVid.playsInline = true;
+      cloneVid.preload = "auto";
+      cloneVid.crossOrigin = "anonymous";
+      videoMapRef.current.set(newId, cloneVid);
+      const rawBuf = rawVideoBufMapRef.current.get(srcClip.id);
+      if (rawBuf) rawVideoBufMapRef.current.set(newId, rawBuf);
+    } else {
+      const origImg = imageMapRef.current.get(srcClip.id);
+      if (origImg) imageMapRef.current.set(newId, origImg);
+    }
+  };
+
+  // Draw a single clip onto canvas with camera motion, zoom, flip, rotation, blur-bg
   const drawSingleClip = (
     ctx: CanvasRenderingContext2D,
-    clip: MontageClip,
     W: number,
     H: number,
-    localProgress: number
+    clip: MontageClip,
+    localP: number,
+    extraScale = 1,
+    extraTx = 0,
+    extraAlpha = 1
   ) => {
-    if (clip.kind === "demo") {
-      const grad = ctx.createLinearGradient(0, 0, W, H);
-      grad.addColorStop(0, clip.demoColor1 || "#0f172a");
-      grad.addColorStop(1, clip.demoColor2 || "#4f46e5");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
-
-      // Animated cinema grid & spotlight
-      ctx.save();
-      ctx.strokeStyle = "rgba(255,255,255,0.08)";
-      ctx.lineWidth = 1;
-      for (let x = 0; x < W; x += 64) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, H);
-        ctx.stroke();
-      }
-      for (let y = 0; y < H; y += 64) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(W, y);
-        ctx.stroke();
-      }
-      const pulse = 1 + 0.08 * localProgress;
-      ctx.translate(W / 2, H / 2);
-      ctx.scale(pulse, pulse);
-      ctx.font = `900 ${Math.round(Math.min(W, H) * 0.055)}px "Cairo", "Inter", sans-serif`;
-      ctx.fillStyle = "rgba(255,255,255,0.92)";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(clip.demoLabel || clip.name, 0, -18);
-      ctx.font = `600 ${Math.round(Math.min(W, H) * 0.028)}px "Cairo", "Inter", sans-serif`;
-      ctx.fillStyle = "rgba(255,255,255,0.6)";
-      ctx.fillText(clip.name, 0, 32);
-      ctx.restore();
-      return;
-    }
-
     const media: HTMLVideoElement | HTMLImageElement | undefined =
-      clip.kind === "video"
-        ? videoMapRef.current.get(clip.id)
-        : imageMapRef.current.get(clip.id);
+      clip.kind === "video" ? videoMapRef.current.get(clip.id) : imageMapRef.current.get(clip.id);
+    if (!media) return;
 
-    if (!media) {
-      ctx.fillStyle = "#090910";
-      ctx.fillRect(0, 0, W, H);
-      return;
-    }
+    const mw = clip.kind === "video" ? (media as HTMLVideoElement).videoWidth : (media as HTMLImageElement).naturalWidth;
+    const mh = clip.kind === "video" ? (media as HTMLVideoElement).videoHeight : (media as HTMLImageElement).naturalHeight;
+    if (!mw || !mh) return;
 
-    const mw =
-      clip.kind === "video"
-        ? (media as HTMLVideoElement).videoWidth || 720
-        : (media as HTMLImageElement).naturalWidth || 720;
-    const mh =
-      clip.kind === "video"
-        ? (media as HTMLVideoElement).videoHeight || 1280
-        : (media as HTMLImageElement).naturalHeight || 1280;
+    const cam = computeCameraMotionTransform(clip.cameraMotion, localP, W, H);
+    const finalScale = cam.scale * (clip.zoom || 1) * extraScale;
 
-    if (clip.kind === "video" && (media as HTMLVideoElement).readyState < 2) {
-      ctx.fillStyle = "#090910";
-      ctx.fillRect(0, 0, W, H);
-      return;
-    }
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, extraAlpha));
 
-    const cam = computeCameraMotionTransform(
-      clip.cameraMotion || (clip.kind === "image" ? "zoomIn" : "none"),
-      localProgress,
-      W,
-      H
-    );
-    const userZoom = (clip.zoom || 1) * cam.scale;
-
-    // 1. Blur Background Fill if fitMode === "blur"
+    // Optional blurred background for fitMode === "blur"
     if (clip.fitMode === "blur") {
       ctx.save();
-      ctx.filter = "blur(24px) brightness(0.55)";
-      const coverScale = Math.max(W / mw, H / mh) * 1.12;
-      const bw = mw * coverScale;
-      const bh = mh * coverScale;
-      ctx.drawImage(media, (W - bw) / 2, (H - bh) / 2, bw, bh);
+      ctx.filter = "blur(24px) brightness(0.6)";
+      const bgScale = Math.max(W / mw, H / mh) * 1.12;
+      ctx.drawImage(media, (W - mw * bgScale) / 2, (H - mh * bgScale) / 2, mw * bgScale, mh * bgScale);
       ctx.restore();
-    } else {
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, W, H);
     }
 
-    // 2. Foreground Crisp Media with V64 Camera Zoom/Pan/Handheld Transform
-    ctx.save();
-    ctx.translate(W / 2 + cam.tx, H / 2 + cam.ty);
-    if (clip.rotation || cam.rotRad) ctx.rotate(((clip.rotation || 0) * Math.PI) / 180 + cam.rotRad);
+    ctx.translate(W / 2 + cam.tx + extraTx, H / 2 + cam.ty);
+    if (cam.rotRad) ctx.rotate(cam.rotRad);
+    if (clip.rotation) ctx.rotate((clip.rotation * Math.PI) / 180);
     if (clip.flipX) ctx.scale(-1, 1);
+    ctx.scale(finalScale, finalScale);
 
-    const baseScale =
-      clip.fitMode === "blur"
-        ? Math.min(W / mw, H / mh) * 0.94
-        : Math.max(W / mw, H / mh);
-    const finalScale = baseScale * userZoom;
-    const dw = mw * finalScale;
-    const dh = mh * finalScale;
+    const baseScale = clip.fitMode === "blur" ? Math.min(W / mw, H / mh) : Math.max(W / mw, H / mh);
+    const dw = mw * baseScale;
+    const dh = mh * baseScale;
     ctx.drawImage(media, -dw / 2, -dh / 2, dw, dh);
     ctx.restore();
   };
 
-  // Core NLE Compositor Renderer (LUTs, 7 Transitions, Vignette, 2.39:1 Bars, Timed Captions, PiP Logo)
+  // Master Frame Renderer (Used for Live 60fps Preview & Smooth 30fps Export!)
   const renderMontageFrame = (
     ctx: CanvasRenderingContext2D,
     W: number,
@@ -803,6 +459,15 @@ export default function CinemaMontageStudio({
     clipList: MontageClip[],
     isExportPass: boolean
   ) => {
+    ctx.save();
+    ctx.fillStyle = "#06060d";
+    ctx.fillRect(0, 0, W, H);
+
+    if (clipList.length === 0) {
+      ctx.restore();
+      return;
+    }
+
     const tot = getTimelineDuration(clipList);
     const t = Math.max(0, Math.min(tot - 0.001, timeSec));
 
@@ -821,197 +486,107 @@ export default function CinemaMontageStudio({
       acc += d;
     }
 
-    const clip = clipList[cIdx] || clipList[0];
+    const clip = clipList[cIdx];
     const nextClip = clipList[cIdx + 1] || null;
-    const localP = clamp01(localT / cDur);
+    const localP = Math.max(0, Math.min(1, localT / cDur));
 
-    // Sync HTMLVideoElement playback time
+    // V72 SMOOTH VIDEO SYNC: Actually PLAY video during BOTH live playback AND export (eliminates stutter!)
     if (clip && clip.kind === "video") {
       const vid = videoMapRef.current.get(clip.id);
       if (vid) {
-        const desired = clip.trimStart + localT * (clip.speed || 1);
+        const desired = Math.min(
+          Math.max(0, clip.trimStart + localT * (clip.speed || 1)),
+          Math.max(0.1, (vid.duration || clip.sourceDuration) - 0.04)
+        );
         const key = `${clip.id}-${cIdx}`;
-        if (isExportPass || !isPlaying) {
-          if (Math.abs(vid.currentTime - desired) > 0.08) {
+
+        // Pause other videos so only the active clip plays
+        videoMapRef.current.forEach((otherV, otherId) => {
+          if (otherId !== clip.id && !otherV.paused) {
+            otherV.pause();
+          }
+        });
+
+        if (isPlaying || isExportPass) {
+          if (activeVideoKeyRef.current !== key || Math.abs(vid.currentTime - desired) > 0.35) {
+            activeVideoKeyRef.current = key;
             try {
-              vid.currentTime = Math.min(Math.max(0, desired), Math.max(0.1, vid.duration - 0.05));
+              vid.currentTime = desired;
             } catch {
               // ignore seek error
             }
           }
+          vid.playbackRate = clip.speed || 1;
+          // During export, audio is mixed sample-accurately via WebAudio AudioBuffer so mute the DOM element!
+          vid.muted = isExportPass ? true : clip.muted;
+          if (!isExportPass) {
+            vid.volume = Math.max(0, Math.min(1, clip.volume));
+          }
+          if (vid.paused) {
+            vid.play().catch(() => {});
+          }
         } else {
-          if (activeVideoKeyRef.current !== key || Math.abs(vid.currentTime - desired) > 0.35) {
-            activeVideoKeyRef.current = key;
+          if (Math.abs(vid.currentTime - desired) > 0.08) {
             try {
-              vid.currentTime = Math.min(Math.max(0, desired), Math.max(0.1, vid.duration - 0.05));
+              vid.currentTime = desired;
             } catch {
               // ignore
             }
           }
-          vid.playbackRate = clip.speed || 1;
-          vid.muted = clip.muted;
-          if (vid.paused) {
-            vid.play().catch(() => {});
-          }
         }
       }
     }
 
-    // Build Color Grading Filter String
-    const lut = LUT_PRESETS.find((l) => l.id === lutKey) || LUT_PRESETS[0];
-    const userFilter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
-    const combinedFilter = lut.filter === "none" ? userFilter : `${lut.filter} ${userFilter}`;
+    // Apply Color Grading Filter
+    ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
 
-    ctx.save();
-    ctx.clearRect(0, 0, W, H);
-    ctx.filter = combinedFilter;
-
-    // Transition window (last 0.45s of clip when there is a next clip)
-    const transDur = 0.45;
+    // Smooth Transition Window (last 0.38s of clip)
+    const transDur = 0.38;
     const rem = cDur - localT;
-    const inTrans = Boolean(nextClip && clip.transitionOut !== "cut" && rem < transDur);
-    const rawTp = inTrans ? clamp01(1 - rem / transDur) : 0;
-    const tp = easeInOutCubic(rawTp);
-
-    if (!inTrans || !nextClip) {
-      drawSingleClip(ctx, clip, W, H, localP);
-    } else {
+    if (nextClip && clip.transitionOut !== "cut" && rem < transDur) {
+      const tp = Math.max(0, Math.min(1, 1 - rem / transDur));
       const tr = clip.transitionOut;
+
       if (tr === "dissolve") {
-        drawSingleClip(ctx, clip, W, H, localP);
-        ctx.save();
-        ctx.globalAlpha = tp;
-        drawSingleClip(ctx, nextClip, W, H, 0);
-        ctx.restore();
+        drawSingleClip(ctx, W, H, clip, localP, 1, 0, 1);
+        drawSingleClip(ctx, W, H, nextClip, 0, 1, 0, tp);
+      } else if (tr === "whip") {
+        drawSingleClip(ctx, W, H, clip, localP, 1.04, -W * tp, 1);
+        drawSingleClip(ctx, W, H, nextClip, 0, 1.04, W * (1 - tp), 1);
       } else if (tr === "zoom") {
-        ctx.save();
-        ctx.translate(W / 2, H / 2);
-        const s = 1 + tp * 0.72;
-        ctx.scale(s, s);
-        ctx.translate(-W / 2, -H / 2);
-        ctx.globalAlpha = 1 - tp;
-        drawSingleClip(ctx, clip, W, H, localP);
-        ctx.restore();
-        ctx.save();
-        ctx.translate(W / 2, H / 2);
-        const s2 = 0.72 + tp * 0.28;
-        ctx.scale(s2, s2);
-        ctx.translate(-W / 2, -H / 2);
-        ctx.globalAlpha = tp;
-        drawSingleClip(ctx, nextClip, W, H, 0);
-        ctx.restore();
+        drawSingleClip(ctx, W, H, clip, localP, 1 + tp * 0.5, 0, 1 - tp);
+        drawSingleClip(ctx, W, H, nextClip, 0, 0.85 + tp * 0.15, 0, tp);
       } else if (tr === "zoomOut") {
-        ctx.save();
-        ctx.translate(W / 2, H / 2);
-        const s = 1 - tp * 0.35;
-        ctx.scale(s, s);
-        ctx.translate(-W / 2, -H / 2);
-        ctx.globalAlpha = 1 - tp;
-        drawSingleClip(ctx, clip, W, H, localP);
-        ctx.restore();
-        ctx.save();
-        ctx.translate(W / 2, H / 2);
-        const s2 = 1.48 - tp * 0.48;
-        ctx.scale(s2, s2);
-        ctx.translate(-W / 2, -H / 2);
-        ctx.globalAlpha = tp;
-        drawSingleClip(ctx, nextClip, W, H, 0);
-        ctx.restore();
-      } else if (tr === "spinZoom") {
-        ctx.save();
-        ctx.translate(W / 2, H / 2);
-        ctx.rotate(tp * 0.55);
-        ctx.scale(1 + tp * 0.65, 1 + tp * 0.65);
-        ctx.translate(-W / 2, -H / 2);
-        ctx.globalAlpha = 1 - tp;
-        drawSingleClip(ctx, clip, W, H, localP);
-        ctx.restore();
-        ctx.save();
-        ctx.translate(W / 2, H / 2);
-        ctx.rotate((tp - 1) * 0.55);
-        ctx.scale(1.45 - tp * 0.45, 1.45 - tp * 0.45);
-        ctx.translate(-W / 2, -H / 2);
-        ctx.globalAlpha = tp;
-        drawSingleClip(ctx, nextClip, W, H, 0);
-        ctx.restore();
-      } else if (tr === "lightLeak") {
-        drawSingleClip(ctx, tp < 0.5 ? clip : nextClip, W, H, tp < 0.5 ? localP : 0);
-        const leakA = 1 - Math.abs(tp - 0.5) * 2;
-        ctx.save();
+        drawSingleClip(ctx, W, H, clip, localP, 1 - tp * 0.25, 0, 1 - tp);
+        drawSingleClip(ctx, W, H, nextClip, 0, 1.25 - tp * 0.25, 0, tp);
+      } else {
+        drawSingleClip(ctx, W, H, tp < 0.5 ? clip : nextClip, tp < 0.5 ? localP : 0, 1, 0, 1);
+        const peak = 1 - Math.abs(tp - 0.5) * 2;
         ctx.filter = "none";
-        const lg = ctx.createLinearGradient(0, 0, W, H);
-        lg.addColorStop(0, `rgba(251, 146, 60, ${(leakA * 0.92).toFixed(2)})`);
-        lg.addColorStop(0.5, `rgba(253, 224, 71, ${(leakA * 0.85).toFixed(2)})`);
-        lg.addColorStop(1, `rgba(244, 63, 94, ${(leakA * 0.7).toFixed(2)})`);
-        ctx.fillStyle = lg;
-        ctx.fillRect(0, 0, W, H);
-        ctx.restore();
-      } else if (tr === "shutter") {
-        drawSingleClip(ctx, tp < 0.5 ? clip : nextClip, W, H, tp < 0.5 ? localP : 0);
-        const closeP = 1 - Math.abs(tp - 0.5) * 2;
-        const bladeH = (H / 2) * closeP;
-        ctx.save();
-        ctx.filter = "none";
-        ctx.fillStyle = "#05070e";
-        ctx.fillRect(0, 0, W, bladeH);
-        ctx.fillRect(0, H - bladeH, W, bladeH);
-        ctx.restore();
-      } else if (tr === "circleReveal") {
-        drawSingleClip(ctx, clip, W, H, localP);
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(W / 2, H / 2, Math.hypot(W, H) * 0.65 * tp, 0, Math.PI * 2);
-        ctx.clip();
-        drawSingleClip(ctx, nextClip, W, H, 0);
-        ctx.restore();
-      } else if (tr === "whip" || tr === "slide") {
-        const offset = W * tp;
-        ctx.save();
-        ctx.translate(-offset, 0);
-        drawSingleClip(ctx, clip, W, H, localP);
-        ctx.restore();
-        ctx.save();
-        ctx.translate(W - offset, 0);
-        drawSingleClip(ctx, nextClip, W, H, 0);
-        ctx.restore();
-      } else if (tr === "flash") {
-        if (tp < 0.5) {
-          drawSingleClip(ctx, clip, W, H, localP);
-        } else {
-          drawSingleClip(ctx, nextClip, W, H, 0);
+        if (tr === "flash") {
+          ctx.fillStyle = `rgba(255,255,255,${peak * 0.88})`;
+          ctx.fillRect(0, 0, W, H);
+        } else if (tr === "lightLeak") {
+          const g = ctx.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, `rgba(251,146,60,${peak * 0.72})`);
+          g.addColorStop(1, `rgba(236,72,153,${peak * 0.55})`);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+        } else if (tr === "shutter") {
+          ctx.fillStyle = `rgba(0,0,0,${peak * 0.95})`;
+          ctx.fillRect(0, 0, W, H * 0.5 * peak);
+          ctx.fillRect(0, H - H * 0.5 * peak, W, H * 0.5 * peak);
         }
-        const flashAlpha = 1 - Math.abs(tp - 0.5) * 2;
-        ctx.save();
-        ctx.filter = "none";
-        ctx.fillStyle = `rgba(255,255,255,${flashAlpha.toFixed(2)})`;
-        ctx.fillRect(0, 0, W, H);
-        ctx.restore();
-      } else if (tr === "glitch") {
-        drawSingleClip(ctx, tp < 0.5 ? clip : nextClip, W, H, tp < 0.5 ? localP : 0);
-        ctx.save();
-        ctx.filter = "none";
-        for (let b = 0; b < 7; b++) {
-          const gy = ((b * 173 + tp * 900) % H);
-          const gh = 14 + (b % 4) * 16;
-          ctx.fillStyle = b % 2 === 0 ? "rgba(0,245,212,0.38)" : "rgba(247,37,133,0.38)";
-          ctx.fillRect(0, gy, W, gh);
-        }
-        ctx.restore();
       }
+    } else {
+      drawSingleClip(ctx, W, H, clip, localP, 1, 0, 1);
     }
 
     ctx.filter = "none";
 
-    // LUT Color Tint Overlay
-    if (lut.tint !== "rgba(0,0,0,0)") {
-      ctx.fillStyle = lut.tint;
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    // V64 Live Cinema VFX Overlay (Gold Dust, Light Leaks, 35mm Grain, Neon Frame, VHS)
-    drawMontageVfxOverlay(ctx, W, H, t, vfxOverlay);
-    // V69 Pro Hollywood Color Wash LUT
+    // Hollywood Color Wash LUT + Live VFX
     drawLutColorWashV69(ctx, W, H, v69Lut);
+    drawMontageVfxOverlay(ctx, W, H, t, vfxOverlay);
 
     // Cinema Vignette
     if (vignette > 0) {
@@ -1029,50 +604,45 @@ export default function CinemaMontageStudio({
       ctx.fillRect(0, 0, W, H);
     }
 
-    // 2.39:1 Hollywood Cinema Letterbox Bars
-    if (cinemaBars) {
-      const barH = Math.round(H * 0.1);
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, W, barH);
-      ctx.fillRect(0, H - barH, W, barH);
+    // PiP / B-Roll Image Overlays
+    for (let pi = 0; pi < pips.length; pi++) {
+      const pImg = pipImgMapRef.current.get(pips[pi].id);
+      if (pImg) drawPipOverlayV72(ctx, W, H, t, pips[pi], pImg);
     }
 
-    // V69 Animated Viral Hook Sticker & Top Watch-Time Retention Progress Bar
+    // 2.39:1 Hollywood Cinema Bars
+    const barOffset = cinemaBars ? Math.round(H * 0.095) : 0;
+    if (cinemaBars) {
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, W, barOffset);
+      ctx.fillRect(0, H - barOffset, W, barOffset);
+    }
+
+    // Animated Viral Sticker & Top Watch-Time Retention Progress Bar
     drawAnimatedViralStickerV69(ctx, W, H, t, viralSticker, isEn);
     if (showRetentionBar) {
-      const durAll = getTimelineDuration(clipList);
-      drawMontageProgressBarV69(ctx, W, durAll > 0 ? t / durAll : 0);
+      drawMontageProgressBarV69(ctx, W, tot > 0 ? t / tot : 0);
     }
 
-    // PiP Brand Logo & @Handle Watermark
+    // Channel Handle Watermark & Optional Brand Logo
     const pad = Math.round(Math.min(W, H) * 0.045);
-    const barOffset = cinemaBars ? Math.round(H * 0.1) : 0;
-    if (logoImgRef.current) {
-      const lSize = Math.round(Math.min(W, H) * 0.095);
-      const lx = logoCorner === "tl" || logoCorner === "bl" ? pad : W - pad - lSize;
-      const ly =
-        logoCorner === "tl" || logoCorner === "tr"
-          ? pad + barOffset
-          : H - pad - barOffset - lSize;
-      ctx.save();
-      drawRoundedRect(ctx, lx, ly, lSize, lSize, 14);
-      ctx.clip();
-      ctx.drawImage(logoImgRef.current, lx, ly, lSize, lSize);
-      ctx.restore();
+    if (logoImgRef.current && logoImgRef.current.complete && logoImgRef.current.naturalWidth > 0) {
+      const lSize = Math.round(Math.min(W, H) * 0.088);
+      ctx.drawImage(logoImgRef.current, W - pad - lSize, pad + barOffset + 6, lSize, lSize);
     }
     if (watermarkText.trim()) {
       ctx.save();
       ctx.font = `700 ${Math.round(Math.min(W, H) * 0.026)}px "Cairo", "Inter", sans-serif`;
       ctx.fillStyle = "rgba(255,255,255,0.72)";
-      ctx.shadowColor = "rgba(0,0,0,0.8)";
+      ctx.shadowColor = "rgba(0,0,0,0.85)";
       ctx.shadowBlur = 8;
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
-      ctx.fillText(watermarkText.trim().slice(0, 26), pad, pad + barOffset + 8);
+      ctx.fillText(watermarkText.trim().slice(0, 26), pad, pad + barOffset + 10);
       ctx.restore();
     }
 
-    // V64 World-Class Kinetic Captions / Viral Subtitles (Karaoke, Typewriter, Bounce, SlideUp, ZoomBurst, Glow)
+    // Kinetic Timed Captions
     for (let ci = 0; ci < captions.length; ci++) {
       const cap = captions[ci];
       if (t >= cap.startSec && t <= cap.endSec && cap.text.trim()) {
@@ -1090,7 +660,7 @@ export default function CinemaMontageStudio({
     ctx.restore();
   };
 
-  // Real-Time Live Monitor Loop
+  // Live 60fps Preview Loop + Live Cinema SFX (ZERO MUSIC!)
   useEffect(() => {
     let rafId = 0;
     const tick = (now: number) => {
@@ -1103,28 +673,30 @@ export default function CinemaMontageStudio({
         }
         const ctx = canvas.getContext("2d");
         if (ctx) {
-          if (isPlaying && !exporting) {
+          if (isPlaying && !exporting && clips.length > 0) {
             if (lastRafRef.current > 0) {
               const dt = Math.min(0.1, (now - lastRafRef.current) / 1000);
               playheadRef.current += dt;
               if (playheadRef.current >= totalDuration) {
                 playheadRef.current = 0;
+                lastSfxClipIdxRef.current = -1;
+                lastSfxCapIdRef.current = "";
               }
             }
             lastRafRef.current = now;
             setPlayheadSec(playheadRef.current);
 
-            // V70 Live Preview Cinema SFX (Whoosh/Shutter on clip cuts + Pop on captions — ZERO MUSIC)
+            // Live Cinema SFX on transitions & captions
             if (sfxEnabled) {
               try {
                 if (!previewAudioCtxRef.current && typeof window !== "undefined") {
-                  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+                  const AudioCtx =
+                    window.AudioContext ||
+                    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
                   if (AudioCtx) previewAudioCtxRef.current = new AudioCtx();
                 }
                 const pCtx = previewAudioCtxRef.current;
-                if (pCtx && pCtx.state === "suspended") {
-                  pCtx.resume().catch(() => {});
-                }
+                if (pCtx && pCtx.state === "suspended") pCtx.resume().catch(() => {});
                 if (pCtx && pCtx.state === "running") {
                   let accT = 0;
                   let curIdx = 0;
@@ -1140,7 +712,7 @@ export default function CinemaMontageStudio({
                     const prevClip = clips[lastSfxClipIdxRef.current];
                     const tr = prevClip ? prevClip.transitionOut : "whip";
                     if (tr !== "cut") {
-                      playCinemaSfxV70(pCtx, pCtx.destination, pCtx.currentTime, transitionToSfxKindV70(tr), 0.75);
+                      playCinemaSfxV70(pCtx, pCtx.destination, pCtx.currentTime, transitionToSfxKindV70(tr), 0.72);
                     }
                   }
                   lastSfxClipIdxRef.current = curIdx;
@@ -1154,17 +726,16 @@ export default function CinemaMontageStudio({
                     }
                   }
                   if (activeCapId && activeCapId !== lastSfxCapIdRef.current) {
-                    playCinemaSfxV70(pCtx, pCtx.destination, pCtx.currentTime, "pop", 0.65);
+                    playCinemaSfxV70(pCtx, pCtx.destination, pCtx.currentTime, "pop", 0.6);
                   }
                   lastSfxCapIdRef.current = activeCapId;
                 }
               } catch {
-                // Ignore live preview SFX errors
+                // ignore
               }
             }
           } else {
             lastRafRef.current = 0;
-            // Pause all cached video elements when paused
             if (!exporting) {
               videoMapRef.current.forEach((v) => {
                 if (!v.paused) v.pause();
@@ -1180,84 +751,65 @@ export default function CinemaMontageStudio({
     return () => cancelAnimationFrame(rafId);
   });
 
-  // Update active clip field
-  const updateClip = <K extends keyof MontageClip>(field: K, value: MontageClip[K]) => {
-    setClips((prev) =>
-      prev.map((c, idx) => (idx === safeClipIdx ? { ...c, [field]: value } : c))
-    );
+  // Sync optional Voiceover audio element with Play/Pause
+  const togglePlay = () => {
+    if (clips.length === 0) return;
+    const next = !isPlaying;
+    setIsPlaying(next);
+    if (voAudioElRef.current && voEnabled) {
+      if (next) {
+        voAudioElRef.current.currentTime = playheadRef.current;
+        voAudioElRef.current.play().catch(() => {});
+      } else {
+        voAudioElRef.current.pause();
+      }
+    }
   };
 
-  // SPLIT CLIP AT PLAYHEAD (True NLE Blade Tool!)
+  // Clip Editing Actions
+  const updateClip = <K extends keyof MontageClip>(field: K, value: MontageClip[K]) => {
+    if (!activeClip) return;
+    commitClips(clips.map((c, idx) => (idx === safeClipIdx ? { ...c, [field]: value } : c)));
+  };
+
   const splitClipAtPlayhead = () => {
+    if (clips.length === 0) return;
     let acc = 0;
     for (let i = 0; i < clips.length; i++) {
       const c = clips[i];
       const dur = getClipEffectiveDuration(c);
       if (playheadRef.current > acc + 0.35 && playheadRef.current < acc + dur - 0.35) {
         const localT = playheadRef.current - acc;
-        const splitSrcTime = c.trimStart + localT * (c.speed || 1);
-        const leftClip: MontageClip = {
-          ...c,
-          trimEnd: Number(splitSrcTime.toFixed(2)),
-        };
-        const rightId = `clip-${Date.now()}-split`;
+        const splitSrcTime = Number((c.trimStart + localT * (c.speed || 1)).toFixed(2));
+        const rightId = `clip-${Date.now()}-sp`;
+        cloneMediaRef(c, rightId);
+        const leftClip: MontageClip = { ...c, trimEnd: splitSrcTime };
         const rightClip: MontageClip = {
           ...c,
           id: rightId,
           name: `${c.name} (2)`,
-          trimStart: Number(splitSrcTime.toFixed(2)),
+          trimStart: splitSrcTime,
         };
-        // Share underlying media reference for split clip
-        if (c.kind === "video") {
-          const origVid = videoMapRef.current.get(c.id);
-          if (origVid) {
-            const cloneVid = document.createElement("video");
-            cloneVid.src = c.url;
-            cloneVid.playsInline = true;
-            cloneVid.muted = true;
-            cloneVid.preload = "auto";
-            cloneVid.crossOrigin = "anonymous";
-            videoMapRef.current.set(rightId, cloneVid);
-          }
-        } else if (c.kind === "image") {
-          const origImg = imageMapRef.current.get(c.id);
-          if (origImg) imageMapRef.current.set(rightId, origImg);
-        }
         const next = [...clips];
         next.splice(i, 1, leftClip, rightClip);
-        setClips(next);
+        commitClips(next);
         setActiveClipIdx(i + 1);
-        setStatusMsg(isEn ? "✂️ Clip split cleanly at playhead!" : "✂️ تم قص المقطع بنجاح من مكان المؤشر!");
+        setStatusMsg(isEn ? "✂️ Split cleanly at playhead!" : "✂️ تم قص المقطع بدقة من مكان المؤشر!");
         return;
       }
       acc += dur;
     }
-    setStatusMsg(
-      isEn
-        ? "Move playhead inside a clip (away from edges) to split."
-        : "حرّك المؤشر لمنتصف أي مقطع واضغط قص."
-    );
+    setStatusMsg(isEn ? "Move playhead inside a clip to split." : "حرّك المؤشر لمنتصف أي مقطع واضغط قص.");
   };
 
   const duplicateClip = () => {
     if (!activeClip) return;
     const newId = `clip-${Date.now()}-dup`;
-    const copy: MontageClip = { ...activeClip, id: newId, name: `${activeClip.name} (Copy)` };
-    if (activeClip.kind === "video") {
-      const cloneVid = document.createElement("video");
-      cloneVid.src = activeClip.url;
-      cloneVid.playsInline = true;
-      cloneVid.muted = true;
-      cloneVid.preload = "auto";
-      cloneVid.crossOrigin = "anonymous";
-      videoMapRef.current.set(newId, cloneVid);
-    } else if (activeClip.kind === "image") {
-      const origImg = imageMapRef.current.get(activeClip.id);
-      if (origImg) imageMapRef.current.set(newId, origImg);
-    }
+    cloneMediaRef(activeClip, newId);
+    const copy: MontageClip = { ...activeClip, id: newId, name: `${activeClip.name} +` };
     const next = [...clips];
     next.splice(safeClipIdx + 1, 0, copy);
-    setClips(next);
+    commitClips(next);
     setActiveClipIdx(safeClipIdx + 1);
   };
 
@@ -1268,19 +820,31 @@ export default function CinemaMontageStudio({
     const tmp = next[safeClipIdx];
     next[safeClipIdx] = next[target];
     next[target] = tmp;
-    setClips(next);
+    commitClips(next);
     setActiveClipIdx(target);
   };
 
-  const deleteClip = () => {
+  const reverseClipsOrder = () => {
     if (clips.length <= 1) return;
-    const next = clips.filter((_, idx) => idx !== safeClipIdx);
-    setClips(next);
-    setActiveClipIdx(Math.max(0, safeClipIdx - 1));
+    commitClips([...clips].reverse());
+    setActiveClipIdx(0);
+    setStatusMsg(isEn ? "🔄 Reversed clips order!" : "🔄 تم عكس ترتيب المقاطع!");
   };
 
-  // V69: 1-Tap Pro Studio Template Applicator
-  const applyStudioTemplateV69 = (tpl: MontageStudioTemplateV69) => {
+  const deleteClip = () => {
+    if (clips.length === 0) return;
+    const next = clips.filter((_, idx) => idx !== safeClipIdx);
+    commitClips(next);
+    setActiveClipIdx(Math.max(0, safeClipIdx - 1));
+    if (next.length === 0) {
+      setIsPlaying(false);
+      playheadRef.current = 0;
+      setPlayheadSec(0);
+    }
+  };
+
+  // 1-Tap Pro Studio Template Applicator
+  const applyStudioTemplate = (tpl: MontageStudioTemplateV69) => {
     setV69Lut(tpl.lutWash);
     setVfxOverlay(tpl.vfx);
     setCinemaBars(tpl.cinemaBars);
@@ -1290,122 +854,77 @@ export default function CinemaMontageStudio({
     setContrast(tpl.contrast);
     setSaturation(tpl.saturation);
     setVignette(tpl.vignette);
-    setClips((prev) =>
-      prev.map((c) => ({
-        ...c,
-        cameraMotion: tpl.cameraMotion,
-        transitionOut: tpl.transitionOut,
-      }))
-    );
+    if (clips.length > 0) {
+      const cycle: CameraMotionKey[] = [tpl.cameraMotion, "zoomOut", "zoomIn", "zoomPunch"];
+      commitClips(
+        clips.map((c, idx) => ({
+          ...c,
+          cameraMotion: cycle[idx % cycle.length],
+          transitionOut: idx < clips.length - 1 ? tpl.transitionOut : "cut",
+        }))
+      );
+    }
     setStatusMsg(
-      isEn
-        ? `🎬 Applied "${tpl.en}" studio preset to all clips!`
-        : `🎬 تم تطبيق قالب "${tpl.ar}" الاحترافي على كل المقاطع بضغطة واحدة!`
+      isEn ? `🎬 Applied "${tpl.en}" preset!` : `🎬 تم تطبيق قالب "${tpl.ar}" الاحترافي على الفيديو!`
     );
   };
 
-  // V69: Reverse Clips Order
-  const reverseClipsOrder = () => {
-    if (clips.length <= 1) return;
-    setClips((prev) => [...prev].reverse());
-    setActiveClipIdx(0);
-    setStatusMsg(isEn ? "🔄 Clips order reversed!" : "🔄 تم عكس ترتيب المقاطع بنجاح!");
-  };
-
-  // V69: Auto-Sync Captions Evenly Across Timeline
-  const autoSyncCaptionsToTimeline = () => {
-    if (captions.length === 0 || totalDuration <= 0.5) return;
-    const slice = totalDuration / captions.length;
-    setCaptions((prev) =>
-      prev.map((cap, idx) => ({
-        ...cap,
-        startSec: Number((idx * slice).toFixed(2)),
-        endSec: Number(Math.min(totalDuration, (idx + 1) * slice - 0.05).toFixed(2)),
-      }))
-    );
-    setStatusMsg(
-      isEn
-        ? "⚡ Auto-synced all captions cleanly across the timeline!"
-        : "⚡ تم توزيع ومزامنة كل الكابشن تلقائياً على طول الفيديو!"
-    );
-  };
-
-  // V70: 1-TAP FULL AI AUTO-MONTAGE MAGIC (Auto-Split + Captions + Zoom In/Out + Colors + VFX + Cinema SFX — ZERO MUSIC)
-  const runAiMontageDirector = async () => {
+  // 1-Tap FULL AI AUTO-MONTAGE (CapCut AutoCut!)
+  const runOneTapAutoMontage = async () => {
+    if (clips.length === 0) {
+      setStatusMsg(isEn ? "Upload at least 1 video or photo first!" : "ارفع فيديو أو صورة واحدة على الأقل الأول!");
+      return;
+    }
     setAiLoading(true);
     setAiMsg("");
     try {
-      // Step 1: Smart Auto-Split if user uploaded 1 long clip (>= 6.5s) so it gets real Zoom In/Out cuts & SFX!
+      // Auto-Split single long video (>= 6s) into 3-5 crisp retention segments
       let workingClips = [...clips];
       if (workingClips.length === 1) {
         const single = workingClips[0];
         const effDur = getClipEffectiveDuration(single);
-        if (effDur >= 6.5) {
-          const segCount = Math.min(5, Math.max(3, Math.round(effDur / 3.8)));
-          const srcSpan = single.trimEnd - single.trimStart;
-          const segSrcDur = srcSpan / segCount;
+        if (effDur >= 6) {
+          const segCount = Math.min(5, Math.max(3, Math.round(effDur / 3.6)));
+          const segSpan = (single.trimEnd - single.trimStart) / segCount;
           const splitList: MontageClip[] = [];
           for (let si = 0; si < segCount; si++) {
-            const segId = si === 0 ? single.id : `clip-${Date.now()}-auto-${si}`;
-            const segStart = Number((single.trimStart + si * segSrcDur).toFixed(2));
-            const segEnd = Number((single.trimStart + (si + 1) * segSrcDur).toFixed(2));
-            if (si > 0) {
-              if (single.kind === "video") {
-                const cloneVid = document.createElement("video");
-                cloneVid.src = single.url;
-                cloneVid.playsInline = true;
-                cloneVid.muted = true;
-                cloneVid.preload = "auto";
-                cloneVid.crossOrigin = "anonymous";
-                videoMapRef.current.set(segId, cloneVid);
-              } else if (single.kind === "image") {
-                const origImg = imageMapRef.current.get(single.id);
-                if (origImg) imageMapRef.current.set(segId, origImg);
-              }
-            }
+            const segId = si === 0 ? single.id : `clip-${Date.now()}-ac-${si}`;
+            if (si > 0) cloneMediaRef(single, segId);
             splitList.push({
               ...single,
               id: segId,
               name: `${single.name} #${si + 1}`,
-              trimStart: segStart,
-              trimEnd: segEnd,
+              trimStart: Number((single.trimStart + si * segSpan).toFixed(2)),
+              trimEnd: Number((single.trimStart + (si + 1) * segSpan).toFixed(2)),
             });
           }
           workingClips = splitList;
         }
       }
 
-      const effTotalDur = getTimelineDuration(workingClips);
-
-      // Step 2: Request full 1-tap AI blueprint from /api/montage-director
+      const effTotal = getTimelineDuration(workingClips);
       const res = await fetch("/api/montage-director", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           topic: aiTopic.trim() || (isEn ? "Viral High-Retention Video" : "فيديو فيرال احترافي"),
           clipCount: workingClips.length,
-          totalDuration: effTotalDur,
+          totalDuration: effTotal,
           dialect,
           adLang,
-          vibe: isEn ? "Fast viral retention montage" : "مونتاج سريع فايرال يخطف الانتباه",
+          vibe: isEn ? "Fast viral CapCut retention edit" : "مونتاج سريع احترافي يخطف الانتباه",
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Director failed");
+      if (!res.ok) throw new Error(data.error || "Auto-Montage failed");
 
-      // Step 3: Apply Hollywood Colors (LUT + V69 Color Wash + Fine Grading)
-      if (data.recommendedLut && LUT_PRESETS.some((l) => l.id === data.recommendedLut)) {
-        setLutKey(data.recommendedLut as MontageLutKey);
-      }
       if (data.recommendedV69Lut && MONTAGE_LUT_PRESETS_V69.some((l) => l.key === data.recommendedV69Lut)) {
         setV69Lut(data.recommendedV69Lut as MontageLutKeyV69);
       }
-      if (typeof data.brightness === "number") setBrightness(Math.max(70, Math.min(130, data.brightness)));
-      if (typeof data.contrast === "number") setContrast(Math.max(80, Math.min(145, data.contrast)));
-      if (typeof data.saturation === "number") setSaturation(Math.max(0, Math.min(160, data.saturation)));
-      if (typeof data.vignette === "number") setVignette(Math.max(0, Math.min(70, data.vignette)));
-
-      // Step 4: Apply VFX, Cinema Bars, Viral Sticker & Retention Bar
+      if (typeof data.brightness === "number") setBrightness(Math.max(75, Math.min(130, data.brightness)));
+      if (typeof data.contrast === "number") setContrast(Math.max(85, Math.min(140, data.contrast)));
+      if (typeof data.saturation === "number") setSaturation(Math.max(0, Math.min(155, data.saturation)));
+      if (typeof data.vignette === "number") setVignette(Math.max(0, Math.min(65, data.vignette)));
       if (data.recommendedVfx && MONTAGE_VFX_OPTIONS.some((v) => v.id === data.recommendedVfx)) {
         setVfxOverlay(data.recommendedVfx as MontageVfxKey);
       }
@@ -1415,8 +934,7 @@ export default function CinemaMontageStudio({
       }
       setShowRetentionBar(true);
 
-      // Step 5: Apply Alternating Zoom-In / Zoom-Out Motions + Dynamic Transitions to EVERY clip
-      const defaultCycle: CameraMotionKey[] = ["zoomIn", "zoomOut", "zoomPunch", "zoomOutPunch", "panRight", "zoomIn"];
+      const motionCycle: CameraMotionKey[] = ["zoomIn", "zoomOut", "zoomPunch", "zoomOutPunch", "panRight", "zoomIn"];
       const validMotions: CameraMotionKey[] = ["zoomIn", "zoomOut", "zoomPunch", "zoomOutPunch", "panLeft", "panRight", "handheld", "none"];
       const transPool: MontageTransKey[] = ["whip", "zoom", "zoomOut", "flash", "lightLeak", "shutter", "dissolve"];
       const recTrans: MontageTransKey =
@@ -1424,124 +942,256 @@ export default function CinemaMontageStudio({
           ? (data.recommendedTransition as MontageTransKey)
           : "whip";
 
-      const enhancedClips: MontageClip[] = workingClips.map((c, idx) => {
-        const aiMotion =
-          Array.isArray(data.perClipMotions) &&
-          data.perClipMotions[idx] &&
-          validMotions.indexOf(data.perClipMotions[idx]) !== -1
+      const enhanced = workingClips.map((c, idx) => {
+        const m =
+          Array.isArray(data.perClipMotions) && validMotions.indexOf(data.perClipMotions[idx]) !== -1
             ? (data.perClipMotions[idx] as CameraMotionKey)
-            : defaultCycle[idx % defaultCycle.length];
-        const nextTrans: MontageTransKey =
-          idx < workingClips.length - 1
-            ? idx % 2 === 0
-              ? recTrans
-              : transPool[(idx + 1) % transPool.length]
-            : "cut";
+            : motionCycle[idx % motionCycle.length];
         return {
           ...c,
-          cameraMotion: aiMotion,
-          transitionOut: nextTrans,
+          cameraMotion: m,
+          transitionOut:
+            idx < workingClips.length - 1
+              ? idx % 2 === 0
+                ? recTrans
+                : transPool[(idx + 1) % transPool.length]
+              : ("cut" as MontageTransKey),
         };
       });
-      setClips(enhancedClips);
+      commitClips(enhanced);
       setActiveClipIdx(0);
 
-      // Step 6: Apply AI-Chosen Timed Captions with Kinetic Animations
-      const validAnims: CaptionAnimKey[] = ["karaoke", "typewriter", "bouncePop", "slideUp", "zoomBurst", "glowWave"];
-      const defaultAnim: CaptionAnimKey =
-        data.recommendedCaptionAnim && validAnims.indexOf(data.recommendedCaptionAnim) !== -1
-          ? (data.recommendedCaptionAnim as CaptionAnimKey)
-          : "karaoke";
-
-      if (Array.isArray(data.timedCaptions) && data.timedCaptions.length > 0) {
-        const mapped: TimedCaption[] = data.timedCaptions.map((cap: Partial<TimedCaption>, i: number) => ({
-          id: `aicap-${Date.now()}-${i}`,
-          startSec: Math.max(0, Number(cap.startSec) || 0),
-          endSec: Math.min(effTotalDur, Number(cap.endSec) || Math.min(effTotalDur, (i + 1) * 2.5)),
-          text: String(cap.text || ""),
-          style:
-            cap.style && ["hormozi", "gold", "neon", "lowerThird"].indexOf(cap.style) !== -1
-              ? (cap.style as CaptionStyleKey)
-              : "hormozi",
-          anim:
-            cap.anim && validAnims.indexOf(cap.anim) !== -1
-              ? (cap.anim as CaptionAnimKey)
-              : defaultAnim,
-          posY: "bottom",
-          scale: 1,
-        }));
-        setCaptions(mapped);
+      // If user pasted a real script, prefer syncing their exact words; otherwise use AI captions
+      if (pasteScript.trim()) {
+        const synced = splitScriptToTimedCaptionsV72(pasteScript, effTotal);
+        setCaptions(
+          synced.map((s, idx) => ({
+            id: `scap-${Date.now()}-${idx}`,
+            startSec: s.startSec,
+            endSec: s.endSec,
+            text: s.text,
+            style: idx % 2 === 0 ? "hormozi" : "gold",
+            anim: "karaoke",
+            posY: "bottom",
+            scale: 1,
+          }))
+        );
+        setActiveCapIdx(0);
+      } else if (Array.isArray(data.timedCaptions) && data.timedCaptions.length > 0) {
+        const validAnims: CaptionAnimKey[] = ["karaoke", "typewriter", "bouncePop", "slideUp", "zoomBurst", "glowWave"];
+        setCaptions(
+          data.timedCaptions.map((cap: Partial<TimedCaption>, i: number) => ({
+            id: `aicap-${Date.now()}-${i}`,
+            startSec: Math.max(0, Number(cap.startSec) || 0),
+            endSec: Math.min(effTotal, Number(cap.endSec) || Math.min(effTotal, (i + 1) * 2.5)),
+            text: String(cap.text || ""),
+            style:
+              cap.style && ["hormozi", "gold", "neon", "lowerThird", "glass", "fire"].indexOf(cap.style) !== -1
+                ? (cap.style as CaptionStyleKey)
+                : "hormozi",
+            anim:
+              cap.anim && validAnims.indexOf(cap.anim) !== -1
+                ? (cap.anim as CaptionAnimKey)
+                : "karaoke",
+            posY: "bottom",
+            scale: 1,
+          }))
+        );
         setActiveCapIdx(0);
       }
 
-      // Step 7: Auto-Enable Pure Cinema SFX (ZERO MUSIC!) & play crisp confirmation pop
+      if (data.voiceoverScript) setVoScript(String(data.voiceoverScript));
       setSfxEnabled(true);
-      try {
-        if (!previewAudioCtxRef.current && typeof window !== "undefined") {
-          const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-          if (AudioCtx) previewAudioCtxRef.current = new AudioCtx();
-        }
-        const pCtx = previewAudioCtxRef.current;
-        if (pCtx) {
-          if (pCtx.state === "suspended") pCtx.resume().catch(() => {});
-          playCinemaSfxV70(pCtx, pCtx.destination, pCtx.currentTime + 0.02, "pop", 0.9);
-        }
-      } catch {
-        // ignore audio init error
-      }
-
-      if (data.voiceoverScript) {
-        setVoScript(String(data.voiceoverScript));
-      }
-
       playheadRef.current = 0;
       setPlayheadSec(0);
-      lastSfxClipIdxRef.current = -1;
-      lastSfxCapIdRef.current = "";
 
-      const summary = isEn
-        ? `✨ 1-Tap AI Montage Done! (${enhancedClips.length} Zoom In/Out cuts + ${data.timedCaptions?.length || 0} animated captions + Hollywood colors + VFX + Cinema SFX — Zero Music!)`
-        : `✨ تم المونتاج الذكي بالكامل بضغطة واحدة! (${enhancedClips.length} مقاطع زووم إن/أوت + ${data.timedCaptions?.length || 0} كابشن متزامن + ألوان + تأثيرات + مؤثرات صوتية بدون موسيقى!)`;
-      setAiMsg(summary);
-      setStatusMsg(summary);
+      const msg = isEn
+        ? `✨ Auto-Montage complete! ${enhanced.length} Zoom In/Out cuts + Synced Captions + Colors + Cinema SFX (Original Audio Kept, Zero Music)!`
+        : `✨ تم المونتاج الذكي بالكامل! (${enhanced.length} مقاطع زووم إن/أوت + كابشن متزامن + ألوان + مؤثرات صوتية مع الحفاظ على الصوت الأصلي وبدون موسيقى!)`;
+      setAiMsg(msg);
+      setStatusMsg(msg);
     } catch (err: unknown) {
-      setAiMsg(
-        isEn
-          ? `Error: ${err instanceof Error ? err.message : "Failed"}`
-          : `حصل خطأ: ${err instanceof Error ? err.message : "جرّب تاني"}`
-      );
+      setAiMsg(isEn ? `Error: ${err instanceof Error ? err.message : "Failed"}` : "تعذر المونتاج التلقائي، جرّب تاني.");
     } finally {
       setAiLoading(false);
     }
   };
 
+  // V73 Feature #1: TRUE AUTO-CAPTIONS FROM UPLOADED VIDEO AUDIO (CapCut Pro Style!)
+  const handleAutoTranscribeCaptions = async () => {
+    const targetClip =
+      (activeClip && activeClip.kind === "video" ? activeClip : clips.find((c) => c.kind === "video")) || null;
+    if (!targetClip) {
+      setStatusMsg(isEn ? "Upload a video with speech first!" : "ارفع فيديو فيه كلام الأول عشان نفرّغه تلقائياً!");
+      return;
+    }
+    const rawBuf = rawVideoBufMapRef.current.get(targetClip.id);
+    if (!rawBuf) {
+      setStatusMsg(isEn ? "Audio data unavailable for this clip." : "تعذر قراءة الصوت من الفيديو ده.");
+      return;
+    }
+    setAutoCaptionLoading(true);
+    setStatusMsg(
+      isEn
+        ? "🎙️ Listening to your video audio & generating synced captions..."
+        : "🎙️ جاري الاستماع لصوت الفيديو وتفريغ الكلام لكابشن متزامن..."
+    );
+    let tmpCtx: AudioContext | null = null;
+    try {
+      tmpCtx = new AudioContext();
+      const decoded = await tmpCtx.decodeAudioData(rawBuf.slice(0));
+      const wavB64 = encodeAudioBufferTo16kWavBase64V73(decoded, 65);
+      const res = await fetch("/api/transcribe-captions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          audioBase64: wavB64,
+          totalDuration: Math.min(65, decoded.duration || totalDuration),
+          adLang,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Transcription failed");
+      if (Array.isArray(data.captions) && data.captions.length > 0) {
+        const mapped: TimedCaption[] = data.captions.map(
+          (cp: { startSec: number; endSec: number; text: string }, idx: number) => ({
+            id: `trcap-${Date.now()}-${idx}`,
+            startSec: Number(cp.startSec) || 0,
+            endSec: Math.min(totalDuration, Number(cp.endSec) || 2),
+            text: String(cp.text || ""),
+            style: idx % 2 === 0 ? "hormozi" : "gold",
+            anim: "karaoke",
+            posY: "bottom",
+            scale: 1,
+          })
+        );
+        setCaptions(mapped);
+        setActiveCapIdx(0);
+        if (data.fullTranscript) setPasteScript(String(data.fullTranscript));
+        setDockTab("text");
+        setStatusMsg(
+          isEn
+            ? `✅ Auto-transcribed ${mapped.length} synced viral captions from your video!`
+            : `✅ تم تفريغ صوت الفيديو بنجاح إلى ${mapped.length} كابشن متزامن!`
+        );
+      } else {
+        setStatusMsg(isEn ? "No clear speech detected in video." : "لم يتم رصد كلام واضح في الفيديو.");
+      }
+    } catch (err: unknown) {
+      setStatusMsg(
+        isEn
+          ? `Auto-Captions error: ${err instanceof Error ? err.message : "Failed"}`
+          : `تعذر التفريغ التلقائي: ${err instanceof Error ? err.message : "جرّب فيديو أقصر"}`
+      );
+    } finally {
+      if (tmpCtx) tmpCtx.close().catch(() => {});
+      setAutoCaptionLoading(false);
+    }
+  };
+
+  // V73 Feature #2: AUTO SILENCE REMOVER / SMART JUMP-CUT
+  const handleRemoveSilences = async () => {
+    if (!activeClip || activeClip.kind !== "video") {
+      setStatusMsg(isEn ? "Select a video clip with speech first!" : "اختار مقطع فيديو فيه كلام الأول لحذف السكوت!");
+      return;
+    }
+    const rawBuf = rawVideoBufMapRef.current.get(activeClip.id);
+    if (!rawBuf) {
+      setStatusMsg(isEn ? "Audio buffer unavailable." : "تعذر تحليل صوت المقطع ده.");
+      return;
+    }
+    setSilenceRemoving(true);
+    setStatusMsg(isEn ? "✂️ Analyzing audio & cutting dead-air silences..." : "✂️ جاري تحليل الصوت وحذف لحظات السكوت تلقائياً...");
+    let tmpCtx: AudioContext | null = null;
+    try {
+      tmpCtx = new AudioContext();
+      const decoded = await tmpCtx.decodeAudioData(rawBuf.slice(0));
+      const segs = detectSpeechSegmentsV73(decoded, activeClip.trimStart, activeClip.trimEnd, 0.48);
+      if (segs.length <= 1 && Math.abs(segs[0].endSec - segs[0].startSec - (activeClip.trimEnd - activeClip.trimStart)) < 0.4) {
+        setStatusMsg(isEn ? "✅ No long silences found — your clip is already tight!" : "✅ مفيش لحظات سكوت طويلة — المقطع سريع ومشدود بالفعل!");
+        return;
+      }
+      const newClips: MontageClip[] = segs.map((seg, idx) => {
+        const segId = idx === 0 ? activeClip.id : `clip-${Date.now()}-jc-${idx}`;
+        if (idx > 0) cloneMediaRef(activeClip, segId);
+        return {
+          ...activeClip,
+          id: segId,
+          name: `${activeClip.name} ⚡${idx + 1}`,
+          trimStart: seg.startSec,
+          trimEnd: seg.endSec,
+          transitionOut: "cut",
+        };
+      });
+      const next = [...clips];
+      next.splice(safeClipIdx, 1, ...newClips);
+      commitClips(next);
+      setActiveClipIdx(safeClipIdx);
+      const savedSec = Math.max(
+        0,
+        activeClip.trimEnd - activeClip.trimStart - segs.reduce((a, b) => a + (b.endSec - b.startSec), 0)
+      );
+      setStatusMsg(
+        isEn
+          ? `✂️ Removed ${savedSec.toFixed(1)}s of silence across ${newClips.length} snappy jump-cuts!`
+          : `✂️ تم حذف ${savedSec.toFixed(1)} ثانية سكوت وتقسيم المقطع إلى ${newClips.length} لقطات سريعة!`
+      );
+    } catch {
+      setStatusMsg(isEn ? "Could not analyze audio for silence removal." : "تعذر تحليل الصوت لحذف السكوت.");
+    } finally {
+      if (tmpCtx) tmpCtx.close().catch(() => {});
+      setSilenceRemoving(false);
+    }
+  };
+
+  // Convert Pasted Script into Synced Viral Captions in 1 Click
+  const handleSplitScriptToCaptions = () => {
+    if (!pasteScript.trim() || totalDuration <= 0.5) return;
+    const chunks = splitScriptToTimedCaptionsV72(pasteScript, totalDuration);
+    setCaptions(
+      chunks.map((c, idx) => ({
+        id: `cap-${Date.now()}-${idx}`,
+        startSec: c.startSec,
+        endSec: c.endSec,
+        text: c.text,
+        style: idx % 2 === 0 ? "hormozi" : "gold",
+        anim: "karaoke",
+        posY: "bottom",
+        scale: 1,
+      }))
+    );
+    setActiveCapIdx(0);
+    setStatusMsg(
+      isEn
+        ? `⚡ Created ${chunks.length} synced viral captions from your script!`
+        : `⚡ تم تحويل السكريبت إلى ${chunks.length} كابشن متزامن تلقائياً على طول الفيديو!`
+    );
+  };
+
   const addCaption = () => {
-    const start = Number(playheadRef.current.toFixed(1));
-    const end = Number(Math.min(totalDuration, start + 2.5).toFixed(1));
-    const newCap: TimedCaption = {
+    const st = Number(Math.min(Math.max(0, playheadSec), Math.max(0, totalDuration - 0.5)).toFixed(2));
+    const en = Number(Math.min(Math.max(2, totalDuration), st + 2.5).toFixed(2));
+    const item: TimedCaption = {
       id: `cap-${Date.now()}`,
-      startSec: start,
-      endSec: Math.max(start + 0.6, end),
-      text: isEn ? "NEW VIRAL CAPTION" : "كابشن جديد خاطف 🔥",
+      startSec: st,
+      endSec: en,
+      text: isEn ? "Bold Caption Here" : "اكتب جملة جذابة هنا",
       style: "hormozi",
+      anim: "karaoke",
       posY: "bottom",
       scale: 1,
     };
-    const next = [...captions, newCap];
-    setCaptions(next);
-    setActiveCapIdx(next.length - 1);
+    setCaptions((prev) => [...prev, item]);
+    setActiveCapIdx(captions.length);
   };
 
   const updateCaption = <K extends keyof TimedCaption>(field: K, value: TimedCaption[K]) => {
-    setCaptions((prev) =>
-      prev.map((c, idx) => (idx === safeCapIdx ? { ...c, [field]: value } : c))
-    );
+    setCaptions((prev) => prev.map((c, idx) => (idx === safeCapIdx ? { ...c, [field]: value } : c)));
   };
 
   const deleteCaption = () => {
     if (captions.length === 0) return;
-    const next = captions.filter((_, idx) => idx !== safeCapIdx);
-    setCaptions(next);
+    setCaptions((prev) => prev.filter((_, idx) => idx !== safeCapIdx));
     setActiveCapIdx(Math.max(0, safeCapIdx - 1));
   };
 
@@ -1549,12 +1199,10 @@ export default function CinemaMontageStudio({
   const generateAiVoiceover = async () => {
     const script =
       voScript.trim() ||
-      captions
-        .map((c) => c.text.trim())
-        .filter(Boolean)
-        .join(". ");
+      pasteScript.trim() ||
+      captions.map((c) => c.text.trim()).filter(Boolean).join(". ");
     if (!script) {
-      setStatusMsg(isEn ? "Write a voiceover script or captions first." : "اكتب نص التعليق الصوتي أو الكابشن الأول.");
+      setStatusMsg(isEn ? "Write a voiceover script first." : "اكتب نص التعليق الصوتي الأول.");
       return;
     }
     setVoLoading(true);
@@ -1565,7 +1213,7 @@ export default function CinemaMontageStudio({
         body: JSON.stringify({
           text: script,
           voice: voVoice,
-          style: isEn ? "punchy commercial video narrator" : "مذيع مونتاج وإعلانات حماسي وواضح",
+          style: isEn ? "natural confident narrator" : "مذيع بشري طبيعي واضح وجذاب",
         }),
       });
       if (!res.ok) throw new Error("Voiceover failed");
@@ -1575,7 +1223,7 @@ export default function CinemaMontageStudio({
       setVoEnabled(true);
       setStatusMsg(isEn ? "🎙️ Human voiceover ready (Zero Music)!" : "🎙️ التعليق الصوتي البشري جاهز (بدون موسيقى)!");
     } catch {
-      setStatusMsg(isEn ? "Voiceover generation failed." : "تعذر توليد التعليق الصوتي.");
+      setStatusMsg(isEn ? "Voiceover failed." : "تعذر توليد الصوت البشري.");
     } finally {
       setVoLoading(false);
     }
@@ -1601,17 +1249,35 @@ export default function CinemaMontageStudio({
         voBufRef.current = await blob.arrayBuffer();
         setVoUrl(URL.createObjectURL(blob));
         setVoEnabled(true);
-        setStatusMsg(isEn ? "🎙️ Your mic recording is ready on the timeline!" : "🎙️ تم تسجيل صوتك بنجاح وربطه بالمونتاج!");
+        setStatusMsg(isEn ? "🎙️ Mic voice recorded!" : "🎙️ تم تسجيل صوتك وربطه بالفيديو!");
       };
       micRecorderRef.current = rec;
       rec.start();
       setMicRecording(true);
     } catch {
-      setStatusMsg(isEn ? "Microphone permission denied." : "تأكد من السماح بصلاحية الميكروفون.");
+      setStatusMsg(isEn ? "Mic permission denied." : "اسمح بصلاحية الميكروفون للتسجيل.");
     }
   };
 
-  // Save Current Frame as High-Res PNG
+  // Test SFX button
+  const testSfx = (kind: "whoosh" | "pop" | "boom" | "shutter") => {
+    try {
+      if (!previewAudioCtxRef.current && typeof window !== "undefined") {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) previewAudioCtxRef.current = new AudioCtx();
+      }
+      const pCtx = previewAudioCtxRef.current;
+      if (pCtx) {
+        if (pCtx.state === "suspended") pCtx.resume().catch(() => {});
+        playCinemaSfxV70(pCtx, pCtx.destination, pCtx.currentTime + 0.01, kind, 0.95);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const exportFramePng = () => {
     const c = canvasRef.current;
     if (!c) return;
@@ -1621,17 +1287,18 @@ export default function CinemaMontageStudio({
     a.click();
   };
 
-  // EXPORT FULL HD 1080p / 720p CINEMA MONTAGE MP4 (ZERO MUSIC!)
+  // V72 MASTER EXPORT: SMOOTH VIDEO PLAYBACK + REAL ORIGINAL VIDEO AUDIO + VOICEOVER + CINEMA SFX (ZERO MUSIC!)
   const exportMontageVideo = async () => {
     if (exporting || clips.length === 0) return;
     setExporting(true);
     setExportProgress(0);
     setExportedUrl(null);
     setIsPlaying(false);
+    activeVideoKeyRef.current = "";
     setStatusMsg(
       isEn
-        ? `Rendering ${quality} Cinema Montage...`
-        : `جاري تصدير المونتاج السينمائي بجودة ${quality}...`
+        ? `🎬 Rendering ${quality} HD Video (Original Audio + SFX + Zero Music)...`
+        : `🎬 جاري تصدير الفيديو بجودة ${quality} (مع الصوت الأصلي والمؤثرات — بدون موسيقى)...`
     );
 
     let audioCtx: AudioContext | null = null;
@@ -1645,30 +1312,68 @@ export default function CinemaMontageStudio({
       if (!ctx) throw new Error("Canvas unavailable");
 
       audioCtx = new AudioContext();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
       const dest = audioCtx.createMediaStreamDestination();
+      const tStart = audioCtx.currentTime + 0.08;
 
-      // 1. Optional Human Voiceover / Mic Recording
+      // 1. REAL ORIGINAL VIDEO AUDIO MIXING (Sample-accurate across trims, splits & speed!)
+      const decodedCache = new Map<string, AudioBuffer>();
+      let cursor = 0;
+      for (let i = 0; i < clips.length; i++) {
+        const c = clips[i];
+        const effDur = getClipEffectiveDuration(c);
+        if (c.kind === "video" && !c.muted && c.volume > 0.01) {
+          try {
+            let decoded = decodedCache.get(c.url);
+            if (!decoded) {
+              const rawBuf = rawVideoBufMapRef.current.get(c.id);
+              if (rawBuf) {
+                decoded = await audioCtx.decodeAudioData(rawBuf.slice(0));
+                decodedCache.set(c.url, decoded);
+              }
+            }
+            if (decoded) {
+              const srcNode = audioCtx.createBufferSource();
+              srcNode.buffer = decoded;
+              srcNode.playbackRate.value = Math.max(0.25, c.speed || 1);
+              const gainNode = audioCtx.createGain();
+              // Gentle ducking if AI voiceover is also active
+              gainNode.gain.value = voEnabled && voBufRef.current ? c.volume * 0.35 : c.volume;
+              srcNode.connect(gainNode);
+              connectWithStudioEnhancerV73(audioCtx, gainNode, dest, studioVoiceEnhance);
+              const offset = Math.max(0, Math.min(c.trimStart, Math.max(0, decoded.duration - 0.1)));
+              const srcDur = Math.max(0.1, Math.min(c.trimEnd - c.trimStart, decoded.duration - offset));
+              srcNode.start(tStart + cursor, offset, srcDur);
+            }
+          } catch {
+            // Video clip might not have an audio track (e.g. silent screen recording) — skip gracefully
+          }
+        }
+        cursor += effDur;
+      }
+
+      // 2. Optional Human AI Voiceover / Mic Recording
       if (voEnabled && voBufRef.current) {
         try {
-          const decoded = await audioCtx.decodeAudioData(voBufRef.current.slice(0));
+          const decodedVo = await audioCtx.decodeAudioData(voBufRef.current.slice(0));
           const voSrc = audioCtx.createBufferSource();
-          voSrc.buffer = decoded;
+          voSrc.buffer = decodedVo;
           const voGain = audioCtx.createGain();
-          voGain.gain.value = 1.05;
+          voGain.gain.value = 1.08;
           voSrc.connect(voGain);
-          voGain.connect(dest);
-          voSrc.start(audioCtx.currentTime + 0.05);
+          connectWithStudioEnhancerV73(audioCtx, voGain, dest, studioVoiceEnhance);
+          voSrc.start(tStart);
         } catch {
-          // ignore decode error
+          // ignore
         }
       }
 
-      // 2. V70 Automatic Cinema SFX (Hook Boom + Transition Whoosh/Shutter + Caption Pops — ZERO MUSIC!)
+      // 3. V70 Pure Cinema SFX (Hook Boom + Transition Whoosh/Shutter + Caption Pops — ZERO MUSIC!)
       if (sfxEnabled) {
         scheduleAllAutoSfxV70(
           audioCtx,
           dest,
-          audioCtx.currentTime,
+          tStart,
           clips.map((c) => getClipEffectiveDuration(c)),
           clips.map((c) => c.transitionOut),
           captions.filter((cp) => cp.text.trim().length > 0).map((cp) => cp.startSec)
@@ -1699,7 +1404,7 @@ export default function CinemaMontageStudio({
       const chunks: Blob[] = [];
       const recorder = new MediaRecorder(combined, {
         mimeType: chosenMime || undefined,
-        videoBitsPerSecond: quality === "1080p" ? 7000000 : 4000000,
+        videoBitsPerSecond: quality === "1080p" ? 7500000 : 4500000,
       });
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunks.push(e.data);
@@ -1710,15 +1415,25 @@ export default function CinemaMontageStudio({
           resolve(new Blob(chunks, { type: chosenMime || (isMp4 ? "video/mp4" : "video/webm") }));
       });
 
-      // Never pass timeslice to recorder.start() for valid MP4 duration
       recorder.start();
+
+      // Pre-seek first video clip cleanly before loop starts
+      if (clips[0] && clips[0].kind === "video") {
+        const v0 = videoMapRef.current.get(clips[0].id);
+        if (v0) {
+          try {
+            v0.currentTime = clips[0].trimStart;
+          } catch {
+            // ignore
+          }
+        }
+      }
 
       const startWall = performance.now();
       await new Promise<void>((resolve) => {
         const step = (now: number) => {
           const elapsed = (now - startWall) / 1000;
-          ctx.setTransform(resScale, 0, 0, resScale, 0, 0);
-          renderMontageFrame(ctx, base.w, base.h, Math.min(elapsed, totalDuration - 0.02), clips, true);
+          renderMontageFrame(ctx, outCanvas.width, outCanvas.height, Math.min(elapsed, totalDuration - 0.02), clips, true);
           setExportProgress(Math.min(99, Math.round((elapsed / totalDuration) * 100)));
           if (elapsed < totalDuration) {
             requestAnimationFrame(step);
@@ -1729,61 +1444,62 @@ export default function CinemaMontageStudio({
         requestAnimationFrame(step);
       });
 
+      // Stop all video elements after export
+      videoMapRef.current.forEach((v) => {
+        if (!v.paused) v.pause();
+      });
+
       recorder.stop();
       let finalBlob = await donePromise;
       if (isMp4) {
-        finalBlob = await patchMp4Duration(finalBlob, totalDuration);
+        finalBlob = await patchMp4DurationV72(finalBlob, totalDuration);
       }
-      setExportedUrl(URL.createObjectURL(finalBlob));
+
       setExportedExt(isMp4 ? "mp4" : "webm");
+      setExportedUrl(URL.createObjectURL(finalBlob));
       setExportProgress(100);
       setStatusMsg(
         isEn
-          ? `✅ ${quality} Cinema Montage ready (${totalDuration.toFixed(1)}s, Zero Music)!`
-          : `✅ فيديو المونتاج جاهز بجودة ${quality} (${totalDuration.toFixed(1)} ثانية — بدون موسيقى)!`
+          ? `✅ ${quality} Video ready (${totalDuration.toFixed(1)}s — Original Audio + SFX, Zero Music)!`
+          : `✅ الفيديو جاهز بجودة ${quality} (${totalDuration.toFixed(1)} ثانية — بالصوت الأصلي والمؤثرات وبدون موسيقى)!`
       );
     } catch (err: unknown) {
       setStatusMsg(
         isEn
-          ? `Export error: ${err instanceof Error ? err.message : "Try 720p"}`
-          : `حصل خطأ في التصدير: ${err instanceof Error ? err.message : "جرّب جودة 720p"}`
+          ? `Export error: ${err instanceof Error ? err.message : "Failed"}`
+          : `حصل خطأ في التصدير: ${err instanceof Error ? err.message : "جرّب تاني"}`
       );
     } finally {
-      if (audioCtx) audioCtx.close().catch(() => {});
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+      }
       setExporting(false);
     }
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") setLogoUrl(reader.result);
-    };
-    reader.readAsDataURL(file);
-  };
-
   return (
-    <div className="space-y-3.5">
-      {/* STUDIO HEADER */}
-      <div className="rounded-3xl bg-gradient-to-br from-rose-950/80 via-[#0e0918] to-amber-950/60 border border-rose-400/30 p-4 shadow-2xl">
+    <div className="space-y-3">
+      {/* Hidden voiceover preview audio element */}
+      {voUrl && <audio ref={voAudioElRef} src={voUrl} className="hidden" />}
+
+      {/* TOP CAPCUT STUDIO HEADER */}
+      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-[#0d0a1a] to-rose-950/70 border border-white/15 p-3.5 shadow-2xl">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-200 border border-rose-400/30 mb-1">
-              🎞️ V70 AI AUTO-MONTAGE MASTER PRO
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-200 border border-amber-400/40 mb-1">
+              🎞️ V73 ULTRA CREATOR NLE PRO • 🔇 {isEn ? "ZERO MUSIC" : "بدون موسيقى"}
             </span>
-            <h2 className="text-lg font-black text-white">
-              {isEn ? "Pro Video Montage & NLE Studio" : "استوديو المونتاج السينمائي الضخم"}
+            <h2 className="text-base font-black text-white">
+              {isEn ? "Pro Video Montage Studio" : "استوديو المونتاج الاحترافي V73"}
             </h2>
-            <p className="text-xs text-white/65">
+            <p className="text-[11px] text-white/65">
               {isEn
-                ? "Multi-track timeline, blade split, speed ramp, 8 Hollywood LUTs, 7 transitions — Zero Music!"
-                : "تيم لاين متعدد المسارات + قص احترافي + تسريع/تبطيء + 8 فلاتر هوليوود + 7 انتقالات — بدون موسيقى نهائياً."}
+                ? "Real original audio + smooth export + PiP B-Roll + 1-Tap AI AutoCut + Cinema SFX"
+                : "صوت الفيديو الأصلي كامل + تصدير ناعم بدون تقطيع + طبقات صور PiP + مونتاج ذكي بضغطة واحدة"}
             </p>
           </div>
-          <label className="shrink-0 px-3 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-black text-xs shadow-lg cursor-pointer active:scale-95">
-            <span>+ {isEn ? "Add Clips" : "إضافة فيديوهات"}</span>
+          <label className="shrink-0 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-600 text-white font-black text-xs shadow-lg cursor-pointer active:scale-95 transition">
+            <span>{uploadingMedia ? "⏳..." : isEn ? "+ Add Media" : "+ إضافة فيديو/صور"}</span>
             <input
               type="file"
               accept="video/*,image/*"
@@ -1795,1123 +1511,1083 @@ export default function CinemaMontageStudio({
         </div>
       </div>
 
-      {/* V70: 1-TAP FULL AI AUTO-MONTAGE HERO BAR */}
-      <div className="rounded-3xl bg-gradient-to-r from-indigo-950/90 via-fuchsia-950/75 to-amber-950/80 border border-amber-400/40 p-3.5 shadow-2xl space-y-2.5">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div>
-            <div className="text-xs font-black text-amber-300">
-              ⚡ {isEn ? "1-Tap Full AI Auto-Montage (V70)" : "مونتاج الفيديو بالكامل بضغطة واحدة (V70)"}
-            </div>
-            <p className="text-[11px] text-white/75">
+      {/* CLEAN CAPCUT EMPTY STATE WHEN NO MEDIA UPLOADED YET */}
+      {clips.length === 0 ? (
+        <div className="rounded-3xl bg-gradient-to-b from-white/[0.05] to-black/60 border-2 border-dashed border-amber-400/40 p-8 text-center space-y-4 shadow-2xl">
+          <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-amber-400/25 to-rose-500/25 border border-amber-400/40 flex items-center justify-center text-3xl">
+            🎬
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-black text-white">
+              {isEn ? "Start a New Pro Montage Project" : "ابدأ مشروع مونتاج احترافي جديد"}
+            </h3>
+            <p className="text-xs text-white/65 max-w-sm mx-auto">
               {isEn
-                ? "Auto-picks captions, Zoom In/Out, colors, VFX & Cinema SFX (Zero Music) in 1 click!"
-                : "يختار الكتابة المناسبة + زووم إن وأوت + الألوان + التأثيرات + المؤثرات الصوتية (بدون موسيقى) تلقائياً!"}
+                ? "Upload 1 or more videos/photos from your phone. Original audio is preserved 100%, with 1-tap Zoom In/Out, synced captions, PiP overlays & Cinema SFX."
+                : "ارفع فيديو أو أكتر (أو صور) من موبايلك — صوت الفيديو الأصلي محفوظ 100% مع قص ذكي، زووم إن وأوت، كابشن متزامن، وطبقات صور بدون موسيقى."}
             </p>
           </div>
-          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black text-emerald-200">
-            🔇 {isEn ? "SFX Only • Zero Music" : "مؤثرات صوتية فقط • بدون موسيقى"}
-          </span>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            type="text"
-            value={aiTopic}
-            onChange={(e) => setAiTopic(e.target.value)}
-            placeholder={
-              isEn
-                ? "Video topic (optional — leave blank for instant viral edit)..."
-                : "اكتب موضوع الفيديو (اختياري — أو سيبه فاضي للمونتاج التلقائي)..."
-            }
-            className="flex-1 rounded-2xl bg-black/45 border border-white/15 px-3.5 py-2.5 text-xs text-white placeholder:text-white/45"
-          />
-          <button
-            type="button"
-            onClick={runAiMontageDirector}
-            disabled={aiLoading}
-            className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-600 text-white font-black text-xs shadow-lg active:scale-95 transition disabled:opacity-50 shrink-0"
-          >
-            {aiLoading
-              ? isEn
-                ? "✨ Auto-Editing Video..."
-                : "✨ جاري مونتاج الفيديو تلقائياً..."
-              : isEn
-              ? "✨ 1-Tap Auto-Montage"
-              : "✨ منتج الفيديو بضغطة واحدة"}
-          </button>
-        </div>
-        {aiMsg && (
-          <div className="rounded-xl bg-black/40 border border-amber-400/30 px-3 py-2 text-[11px] font-bold text-amber-200">
-            {aiMsg}
-          </div>
-        )}
-      </div>
-
-      {/* LIVE CINEMA MONITOR + CONTROLS */}
-      <div className="rounded-3xl bg-[#070710] border border-white/15 p-3.5 space-y-3 shadow-2xl">
-        <div className="flex items-center justify-between gap-1.5 flex-wrap">
-          <div className="flex items-center gap-1">
-            {(["9:16", "4:5", "1:1", "16:9"] as MontageRatioKey[]).map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setRatio(r)}
-                className={`px-2 py-1 rounded-lg text-[10px] font-black ${
-                  ratio === r ? "bg-white text-black" : "bg-white/10 text-white/70"
-                }`}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={splitClipAtPlayhead}
-              className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-black active:scale-95"
-            >
-              ✂️ {isEn ? "Split" : "قص هنا"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsPlaying((p) => !p)}
-              className="px-3 py-1 rounded-lg bg-gradient-to-r from-rose-500 to-amber-500 text-white text-xs font-black active:scale-95"
-            >
-              {isPlaying ? (isEn ? "⏸️ Pause" : "⏸️ إيقاف") : isEn ? "▶️ Play" : "▶️ تشغيل"}
-            </button>
-          </div>
-        </div>
-
-        {/* Live Canvas Viewport */}
-        <div className="flex justify-center bg-black/70 rounded-2xl p-2 border border-white/10 overflow-hidden">
-          <canvas
-            ref={canvasRef}
-            className={`rounded-xl shadow-2xl ${
-              ratio === "9:16"
-                ? "w-full max-w-[245px] aspect-[9/16]"
-                : ratio === "4:5"
-                ? "w-full max-w-[270px] aspect-[4/5]"
-                : ratio === "1:1"
-                ? "w-full max-w-[300px] aspect-square"
-                : "w-full max-w-[430px] aspect-video"
-            }`}
-          />
-        </div>
-
-        {/* MULTI-TRACK VISUAL TIMELINE */}
-        <div className="rounded-2xl bg-black/50 border border-white/10 p-2.5 space-y-2">
-          <div className="flex items-center justify-between text-[10px] font-mono text-white/60">
-            <span>⏱️ {playheadSec.toFixed(1)}s</span>
-            <span>
-              {clips.length} {isEn ? "Clips" : "مقاطع"} • {totalDuration.toFixed(1)}s
-            </span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={totalDuration}
-            step={0.05}
-            value={Math.min(playheadSec, totalDuration)}
-            onChange={(e) => {
-              const v = parseFloat(e.target.value);
-              playheadRef.current = v;
-              setPlayheadSec(v);
-            }}
-            className="w-full accent-rose-500"
-          />
-
-          {/* Track V1: Clips */}
-          <div className="space-y-1">
-            <div className="text-[9px] font-black text-white/45 uppercase">
-              V1 • {isEn ? "Video & Photo Track" : "مسار الفيديو والصور"}
-            </div>
-            <div className="flex items-center gap-1 overflow-x-auto pb-1">
-              {clips.map((c, idx) => {
-                const dur = getClipEffectiveDuration(c);
-                const wPx = Math.max(76, Math.round(dur * 24));
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveClipIdx(idx);
-                      let acc = 0;
-                      for (let j = 0; j < idx; j++) acc += getClipEffectiveDuration(clips[j]);
-                      playheadRef.current = acc + 0.1;
-                      setPlayheadSec(playheadRef.current);
-                    }}
-                    style={{ minWidth: `${wPx}px` }}
-                    className={`px-2 py-2 rounded-xl text-right border transition shrink-0 ${
-                      idx === safeClipIdx
-                        ? "bg-gradient-to-r from-rose-500/35 to-amber-500/30 border-amber-400 text-white shadow"
-                        : "bg-white/[0.06] border-white/10 text-white/70"
-                    }`}
-                  >
-                    <div className="text-[10px] font-black truncate">
-                      {c.kind === "video" ? "🎥" : c.kind === "image" ? "🖼️" : "✨"} {c.name}
-                    </div>
-                    <div className="text-[9px] text-white/60 flex items-center justify-between mt-0.5">
-                      <span>{dur.toFixed(1)}s</span>
-                      <span>{c.speed !== 1 ? `${c.speed}x` : c.transitionOut}</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Track T1: Captions */}
-          {captions.length > 0 && (
-            <div className="space-y-1">
-              <div className="text-[9px] font-black text-amber-300/70 uppercase">
-                T1 • {isEn ? "Captions Track" : "مسار النصوص والكابشن"}
-              </div>
-              <div className="flex items-center gap-1 overflow-x-auto">
-                {captions.map((cap, idx) => (
-                  <button
-                    key={cap.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveCapIdx(idx);
-                      setDockTab("text");
-                      playheadRef.current = cap.startSec + 0.1;
-                      setPlayheadSec(playheadRef.current);
-                    }}
-                    className={`shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
-                      idx === safeCapIdx && dockTab === "text"
-                        ? "bg-amber-400/30 border-amber-300 text-amber-100"
-                        : "bg-amber-500/10 border-amber-400/25 text-amber-200/80"
-                    }`}
-                  >
-                    💬 {cap.text.slice(0, 16)} ({cap.startSec.toFixed(1)}s)
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Track A1: Zero-Music Audio */}
-          <div className="flex items-center gap-2 text-[10px] pt-0.5">
-            <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 font-bold">
-              🔇 {isEn ? "ZERO MUSIC" : "بدون موسيقى"}
-            </span>
-            {sfxEnabled && (
-              <span className="px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-200 font-bold">
-                💥 SFX
-              </span>
-            )}
-            {voEnabled && voUrl && (
-              <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200 font-bold">
-                🎙️ {isEn ? "Voice Track ON" : "التعليق الصوتي شغال"}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 5 PRO NLE DOCK TABS */}
-      <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-white/[0.05] border border-white/12">
-        {(
-          [
-            { id: "clips", icon: "✂️", ar: "المقاطع", en: "Clips" },
-            { id: "color", icon: "🎨", ar: "الألوان", en: "Color" },
-            { id: "text", icon: "💬", ar: "الكابشن", en: "Text" },
-            { id: "audio", icon: "🔊", ar: "الصوت", en: "Audio" },
-            { id: "export", icon: "🎬", ar: "التصدير", en: "Export" },
-          ] as { id: DockTabKey; icon: string; ar: string; en: string }[]
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setDockTab(t.id)}
-            className={`py-2 px-1 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-black transition ${
-              dockTab === t.id
-                ? "bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow"
-                : "text-white/60 hover:text-white"
-            }`}
-          >
-            <span className="text-sm leading-none">{t.icon}</span>
-            <span>{isEn ? t.en : t.ar}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* DOCK TAB 1: CLIPS, TRIM, SPEED, TRANSFORM & 7 TRANSITIONS */}
-      {dockTab === "clips" && activeClip && (
-        <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3.5">
-          {/* V69: 1-TAP STUDIO EDITING TEMPLATES */}
-          <div className="rounded-2xl bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-indigo-500/10 border border-amber-400/30 p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-black text-amber-200">
-                🎬 {isEn ? "1-Tap Pro Montage Templates (V69)" : "قوالب مونتاج احترافية بضغطة واحدة (V69)"}
-              </span>
-              {clips.length > 1 && (
-                <button
-                  type="button"
-                  onClick={reverseClipsOrder}
-                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white"
-                >
-                  🔄 {isEn ? "Reverse Order" : "عكس الترتيب"}
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {MONTAGE_PRO_TEMPLATES_V69.map((tpl) => (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => applyStudioTemplateV69(tpl)}
-                  className="p-2 rounded-xl bg-black/40 hover:bg-amber-500/20 border border-white/12 hover:border-amber-400/50 text-right transition active:scale-95"
-                >
-                  <div className="text-xs font-black text-white">
-                    {tpl.badge} {isEn ? tpl.en : tpl.ar}
-                  </div>
-                  <div className="text-[9px] text-white/65 mt-0.5 line-clamp-2">
-                    {isEn ? tpl.descEn : tpl.descAr}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-black text-amber-300 truncate">
-              ✂️ {activeClip.name}
-            </h3>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => moveClip(-1)}
-                disabled={safeClipIdx === 0}
-                className="px-2 py-1 rounded-lg bg-white/10 text-xs disabled:opacity-30"
-              >
-                ⬅️
-              </button>
-              <button
-                type="button"
-                onClick={() => moveClip(1)}
-                disabled={safeClipIdx === clips.length - 1}
-                className="px-2 py-1 rounded-lg bg-white/10 text-xs disabled:opacity-30"
-              >
-                ➡️
-              </button>
-              <button
-                type="button"
-                onClick={duplicateClip}
-                className="px-2 py-1 rounded-lg bg-white/10 text-xs"
-              >
-                📋
-              </button>
-              <button
-                type="button"
-                onClick={deleteClip}
-                disabled={clips.length <= 1}
-                className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-xs disabled:opacity-30"
-              >
-                🗑️
-              </button>
-            </div>
-          </div>
-
-          {/* Trim In / Trim Out */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl bg-black/35 border border-white/10 p-2.5">
-              <div className="flex justify-between text-[10px] text-white/70 mb-1">
-                <span>{isEn ? "Trim Start" : "بداية القص"}</span>
-                <span className="font-mono text-amber-300">{activeClip.trimStart.toFixed(1)}s</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={Math.max(0.5, activeClip.trimEnd - 0.5)}
-                step={0.1}
-                value={activeClip.trimStart}
-                onChange={(e) => updateClip("trimStart", parseFloat(e.target.value))}
-                className="w-full accent-amber-400"
-              />
-            </div>
-            <div className="rounded-xl bg-black/35 border border-white/10 p-2.5">
-              <div className="flex justify-between text-[10px] text-white/70 mb-1">
-                <span>{isEn ? "Trim End / Dur" : "نهاية القص / المدة"}</span>
-                <span className="font-mono text-amber-300">{activeClip.trimEnd.toFixed(1)}s</span>
-              </div>
-              <input
-                type="range"
-                min={activeClip.trimStart + 0.5}
-                max={activeClip.kind === "video" ? Math.max(2, activeClip.sourceDuration) : 12}
-                step={0.1}
-                value={activeClip.trimEnd}
-                onChange={(e) => updateClip("trimEnd", parseFloat(e.target.value))}
-                className="w-full accent-rose-400"
-              />
-            </div>
-          </div>
-
-          {/* Speed Ramp */}
-          <div>
-            <div className="text-[11px] font-bold text-white/75 mb-1.5">
-              ⚡ {isEn ? "Speed Ramp (Slow-Mo to Hyperlapse)" : "سرعة المقطع (تبطيء سلو موشن ↔ تسريع)"}
-            </div>
-            <div className="grid grid-cols-6 gap-1">
-              {SPEED_OPTIONS.map((sp) => (
-                <button
-                  key={sp}
-                  type="button"
-                  onClick={() => updateClip("speed", sp)}
-                  className={`py-1.5 rounded-lg text-[11px] font-black border ${
-                    activeClip.speed === sp
-                      ? "bg-amber-400 text-black border-amber-300"
-                      : "bg-white/5 text-white/70 border-white/10"
-                  }`}
-                >
-                  {sp}x
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Transform & Framing */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            <button
-              type="button"
-              onClick={() =>
-                updateClip("fitMode", activeClip.fitMode === "cover" ? "blur" : "cover")
-              }
-              className={`py-2 px-2 rounded-xl text-[10px] font-black border ${
-                activeClip.fitMode === "blur"
-                  ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-200"
-                  : "bg-white/5 border-white/10 text-white/75"
-              }`}
-            >
-              {activeClip.fitMode === "blur"
-                ? isEn
-                  ? "🌫️ Blur BG Fit"
-                  : "🌫️ خلفية ضبابية"
-                : isEn
-                ? "📐 Full Cover"
-                : "📐 ملء الشاشة"}
-            </button>
-            <button
-              type="button"
-              onClick={() => updateClip("flipX", !activeClip.flipX)}
-              className={`py-2 px-2 rounded-xl text-[10px] font-black border ${
-                activeClip.flipX
-                  ? "bg-purple-500/25 border-purple-400 text-purple-200"
-                  : "bg-white/5 border-white/10 text-white/75"
-              }`}
-            >
-              ↔️ {isEn ? "Flip" : "عكس أفقي"}
-            </button>
-            <button
-              type="button"
-              onClick={() => updateClip("rotation", (activeClip.rotation + 90) % 360)}
-              className="py-2 px-2 rounded-xl text-[10px] font-black bg-white/5 border border-white/10 text-white/75"
-            >
-              🔄 {activeClip.rotation}°
-            </button>
-            <button
-              type="button"
-              onClick={() => updateClip("muted", !activeClip.muted)}
-              className={`py-2 px-2 rounded-xl text-[10px] font-black border ${
-                activeClip.muted
-                  ? "bg-rose-500/20 border-rose-400/40 text-rose-200"
-                  : "bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
-              }`}
-            >
-              {activeClip.muted
-                ? isEn
-                  ? "🔇 Muted"
-                  : "🔇 صامت"
-                : isEn
-                ? "🔊 Clip Audio"
-                : "🔊 صوت المقطع"}
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 rounded-xl bg-black/30 border border-white/10 px-3 py-2">
-            <span className="text-[10px] text-white/70 shrink-0">
-              🔍 {isEn ? "Zoom:" : "زووم:"} {Math.round(activeClip.zoom * 100)}%
-            </span>
+          <label className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-600 text-white font-black text-sm shadow-xl cursor-pointer active:scale-95 transition">
+            <span>📁 {isEn ? "Choose Videos or Photos" : "اختر فيديوهات أو صور من الموبايل"}</span>
             <input
-              type="range"
-              min={1}
-              max={1.8}
-              step={0.05}
-              value={activeClip.zoom}
-              onChange={(e) => updateClip("zoom", parseFloat(e.target.value))}
-              className="w-full accent-cyan-400"
+              type="file"
+              accept="video/*,image/*"
+              multiple
+              onChange={handleAddMediaFiles}
+              className="hidden"
             />
-          </div>
-
-          {/* V64 PRO CAMERA MOTION (ZOOM IN / ZOOM OUT / PUNCH / PAN / HANDHELD) */}
-          <div className="rounded-2xl bg-black/35 border border-cyan-400/30 p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-black text-cyan-200">
-                🎥 {isEn ? "Camera Motion (Zoom In / Zoom Out)" : "حركة الكاميرا (زووم إن / زووم آوت سينمائي)"}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const seq: CameraMotionKey[] = ["zoomIn", "zoomOut", "zoomPunch", "panLeft", "zoomOutPunch", "panRight"];
-                  setClips((prev) =>
-                    prev.map((c, idx) => ({
-                      ...c,
-                      cameraMotion: seq[idx % seq.length],
-                    }))
-                  );
-                }}
-                className="rounded-lg bg-cyan-400/20 border border-cyan-400/50 px-2 py-0.5 text-[9px] font-black text-cyan-200"
-              >
-                ⚡ {isEn ? "Auto Zoom All" : "توزيع زووم إن/آوت على الكل"}
-              </button>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {CAMERA_MOTION_OPTIONS.map((cm) => (
-                <button
-                  key={cm.id}
-                  type="button"
-                  onClick={() => updateClip("cameraMotion", cm.id)}
-                  className={`py-1.5 px-2 rounded-xl text-[10px] font-black border transition ${
-                    (activeClip.cameraMotion || (activeClip.kind === "image" ? "zoomIn" : "none")) === cm.id
-                      ? "bg-cyan-400 text-slate-950 border-cyan-300 shadow"
-                      : "bg-white/5 border-white/10 text-white/70"
-                  }`}
-                >
-                  {cm.icon} {isEn ? cm.en : cm.ar}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* 12 World-Class Transitions */}
-          <div>
-            <div className="text-[11px] font-bold text-white/75 mb-1.5">
-              🎞️ {isEn ? "Transition After This Clip" : "الانتقال السينمائي بعد هذا المقطع"}
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {TRANSITIONS.map((tr) => (
-                <button
-                  key={tr.id}
-                  type="button"
-                  onClick={() => updateClip("transitionOut", tr.id)}
-                  className={`py-2 px-2 rounded-xl text-[10px] font-black border ${
-                    activeClip.transitionOut === tr.id
-                      ? "bg-rose-500/30 border-rose-400 text-white"
-                      : "bg-white/5 border-white/10 text-white/65"
-                  }`}
-                >
-                  {tr.icon} {isEn ? tr.labelEn : tr.labelAr}
-                </button>
-              ))}
-            </div>
-          </div>
+          </label>
         </div>
-      )}
-
-      {/* DOCK TAB 2: 8 HOLLYWOOD COLOR GRADING LUTS */}
-      {dockTab === "color" && (
-        <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3.5">
-          <h3 className="text-xs font-black text-white">
-            🎨 {isEn ? "8 Hollywood Color Grading LUTs" : "8 فلاتر ألوان سينمائية (Hollywood LUTs)"}
-          </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {LUT_PRESETS.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                onClick={() => setLutKey(l.id)}
-                className={`p-2.5 rounded-2xl text-right border transition active:scale-95 ${
-                  lutKey === l.id
-                    ? "bg-amber-500/20 border-amber-400 text-white shadow"
-                    : "bg-white/5 border-white/10 text-white/70"
-                }`}
-              >
-                <div className="text-sm mb-0.5">{l.badge}</div>
-                <div className="text-[11px] font-black">{isEn ? l.labelEn : l.labelAr}</div>
-              </button>
-            ))}
-          </div>
-
-          {/* V69 PRO HOLLYWOOD COLOR WASH LUTS */}
-          <div className="rounded-2xl bg-black/35 border border-cyan-400/30 p-3 space-y-2">
-            <div className="text-[11px] font-black text-cyan-200">
-              💎 {isEn ? "Pro Studio Color Wash & Auto-Grade (V69)" : "تلوين سينمائي متدرج + ضبط تلقائي (V69)"}
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-              {MONTAGE_LUT_PRESETS_V69.map((preset) => (
-                <button
-                  key={preset.key}
-                  type="button"
-                  onClick={() => {
-                    setV69Lut(preset.key);
-                    setBrightness(preset.brightness);
-                    setContrast(preset.contrast);
-                    setSaturation(preset.saturation);
-                    setVignette(preset.vignette);
-                  }}
-                  className={`py-1.5 px-2 rounded-xl text-[10px] font-black border transition ${
-                    v69Lut === preset.key
-                      ? "bg-cyan-400 text-slate-950 border-cyan-300 shadow"
-                      : "bg-white/5 border-white/10 text-white/75"
-                  }`}
-                >
-                  {preset.badge} {isEn ? preset.en : preset.ar}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* V64 LIVE PRO CINEMA VFX OVERLAYS */}
-          <div className="rounded-2xl bg-black/35 border border-amber-400/30 p-3 space-y-2">
-            <div className="text-[11px] font-black text-amber-200">
-              ✨ {isEn ? "Cinema Visual Effects (VFX Overlay)" : "مؤثرات بصرية سينمائية (VFX)"}
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-              {MONTAGE_VFX_OPTIONS.map((vf) => (
-                <button
-                  key={vf.id}
-                  type="button"
-                  onClick={() => setVfxOverlay(vf.id)}
-                  className={`py-1.5 px-2 rounded-xl text-[10px] font-black border transition ${
-                    vfxOverlay === vf.id
-                      ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
-                      : "bg-white/5 border-white/10 text-white/70"
-                  }`}
-                >
-                  {vf.icon} {isEn ? vf.en : vf.ar}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div className="rounded-xl bg-black/35 p-2.5 border border-white/10">
-              <div className="flex justify-between text-[10px] text-white/70 mb-1">
-                <span>☀️ {isEn ? "Brightness" : "السطوع"}</span>
-                <span>{brightness}%</span>
-              </div>
-              <input
-                type="range"
-                min={60}
-                max={140}
-                value={brightness}
-                onChange={(e) => setBrightness(Number(e.target.value))}
-                className="w-full accent-amber-400"
-              />
-            </div>
-            <div className="rounded-xl bg-black/35 p-2.5 border border-white/10">
-              <div className="flex justify-between text-[10px] text-white/70 mb-1">
-                <span>🌗 {isEn ? "Contrast" : "التباين"}</span>
-                <span>{contrast}%</span>
-              </div>
-              <input
-                type="range"
-                min={70}
-                max={155}
-                value={contrast}
-                onChange={(e) => setContrast(Number(e.target.value))}
-                className="w-full accent-rose-400"
-              />
-            </div>
-            <div className="rounded-xl bg-black/35 p-2.5 border border-white/10">
-              <div className="flex justify-between text-[10px] text-white/70 mb-1">
-                <span>🌈 {isEn ? "Saturation" : "تشبّع الألوان"}</span>
-                <span>{saturation}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={180}
-                value={saturation}
-                onChange={(e) => setSaturation(Number(e.target.value))}
-                className="w-full accent-cyan-400"
-              />
-            </div>
-            <div className="rounded-xl bg-black/35 p-2.5 border border-white/10">
-              <div className="flex justify-between text-[10px] text-white/70 mb-1">
-                <span>🎬 {isEn ? "Cinema Vignette" : "تعتيم الحواف"}</span>
-                <span>{vignette}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={85}
-                value={vignette}
-                onChange={(e) => setVignette(Number(e.target.value))}
-                className="w-full accent-purple-400"
-              />
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setCinemaBars((v) => !v)}
-            className={`w-full py-2.5 rounded-xl text-xs font-black border ${
-              cinemaBars
-                ? "bg-amber-400 text-black border-amber-300"
-                : "bg-white/5 text-white/75 border-white/15"
-            }`}
-          >
-            🎞️{" "}
-            {cinemaBars
-              ? isEn
-                ? "2.39:1 Hollywood Cinema Bars: ON"
-                : "أشرطة السينما 2.39:1 الفخمة: شغالة"
-              : isEn
-              ? "2.39:1 Hollywood Cinema Bars: OFF"
-              : "أشرطة السينما 2.39:1 الفخمة: متوقفة"}
-          </button>
-        </div>
-      )}
-
-      {/* DOCK TAB 3: TIMED CAPTIONS + 1-TAP AI MONTAGE DIRECTOR */}
-      {dockTab === "text" && (
-        <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3.5">
-          {/* V69 ANIMATED VIRAL STICKERS + RETENTION BAR */}
-          <div className="rounded-2xl bg-black/35 border border-rose-400/30 p-3 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-black text-rose-200">
-                🔥 {isEn ? "Animated Viral Hook Stickers (V69)" : "ملصقات هوك متحركة لرفع المشاهدات (V69)"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowRetentionBar((v) => !v)}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-black border transition ${
-                  showRetentionBar
-                    ? "bg-emerald-500/25 border-emerald-400/50 text-emerald-200"
-                    : "bg-white/5 border-white/15 text-white/60"
-                }`}
-              >
-                📊 {isEn ? "Progress Bar" : "شريط التقدم"}: {showRetentionBar ? "ON" : "OFF"}
-              </button>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-              {MONTAGE_STICKER_OPTIONS_V69.map((st) => (
-                <button
-                  key={st.key}
-                  type="button"
-                  onClick={() => setViralSticker(st.key)}
-                  className={`py-1.5 px-2 rounded-xl text-[10px] font-black border transition ${
-                    viralSticker === st.key
-                      ? "bg-rose-500 text-white border-rose-300 shadow"
-                      : "bg-white/5 border-white/10 text-white/75"
-                  }`}
-                >
-                  {st.badge} {isEn ? st.en : st.ar}
-                </button>
-              ))}
-            </div>
-          </div>
-          {/* 1-Tap AI Auto-Montage Director */}
-          <div className="rounded-2xl bg-gradient-to-r from-indigo-950/80 to-rose-950/60 border border-indigo-400/30 p-3 space-y-2">
-            <div className="text-xs font-black text-white">
-              ✨ {isEn ? "AI Auto-Montage & Caption Director" : "مخرج المونتاج والكابشن بالذكاء الاصطناعي"}
-            </div>
-            <div className="flex gap-2">
+      ) : (
+        <>
+          {/* 1-TAP AI AUTO-MONTAGE BAR (CAPCUT AUTOCUT) */}
+          <div className="rounded-2xl bg-gradient-to-r from-indigo-950/90 via-fuchsia-950/75 to-amber-950/80 border border-amber-400/40 p-3 space-y-2 shadow-xl">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={aiTopic}
                 onChange={(e) => setAiTopic(e.target.value)}
-                placeholder={isEn ? "What is this video about?" : "الفيديو بيتكلم عن إيه؟"}
-                className="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs text-white"
+                placeholder={
+                  isEn
+                    ? "Topic (optional) — 1-Tap AutoCut splits, zooms, colors & adds SFX..."
+                    : "موضوع الفيديو (اختياري) — بضغطة واحدة يقص ويظبط الزووم والألوان والكتابة والصوتيات..."
+                }
+                className="flex-1 rounded-xl bg-black/45 border border-white/15 px-3 py-2 text-xs text-white placeholder:text-white/45"
               />
               <button
                 type="button"
-                onClick={runAiMontageDirector}
+                onClick={runOneTapAutoMontage}
                 disabled={aiLoading}
-                className="px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-rose-500 text-white text-xs font-black shrink-0 disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-600 text-white font-black text-xs shadow-lg active:scale-95 transition disabled:opacity-50 shrink-0"
               >
-                {aiLoading ? "..." : isEn ? "✨ Auto-Direct" : "✨ إخراج ذكي"}
+                {aiLoading
+                  ? isEn
+                    ? "✨ Auto-Editing..."
+                    : "✨ جاري المونتاج التلقائي..."
+                  : isEn
+                  ? "✨ 1-Tap AI Auto-Montage"
+                  : "✨ منتج الفيديو بضغطة واحدة"}
               </button>
             </div>
-            {aiMsg && <p className="text-[11px] text-amber-200 font-semibold">{aiMsg}</p>}
-          </div>
-
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-black text-white">
-              💬 {isEn ? `Timed Captions (${captions.length})` : `الكابشن المتزامن (${captions.length})`}
-            </h3>
-            <div className="flex items-center gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
-                onClick={autoSyncCaptionsToTimeline}
-                className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-black"
+                onClick={handleAutoTranscribeCaptions}
+                disabled={autoCaptionLoading}
+                className="py-1.5 px-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-black text-[11px] active:scale-95 disabled:opacity-50"
               >
-                ⚡ {isEn ? "Auto-Sync" : "مزامنة تلقائية"}
+                {autoCaptionLoading
+                  ? isEn
+                    ? "⏳ Transcribing Audio..."
+                    : "⏳ جاري تفريغ الكلام..."
+                  : isEn
+                  ? "🎙️ Auto-Captions from Video"
+                  : "🎙️ اكتب كلام الفيديو تلقائياً"}
               </button>
               <button
                 type="button"
-                onClick={addCaption}
-                className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-black"
+                onClick={handleRemoveSilences}
+                disabled={silenceRemoving}
+                className="py-1.5 px-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-black text-[11px] active:scale-95 disabled:opacity-50"
               >
-                + {isEn ? "Add Caption" : "إضافة نص"}
+                {silenceRemoving
+                  ? isEn
+                    ? "⏳ Cutting Silences..."
+                    : "⏳ جاري حذف السكوت..."
+                  : isEn
+                  ? "✂️ Auto Remove Silences"
+                  : "✂️ احذف السكوت تلقائياً"}
               </button>
             </div>
+            {aiMsg && (
+              <div className="rounded-xl bg-black/45 border border-amber-400/30 px-2.5 py-1.5 text-[11px] font-bold text-amber-200">
+                {aiMsg}
+              </div>
+            )}
           </div>
 
-          {activeCaption && (
-            <div className="rounded-2xl bg-black/35 border border-white/12 p-3 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black text-amber-300">
-                  #{safeCapIdx + 1} ({activeCaption.startSec.toFixed(1)}s → {activeCaption.endSec.toFixed(1)}s)
-                </span>
+          {/* LIVE MONITOR STAGE */}
+          <div className="rounded-3xl bg-[#05050a] border border-white/15 p-3 space-y-2.5 shadow-2xl">
+            {/* Aspect Ratio & Quick Top Actions */}
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1">
+                {(["9:16", "4:5", "1:1", "16:9"] as MontageRatioKey[]).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setRatio(r)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black transition ${
+                      ratio === r ? "bg-amber-400 text-slate-950" : "bg-white/10 text-white/70"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={deleteCaption}
-                  className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-[10px] font-bold"
+                  onClick={handleUndo}
+                  disabled={undoStack.length === 0}
+                  className="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-black text-white disabled:opacity-30"
                 >
-                  🗑️ {isEn ? "Delete" : "حذف"}
+                  ↩️ {isEn ? "Undo" : "تراجع"}
+                </button>
+                <span className="text-[10px] font-mono text-amber-300 bg-black/60 px-2 py-1 rounded-lg border border-white/10">
+                  {fmtTime(playheadSec)} / {fmtTime(totalDuration)}
+                </span>
+              </div>
+            </div>
+
+            {/* Canvas Monitor */}
+            <div className="relative flex justify-center bg-black rounded-2xl overflow-hidden border border-white/10">
+              <canvas
+                ref={canvasRef}
+                onClick={togglePlay}
+                className="max-h-[340px] w-auto object-contain cursor-pointer"
+              />
+              {!isPlaying && (
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/65 border border-white/30 text-white text-xl flex items-center justify-center shadow-2xl active:scale-90 transition"
+                >
+                  ▶
+                </button>
+              )}
+            </div>
+
+            {/* Tactile Scrub Bar + CapCut Quick Action Strip */}
+            <input
+              type="range"
+              min={0}
+              max={totalDuration}
+              step={0.05}
+              value={Math.min(playheadSec, totalDuration)}
+              onChange={(e) => {
+                const v = parseFloat(e.target.value);
+                playheadRef.current = v;
+                setPlayheadSec(v);
+              }}
+              className="w-full accent-amber-400"
+            />
+
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={togglePlay}
+                className="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs active:scale-95"
+              >
+                {isPlaying ? (isEn ? "⏸ Pause" : "⏸ إيقاف") : isEn ? "▶ Play" : "▶ تشغيل"}
+              </button>
+              <div className="flex items-center gap-1 flex-wrap">
+                <button
+                  type="button"
+                  onClick={splitClipAtPlayhead}
+                  className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 font-black text-[11px] active:scale-95"
+                >
+                  ✂️ {isEn ? "Split" : "قص هنا"}
+                </button>
+                <button
+                  type="button"
+                  onClick={duplicateClip}
+                  className="px-2 py-1.5 rounded-xl bg-white/10 text-white text-[11px] font-bold active:scale-95"
+                >
+                  📋
+                </button>
+                <button
+                  type="button"
+                  onClick={reverseClipsOrder}
+                  disabled={clips.length <= 1}
+                  className="px-2 py-1.5 rounded-xl bg-white/10 text-white text-[11px] font-bold disabled:opacity-30"
+                >
+                  🔄
+                </button>
+                <button
+                  type="button"
+                  onClick={deleteClip}
+                  className="px-2 py-1.5 rounded-xl bg-rose-500/20 text-rose-200 text-[11px] font-bold"
+                >
+                  🗑️
                 </button>
               </div>
-              <input
-                type="text"
-                value={activeCaption.text}
-                onChange={(e) => updateCaption("text", e.target.value)}
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs font-bold text-white"
-              />
+            </div>
+
+            {/* MULTI-TRACK VISUAL FILMSTRIP TIMELINE */}
+            <div className="space-y-1.5 pt-1">
+              {/* Track 1: Video/Photo Filmstrip */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {clips.map((c, idx) => {
+                  const eff = getClipEffectiveDuration(c);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setActiveClipIdx(idx)}
+                      className={`relative shrink-0 w-24 h-14 rounded-xl overflow-hidden border-2 transition ${
+                        idx === safeClipIdx
+                          ? "border-amber-400 shadow-lg scale-[1.02]"
+                          : "border-white/15 opacity-75"
+                      }`}
+                    >
+                      {c.thumbUrl ? (
+                        <img src={c.thumbUrl} alt={c.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full bg-slate-800 flex items-center justify-center text-xs">🎞️</div>
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 bg-black/75 px-1 py-0.5 flex items-center justify-between text-[9px] font-bold text-white">
+                        <span className="truncate">{eff.toFixed(1)}s</span>
+                        <span className="text-amber-300">{c.speed !== 1 ? `${c.speed}x` : c.cameraMotion !== "none" ? "🎥" : ""}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+                <label className="shrink-0 w-14 h-14 rounded-xl border-2 border-dashed border-white/25 hover:border-amber-400 flex items-center justify-center text-xl text-white/70 cursor-pointer">
+                  +
+                  <input type="file" accept="video/*,image/*" multiple onChange={handleAddMediaFiles} className="hidden" />
+                </label>
+              </div>
+
+              {/* Track 2: PiP Overlays Strip */}
+              {pips.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <span className="text-[9px] font-black text-cyan-300 shrink-0">🖼️ PiP:</span>
+                  {pips.map((p, idx) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setActivePipIdx(idx);
+                        setDockTab("pip");
+                      }}
+                      className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-bold border ${
+                        idx === safePipIdx && dockTab === "pip"
+                          ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                          : "bg-cyan-500/15 text-cyan-200 border-cyan-400/30"
+                      }`}
+                    >
+                      {p.name} ({p.startSec.toFixed(1)}–{p.endSec.toFixed(1)}s)
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Track 3: Timed Captions Strip */}
+              {captions.length > 0 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <span className="text-[9px] font-black text-emerald-300 shrink-0">💬 T:</span>
+                  {captions.map((cp, idx) => (
+                    <button
+                      key={cp.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveCapIdx(idx);
+                        setDockTab("text");
+                      }}
+                      className={`shrink-0 max-w-[140px] truncate px-2 py-1 rounded-lg text-[10px] font-bold border ${
+                        idx === safeCapIdx && dockTab === "text"
+                          ? "bg-emerald-400 text-slate-950 border-emerald-300"
+                          : "bg-emerald-500/15 text-emerald-200 border-emerald-400/30"
+                      }`}
+                    >
+                      {cp.text || "..."}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* CAPCUT 6-TAB BOTTOM DOCK */}
+          <div className="grid grid-cols-6 gap-1 rounded-2xl bg-black/55 border border-white/12 p-1">
+            {(
+              [
+                { id: "edit", icon: "✂️", ar: "تحرير", en: "Edit" },
+                { id: "pip", icon: "🖼️", ar: "طبقة", en: "PiP" },
+                { id: "text", icon: "💬", ar: "نص", en: "Text" },
+                { id: "color", icon: "🎨", ar: "ألوان", en: "Color" },
+                { id: "audio", icon: "🔊", ar: "صوت", en: "Audio" },
+                { id: "export", icon: "🎬", ar: "تصدير", en: "Export" },
+              ] as Array<{ id: DockTabKey; icon: string; ar: string; en: string }>
+            ).map((tb) => (
+              <button
+                key={tb.id}
+                type="button"
+                onClick={() => setDockTab(tb.id)}
+                className={`py-2 rounded-xl text-[10px] font-black transition active:scale-95 ${
+                  dockTab === tb.id
+                    ? "bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 shadow"
+                    : "text-white/70 hover:text-white"
+                }`}
+              >
+                <div className="text-sm leading-none mb-0.5">{tb.icon}</div>
+                <div>{isEn ? tb.en : tb.ar}</div>
+              </button>
+            ))}
+          </div>
+
+          {/* TAB 1: EDIT (Templates, Trim, Speed, Zoom/Camera Motion, Transform, Transitions) */}
+          {dockTab === "edit" && activeClip && (
+            <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
+              {/* 4 Instant Pro Studio Templates */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {MONTAGE_PRO_TEMPLATES_V69.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => applyStudioTemplate(tpl)}
+                    className="p-2 rounded-xl bg-black/45 hover:bg-amber-500/20 border border-white/12 text-right transition active:scale-95"
+                  >
+                    <div className="text-[11px] font-black text-white">
+                      {tpl.badge} {isEn ? tpl.en : tpl.ar}
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {/* Clip Header + Reorder */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-amber-300 truncate">✂️ {activeClip.name}</span>
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => moveClip(-1)} disabled={safeClipIdx === 0} className="px-2 py-1 rounded-lg bg-white/10 text-xs disabled:opacity-30">⬅️</button>
+                  <button type="button" onClick={() => moveClip(1)} disabled={safeClipIdx === clips.length - 1} className="px-2 py-1 rounded-lg bg-white/10 text-xs disabled:opacity-30">➡️</button>
+                </div>
+              </div>
+
+              {/* Trim In / Trim Out */}
               <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-[10px] text-white/60">
-                    {isEn ? "Start:" : "يبدأ عند:"} {activeCaption.startSec.toFixed(1)}s
-                  </label>
+                <div className="rounded-xl bg-black/35 border border-white/10 p-2">
+                  <div className="flex justify-between text-[10px] text-white/70 mb-1">
+                    <span>{isEn ? "Trim Start" : "بداية المقطع"}</span>
+                    <span className="font-mono text-amber-300">{activeClip.trimStart.toFixed(1)}s</span>
+                  </div>
                   <input
                     type="range"
                     min={0}
-                    max={Math.max(0.5, totalDuration - 0.5)}
+                    max={Math.max(0.4, activeClip.trimEnd - 0.4)}
                     step={0.1}
-                    value={activeCaption.startSec}
-                    onChange={(e) => updateCaption("startSec", parseFloat(e.target.value))}
+                    value={activeClip.trimStart}
+                    onChange={(e) => updateClip("trimStart", parseFloat(e.target.value))}
                     className="w-full accent-amber-400"
                   />
                 </div>
-                <div>
-                  <label className="text-[10px] text-white/60">
-                    {isEn ? "End:" : "ينتهي عند:"} {activeCaption.endSec.toFixed(1)}s
-                  </label>
+                <div className="rounded-xl bg-black/35 border border-white/10 p-2">
+                  <div className="flex justify-between text-[10px] text-white/70 mb-1">
+                    <span>{isEn ? "Trim End" : "نهاية المقطع"}</span>
+                    <span className="font-mono text-amber-300">{activeClip.trimEnd.toFixed(1)}s</span>
+                  </div>
                   <input
                     type="range"
-                    min={activeCaption.startSec + 0.3}
-                    max={totalDuration}
+                    min={Math.min(activeClip.sourceDuration, activeClip.trimStart + 0.4)}
+                    max={Math.max(1, activeClip.sourceDuration)}
                     step={0.1}
-                    value={activeCaption.endSec}
-                    onChange={(e) => updateCaption("endSec", parseFloat(e.target.value))}
-                    className="w-full accent-rose-400"
+                    value={activeClip.trimEnd}
+                    onChange={(e) => updateClip("trimEnd", parseFloat(e.target.value))}
+                    className="w-full accent-amber-400"
                   />
                 </div>
               </div>
+
+              {/* Speed Ramp */}
               <div className="space-y-1.5">
-                <div className="text-[10px] font-bold text-amber-200">
-                  ✨ {isEn ? "Kinetic Text Animation:" : "حركة وطريقة كتابة النص:"}
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
-                  {CAPTION_ANIM_OPTIONS.map((an) => (
+                <div className="text-[11px] font-black text-white/85">⚡ {isEn ? "Speed" : "سرعة المقطع"}</div>
+                <div className="grid grid-cols-6 gap-1">
+                  {SPEED_OPTIONS.map((sp) => (
                     <button
-                      key={an.id}
+                      key={sp}
                       type="button"
-                      onClick={() => updateCaption("anim", an.id)}
-                      className={`py-1.5 px-2 rounded-lg text-[10px] font-black border ${
-                        (activeCaption.anim || "karaoke") === an.id
-                          ? "bg-fuchsia-400 text-slate-950 border-fuchsia-300"
-                          : "bg-white/5 text-white/75 border-white/10"
+                      onClick={() => updateClip("speed", sp)}
+                      className={`py-1.5 rounded-xl text-[10px] font-black border ${
+                        activeClip.speed === sp
+                          ? "bg-amber-400 text-slate-950 border-amber-300"
+                          : "bg-white/5 border-white/10 text-white/75"
                       }`}
                     >
-                      {an.icon} {isEn ? an.en : an.ar}
+                      {sp}x
                     </button>
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
-                {(
-                  [
-                    { id: "hormozi", ar: "🔥 هورموزي", en: "🔥 Hormozi" },
-                    { id: "gold", ar: "👑 ذهبي", en: "👑 Gold" },
-                    { id: "neon", ar: "⚡ نيون", en: "⚡ Neon" },
-                    { id: "lowerThird", ar: "📺 شريط أخبار", en: "📺 Lower3rd" },
-                    { id: "glassCard", ar: "🧊 زجاجي فاخر", en: "🧊 Glass Card" },
-                    { id: "fireViral", ar: "🔥 نار فايرال", en: "🔥 Fire Viral" },
-                    { id: "cinemaTitle", ar: "🎬 عنوان فيلم", en: "🎬 Cinema Title" },
-                  ] as { id: CaptionStyleKey; ar: string; en: string }[]
-                ).map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => updateCaption("style", st.id)}
-                    className={`py-1.5 rounded-lg text-[10px] font-black border ${
-                      activeCaption.style === st.id
-                        ? "bg-amber-400 text-black border-amber-300"
-                        : "bg-white/5 text-white/70 border-white/10"
-                    }`}
-                  >
-                    {isEn ? st.en : st.ar}
-                  </button>
-                ))}
+
+              {/* Camera Motion (Zoom In, Zoom Out, Punch, Pan, Handheld) */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-black text-white/85">🎥 {isEn ? "Zoom & Camera Motion" : "حركة الكاميرا (زووم إن / زووم أوت)"}</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {CAMERA_MOTION_OPTIONS.map((cm) => (
+                    <button
+                      key={cm.id}
+                      type="button"
+                      onClick={() => updateClip("cameraMotion", cm.id)}
+                      className={`py-1.5 px-2 rounded-xl text-[10px] font-black border ${
+                        activeClip.cameraMotion === cm.id
+                          ? "bg-rose-500 text-white border-rose-300"
+                          : "bg-white/5 border-white/10 text-white/75"
+                      }`}
+                    >
+                      {cm.icon} {isEn ? cm.en : cm.ar}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(["top", "center", "bottom"] as const).map((pos) => (
+
+              {/* Zoom Slider + Fit/Flip/Rotate */}
+              <div className="grid grid-cols-2 gap-2 items-center">
+                <div className="rounded-xl bg-black/35 border border-white/10 p-2">
+                  <div className="flex justify-between text-[10px] text-white/70 mb-1">
+                    <span>🔍 {isEn ? "Scale Zoom" : "تكبير يدوي"}</span>
+                    <span className="font-mono text-amber-300">{Math.round(activeClip.zoom * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={1.8}
+                    step={0.05}
+                    value={activeClip.zoom}
+                    onChange={(e) => updateClip("zoom", parseFloat(e.target.value))}
+                    className="w-full accent-amber-400"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <button
-                    key={pos}
                     type="button"
-                    onClick={() => updateCaption("posY", pos)}
-                    className={`py-1.5 rounded-lg text-[10px] font-bold border ${
-                      activeCaption.posY === pos
-                        ? "bg-cyan-500/25 border-cyan-400 text-white"
-                        : "bg-white/5 border-white/10 text-white/65"
-                    }`}
+                    onClick={() => updateClip("fitMode", activeClip.fitMode === "cover" ? "blur" : "cover")}
+                    className="px-2.5 py-2 rounded-xl bg-white/10 text-[10px] font-black text-white"
                   >
-                    {pos === "top"
-                      ? isEn
-                        ? "⬆️ Top"
-                        : "⬆️ فوق"
-                      : pos === "center"
-                      ? isEn
-                        ? "⏺️ Center"
-                        : "⏺️ منتصف"
-                      : isEn
-                      ? "⬇️ Bottom"
-                      : "⬇️ أسفل"}
+                    {activeClip.fitMode === "cover" ? (isEn ? "Blur BG" : "خلفية بلور") : isEn ? "Fill" : "ملء الشاشة"}
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => updateClip("flipX", !activeClip.flipX)}
+                    className="px-2.5 py-2 rounded-xl bg-white/10 text-[10px] font-black text-white"
+                  >
+                    🪞 {isEn ? "Flip" : "عكس"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateClip("rotation", (activeClip.rotation + 90) % 360)}
+                    className="px-2.5 py-2 rounded-xl bg-white/10 text-[10px] font-black text-white"
+                  >
+                    ↻ 90°
+                  </button>
+                </div>
+              </div>
+
+              {/* Transition Out */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-black text-white/85">✨ {isEn ? "Transition to Next Clip" : "الانتقال للمقطع التالي"}</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {TRANSITIONS.map((tr) => (
+                    <button
+                      key={tr.id}
+                      type="button"
+                      onClick={() => updateClip("transitionOut", tr.id)}
+                      className={`py-1.5 px-2 rounded-xl text-[10px] font-black border ${
+                        activeClip.transitionOut === tr.id
+                          ? "bg-amber-400 text-slate-950 border-amber-300"
+                          : "bg-white/5 border-white/10 text-white/75"
+                      }`}
+                    >
+                      {tr.icon} {isEn ? tr.en : tr.ar}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
-        </div>
-      )}
 
-      {/* DOCK TAB 4: ZERO-MUSIC AUDIO MIXER (SFX + HUMAN AI VOICE + LIVE MIC) */}
-      {dockTab === "audio" && (
-        <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-black text-white">
-              🔊 {isEn ? "Zero-Music Cinema Audio Mixer" : "مكسر الصوت السينمائي (بدون موسيقى نهائياً)"}
-            </h3>
-            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-              🔇 NO MUSIC
-            </span>
-          </div>
+          {/* TAB 2: PiP / B-ROLL OVERLAYS */}
+          {dockTab === "pip" && (
+            <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-black text-cyan-200">
+                  🖼️ {isEn ? "B-Roll & Picture-in-Picture Layers" : "إضافة صور وتوضيحات فوق الفيديو (PiP / B-Roll)"}
+                </h3>
+                <label className="px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs cursor-pointer active:scale-95">
+                  + {isEn ? "Add Photo" : "إضافة صورة"}
+                  <input type="file" accept="image/*" onChange={handleAddPipImage} className="hidden" />
+                </label>
+              </div>
 
-          <button
-            type="button"
-            onClick={() => setSfxEnabled((v) => !v)}
-            className={`w-full py-2.5 px-3 rounded-xl text-xs font-black border ${
-              sfxEnabled
-                ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-200"
-                : "bg-white/5 border-white/10 text-white/55"
-            }`}
-          >
-            {sfxEnabled
-              ? isEn
-                ? "💥 Auto Transition SFX (Whoosh / Slam / Glitch): ON"
-                : "💥 مؤثرات الانتقال التلقائية (Whoosh / Slam / Glitch): شغالة"
-              : isEn
-              ? "💥 Auto Transition SFX: OFF"
-              : "💥 مؤثرات الانتقال التلقائية: متوقفة"}
-          </button>
+              {activePip ? (
+                <div className="space-y-2.5 rounded-2xl bg-black/40 border border-white/10 p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-white">{activePip.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPips((prev) => prev.filter((_, i) => i !== safePipIdx));
+                        setActivePipIdx(0);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-[10px] font-black"
+                    >
+                      🗑️ {isEn ? "Remove" : "حذف"}
+                    </button>
+                  </div>
 
-          {/* Live Mic Recorder */}
-          <div className="rounded-2xl bg-black/35 border border-white/12 p-3 space-y-2">
-            <div className="text-xs font-black text-rose-200">
-              🎙️ {isEn ? "Record Your Own Voiceover Live" : "سجّل تعليقك الصوتي بصوتك مباشرة"}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <div className="flex justify-between text-[10px] text-white/70">
+                        <span>{isEn ? "Start" : "ظهور عند"}</span>
+                        <span>{activePip.startSec.toFixed(1)}s</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={Math.max(0.5, totalDuration - 0.5)}
+                        step={0.1}
+                        value={activePip.startSec}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          setPips((prev) => prev.map((p, i) => (i === safePipIdx ? { ...p, startSec: v } : p)));
+                        }}
+                        className="w-full accent-cyan-400"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-[10px] text-white/70">
+                        <span>{isEn ? "End" : "اختفاء عند"}</span>
+                        <span>{activePip.endSec.toFixed(1)}s</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.5}
+                        max={totalDuration}
+                        step={0.1}
+                        value={activePip.endSec}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          setPips((prev) => prev.map((p, i) => (i === safePipIdx ? { ...p, endSec: v } : p)));
+                        }}
+                        className="w-full accent-cyan-400"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[10px] text-white/70">
+                      <span>{isEn ? "Size" : "حجم الصورة"}</span>
+                      <span>{Math.round(activePip.scale * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.22}
+                      max={0.68}
+                      step={0.02}
+                      value={activePip.scale}
+                      onChange={(e) => {
+                        const v = parseFloat(e.target.value);
+                        setPips((prev) => prev.map((p, i) => (i === safePipIdx ? { ...p, scale: v } : p)));
+                      }}
+                      className="w-full accent-cyan-400"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
+                    {(
+                      [
+                        { id: "topCenter", ar: "أعلى الوسط", en: "Top" },
+                        { id: "center", ar: "المنتصف", en: "Center" },
+                        { id: "topRight", ar: "أعلى يمين", en: "Top R" },
+                        { id: "topLeft", ar: "أعلى يسار", en: "Top L" },
+                        { id: "bottomRight", ar: "أسفل يمين", en: "Bot R" },
+                      ] as Array<{ id: PipOverlayV72["position"]; ar: string; en: string }>
+                    ).map((pos) => (
+                      <button
+                        key={pos.id}
+                        type="button"
+                        onClick={() =>
+                          setPips((prev) => prev.map((p, i) => (i === safePipIdx ? { ...p, position: pos.id } : p)))
+                        }
+                        className={`py-1.5 rounded-lg text-[10px] font-black border ${
+                          activePip.position === pos.id
+                            ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                            : "bg-white/5 border-white/10 text-white/75"
+                        }`}
+                      >
+                        {isEn ? pos.en : pos.ar}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-white/60 text-center py-4">
+                  {isEn
+                    ? "Add any screenshot, product photo, or graphic to pop over your video like CapCut."
+                    : "تقدر تضيف أي صورة أو سكرين شوت تظهر بشكل سينمائي فوق الفيديو وتختفي في الثانية اللي تحددها."}
+                </p>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={toggleMicRecord}
-              className={`w-full py-2.5 rounded-xl text-xs font-black transition ${
-                micRecording
-                  ? "bg-rose-600 text-white animate-pulse"
-                  : "bg-white/10 border border-white/15 text-white"
-              }`}
-            >
-              {micRecording
-                ? isEn
-                  ? "⏹️ Stop Recording"
-                  : "⏹️ إيقاف التسجيل وحفظ الصوت"
-                : isEn
-                ? "🔴 Start Mic Recording"
-                : "🔴 ابدأ تسجيل صوتك الآن"}
-            </button>
-          </div>
+          )}
 
-          {/* Gemini Human AI Voiceover */}
-          <div className="rounded-2xl bg-black/35 border border-white/12 p-3 space-y-2">
-            <div className="text-xs font-black text-indigo-200">
-              🗣️ {isEn ? "Or Generate Studio Human AI Voiceover" : "أو ولّد تعليق صوتي بشري فخم بالذكاء الاصطناعي"}
+          {/* TAB 3: TEXT, SCRIPT-TO-CAPTIONS & VIRAL STICKERS */}
+          {dockTab === "text" && (
+            <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
+              {/* 1-Tap Paste Script -> Auto-Synced Viral Captions */}
+              <div className="rounded-2xl bg-black/40 border border-emerald-400/30 p-3 space-y-2">
+                <div className="text-[11px] font-black text-emerald-200">
+                  ⚡ {isEn ? "1-Tap Script to Synced Viral Captions" : "حوّل السكريبت بتاعك لكابشن متزامن بضغطة واحدة"}
+                </div>
+                <textarea
+                  rows={2}
+                  value={pasteScript}
+                  onChange={(e) => setPasteScript(e.target.value)}
+                  placeholder={
+                    isEn
+                      ? "Paste your full script here to auto-split into Hormozi timed captions..."
+                      : "الصق السكريبت هنا وهيتقسّم تلقائياً لكابشن فيرال متزامن على طول الفيديو..."
+                  }
+                  className="w-full rounded-xl bg-black/50 border border-white/15 p-2 text-xs text-white placeholder:text-white/40"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSplitScriptToCaptions}
+                    disabled={!pasteScript.trim()}
+                    className="flex-1 py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs disabled:opacity-40"
+                  >
+                    ⚡ {isEn ? "Auto-Split & Sync Captions" : "قسّم وزامن الكابشن تلقائياً"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={addCaption}
+                    className="px-3 py-2 rounded-xl bg-white/10 text-white font-black text-xs"
+                  >
+                    + {isEn ? "Manual" : "يدوي"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Active Caption Editor */}
+              {activeCap && (
+                <div className="rounded-2xl bg-black/40 border border-white/12 p-3 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black text-amber-300">
+                      💬 {isEn ? `Caption #${safeCapIdx + 1}` : `الكابشن رقم ${safeCapIdx + 1}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={deleteCaption}
+                      className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-200 text-[10px] font-black"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={activeCap.text}
+                    onChange={(e) => updateCaption("text", e.target.value)}
+                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs font-bold text-white"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <div className="flex justify-between text-[10px] text-white/70">
+                        <span>{isEn ? "Start" : "بداية"}</span>
+                        <span>{activeCap.startSec.toFixed(1)}s</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={Math.max(0.5, totalDuration - 0.3)}
+                        step={0.1}
+                        value={activeCap.startSec}
+                        onChange={(e) => updateCaption("startSec", parseFloat(e.target.value))}
+                        className="w-full accent-emerald-400"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-[10px] text-white/70">
+                        <span>{isEn ? "End" : "نهاية"}</span>
+                        <span>{activeCap.endSec.toFixed(1)}s</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.3}
+                        max={totalDuration}
+                        step={0.1}
+                        value={activeCap.endSec}
+                        onChange={(e) => updateCaption("endSec", parseFloat(e.target.value))}
+                        className="w-full accent-emerald-400"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
+                    {CAPTION_STYLES.map((cs) => (
+                      <button
+                        key={cs.id}
+                        type="button"
+                        onClick={() => updateCaption("style", cs.id)}
+                        className={`py-1.5 px-2 rounded-lg text-[10px] font-black border ${
+                          activeCap.style === cs.id
+                            ? "bg-amber-400 text-slate-950 border-amber-300"
+                            : "bg-white/5 border-white/10 text-white/75"
+                        }`}
+                      >
+                        {isEn ? cs.en : cs.ar}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {CAPTION_ANIM_OPTIONS.map((ca) => (
+                      <button
+                        key={ca.id}
+                        type="button"
+                        onClick={() => updateCaption("anim", ca.id)}
+                        className={`py-1 px-1.5 rounded-lg text-[10px] font-bold border ${
+                          activeCap.anim === ca.id
+                            ? "bg-emerald-400 text-slate-950 border-emerald-300"
+                            : "bg-white/5 border-white/10 text-white/75"
+                        }`}
+                      >
+                        {ca.icon} {isEn ? ca.en : ca.ar}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Viral Stickers & Retention Bar */}
+              <div className="rounded-2xl bg-black/35 border border-rose-400/25 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black text-rose-200">🔥 {isEn ? "Viral Hook Stickers" : "ملصقات هوك متحركة"}</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowRetentionBar((v) => !v)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                      showRetentionBar
+                        ? "bg-emerald-500/25 border-emerald-400/50 text-emerald-200"
+                        : "bg-white/5 border-white/15 text-white/60"
+                    }`}
+                  >
+                    📊 {isEn ? "Progress Bar" : "شريط التقدم"}: {showRetentionBar ? "ON" : "OFF"}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {MONTAGE_STICKER_OPTIONS_V69.map((st) => (
+                    <button
+                      key={st.key}
+                      type="button"
+                      onClick={() => setViralSticker(st.key)}
+                      className={`py-1.5 px-2 rounded-xl text-[10px] font-black border ${
+                        viralSticker === st.key
+                          ? "bg-rose-500 text-white border-rose-300"
+                          : "bg-white/5 border-white/10 text-white/75"
+                      }`}
+                    >
+                      {st.badge} {isEn ? st.en : st.ar}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-            <textarea
-              rows={2}
-              value={voScript}
-              onChange={(e) => setVoScript(e.target.value)}
-              placeholder={
-                isEn
-                  ? "Paste narration script (or leave empty to read captions)..."
-                  : "اكتب سكريبت المذيع هنا (أو سيبه فاضي وهيقرأ الكابشن تلقائياً)..."
-              }
-              className="w-full rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs text-white"
-            />
-            <div className="flex gap-2">
-              <select
-                value={voVoice}
-                onChange={(e) => setVoVoice(e.target.value)}
-                className="flex-1 rounded-xl bg-white/10 border border-white/15 px-2.5 py-2 text-xs text-white"
-              >
-                {VOICE_OPTIONS.map((v) => (
-                  <option key={v.id} value={v.id} className="bg-slate-900">
-                    {isEn ? v.labelEn : v.labelAr}
-                  </option>
-                ))}
-              </select>
+          )}
+
+          {/* TAB 4: HOLLYWOOD COLORS & VFX */}
+          {dockTab === "color" && (
+            <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-black text-cyan-200">
+                  💎 {isEn ? "Hollywood Color Grading LUTs" : "فلاتر تلوين هوليوود التلقائية"}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {MONTAGE_LUT_PRESETS_V69.map((preset) => (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      onClick={() => {
+                        setV69Lut(preset.key);
+                        setBrightness(preset.brightness);
+                        setContrast(preset.contrast);
+                        setSaturation(preset.saturation);
+                        setVignette(preset.vignette);
+                      }}
+                      className={`py-2 px-2 rounded-xl text-[10px] font-black border ${
+                        v69Lut === preset.key
+                          ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                          : "bg-white/5 border-white/10 text-white/75"
+                      }`}
+                    >
+                      {preset.badge} {isEn ? preset.en : preset.ar}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-black text-amber-200">✨ {isEn ? "Live VFX Overlays" : "مؤثرات بصرية سينمائية"}</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {MONTAGE_VFX_OPTIONS.map((vf) => (
+                    <button
+                      key={vf.id}
+                      type="button"
+                      onClick={() => setVfxOverlay(vf.id)}
+                      className={`py-1.5 px-2 rounded-xl text-[10px] font-black border ${
+                        vfxOverlay === vf.id
+                          ? "bg-amber-400 text-slate-950 border-amber-300"
+                          : "bg-white/5 border-white/10 text-white/75"
+                      }`}
+                    >
+                      {vf.icon} {isEn ? vf.en : vf.ar}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-xl bg-black/35 p-2">
+                  <div className="flex justify-between text-[10px] text-white/70"><span>☀️ {isEn ? "Brightness" : "سطوع"}</span><span>{brightness}%</span></div>
+                  <input type="range" min={65} max={140} value={brightness} onChange={(e) => setBrightness(Number(e.target.value))} className="w-full accent-amber-400" />
+                </div>
+                <div className="rounded-xl bg-black/35 p-2">
+                  <div className="flex justify-between text-[10px] text-white/70"><span>🌗 {isEn ? "Contrast" : "تباين"}</span><span>{contrast}%</span></div>
+                  <input type="range" min={70} max={150} value={contrast} onChange={(e) => setContrast(Number(e.target.value))} className="w-full accent-amber-400" />
+                </div>
+                <div className="rounded-xl bg-black/35 p-2">
+                  <div className="flex justify-between text-[10px] text-white/70"><span>🌈 {isEn ? "Saturation" : "تشبّع"}</span><span>{saturation}%</span></div>
+                  <input type="range" min={0} max={170} value={saturation} onChange={(e) => setSaturation(Number(e.target.value))} className="w-full accent-amber-400" />
+                </div>
+                <div className="rounded-xl bg-black/35 p-2">
+                  <div className="flex justify-between text-[10px] text-white/70"><span>🕶️ {isEn ? "Vignette" : "تعتيم أطراف"}</span><span>{vignette}%</span></div>
+                  <input type="range" min={0} max={75} value={vignette} onChange={(e) => setVignette(Number(e.target.value))} className="w-full accent-amber-400" />
+                </div>
+              </div>
+
               <button
                 type="button"
-                onClick={generateAiVoiceover}
-                disabled={voLoading}
-                className="px-3 py-2 rounded-xl bg-indigo-500 text-white text-xs font-black disabled:opacity-50"
+                onClick={() => setCinemaBars((v) => !v)}
+                className={`w-full py-2 rounded-xl text-xs font-black border ${
+                  cinemaBars ? "bg-amber-400 text-slate-950 border-amber-300" : "bg-white/5 border-white/15 text-white/75"
+                }`}
               >
-                {voLoading ? "..." : isEn ? "🎙️ Generate" : "🎙️ توليد الصوت"}
+                🎬 {isEn ? "2.39:1 Hollywood Cinema Bars" : "أشرطة السينما السوداء 2.39:1"}: {cinemaBars ? "ON" : "OFF"}
               </button>
             </div>
-            {voUrl && <audio controls src={voUrl} className="w-full h-8" />}
-          </div>
-        </div>
-      )}
+          )}
 
-      {/* DOCK TAB 5: BRANDING & FULL HD 1080p EXPORT */}
-      {dockTab === "export" && (
-        <div className="rounded-3xl bg-gradient-to-br from-emerald-950/50 via-[#0b0c18] to-rose-950/45 border border-emerald-400/25 p-4 space-y-3.5">
-          <h3 className="text-xs font-black text-white">
-            🎬 {isEn ? "Branding & Full HD Cinema Export" : "اللوجو والتصدير السينمائي Full HD"}
-          </h3>
+          {/* TAB 5: REAL ORIGINAL AUDIO, CINEMA SFX & HUMAN VOICEOVER (ZERO MUSIC!) */}
+          {dockTab === "audio" && (
+            <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
+              {/* Original Video Clip Audio Control */}
+              {activeClip && activeClip.kind === "video" && (
+                <div className="rounded-2xl bg-black/40 border border-emerald-400/35 p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-emerald-200">
+                      🔊 {isEn ? "Original Video Audio (Kept in Export!)" : "صوت الفيديو الأصلي (محفوظ 100% في التصدير!)"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateClip("muted", !activeClip.muted)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${
+                        activeClip.muted ? "bg-rose-500 text-white" : "bg-emerald-400 text-slate-950"
+                      }`}
+                    >
+                      {activeClip.muted ? (isEn ? "🔇 Muted" : "🔇 مكتوم") : isEn ? "🔊 Active" : "🔊 شغّال"}
+                    </button>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1.5}
+                    step={0.05}
+                    value={activeClip.volume}
+                    onChange={(e) => updateClip("volume", parseFloat(e.target.value))}
+                    className="w-full accent-emerald-400"
+                  />
+                </div>
+              )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input
-              type="text"
-              value={watermarkText}
-              onChange={(e) => setWatermarkText(e.target.value)}
-              placeholder="@brand.handle"
-              className="rounded-xl bg-black/35 border border-white/15 px-3 py-2 text-xs text-white"
-            />
-            <label className="flex items-center justify-center gap-2 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs font-bold text-white cursor-pointer">
-              <span>🖼️ {logoUrl ? (isEn ? "Change PiP Logo" : "تغيير اللوجو") : isEn ? "Add PiP Logo" : "إضافة لوجو فوق الفيديو"}</span>
-              <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
-            </label>
-          </div>
-
-          {logoUrl && (
-            <div className="grid grid-cols-4 gap-1.5">
-              {(
-                [
-                  { id: "tr", ar: "أعلى يمين", en: "Top-R" },
-                  { id: "tl", ar: "أعلى يسار", en: "Top-L" },
-                  { id: "br", ar: "أسفل يمين", en: "Bot-R" },
-                  { id: "bl", ar: "أسفل يسار", en: "Bot-L" },
-                ] as { id: "tr" | "tl" | "br" | "bl"; ar: string; en: string }[]
-              ).map((c) => (
+              {/* V73 Feature #4: Studio Mic Enhancer (Adobe Podcast-style Broadcast Clarity — ZERO MUSIC!) */}
+              <div className="rounded-2xl bg-gradient-to-r from-indigo-950/80 to-cyan-950/70 border border-cyan-400/40 p-3 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-black text-cyan-200">
+                    🎙️ {isEn ? "Studio Mic Enhancer (Adobe Podcast Clarity)" : "منقّي الصوت الاحترافي (جودة مايك استوديو V73)"}
+                  </div>
+                  <p className="text-[10px] text-white/70">
+                    {isEn
+                      ? "Removes room rumble, boosts vocal warmth & levels loudness cleanly"
+                      : "يشيل الزنة والصدى ويبرز دفء ووضوح الصوت البشري تلقائياً أثناء التصدير"}
+                  </p>
+                </div>
                 <button
-                  key={c.id}
                   type="button"
-                  onClick={() => setLogoCorner(c.id)}
-                  className={`py-1.5 rounded-lg text-[10px] font-bold border ${
-                    logoCorner === c.id
-                      ? "bg-emerald-500/25 border-emerald-400 text-white"
-                      : "bg-white/5 border-white/10 text-white/65"
+                  onClick={() => setStudioVoiceEnhance((v) => !v)}
+                  className={`shrink-0 px-3 py-1.5 rounded-xl text-[10px] font-black transition ${
+                    studioVoiceEnhance ? "bg-cyan-400 text-slate-950 shadow" : "bg-white/10 text-white/60"
                   }`}
                 >
-                  {isEn ? c.en : c.ar}
+                  {studioVoiceEnhance ? "ON ✨" : "OFF"}
                 </button>
-              ))}
+              </div>
+
+              {/* Pure Cinema SFX Controls (ZERO MUSIC!) */}
+              <div className="rounded-2xl bg-black/40 border border-amber-400/30 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-amber-200">
+                    ⚡ {isEn ? "Cinema SFX (Zero Music)" : "المؤثرات الصوتية السينمائية (بدون موسيقى)"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSfxEnabled((v) => !v)}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black ${
+                      sfxEnabled ? "bg-amber-400 text-slate-950" : "bg-white/10 text-white/60"
+                    }`}
+                  >
+                    {sfxEnabled ? "ON" : "OFF"}
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button type="button" onClick={() => testSfx("whoosh")} className="py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-white">💨 Whoosh</button>
+                  <button type="button" onClick={() => testSfx("pop")} className="py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-white">💬 Pop</button>
+                  <button type="button" onClick={() => testSfx("boom")} className="py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-white">💥 Boom</button>
+                  <button type="button" onClick={() => testSfx("shutter")} className="py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-white">📸 Shutter</button>
+                </div>
+              </div>
+
+              {/* Human AI Voiceover & Live Mic */}
+              <div className="rounded-2xl bg-black/40 border border-white/12 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-white">🎙️ {isEn ? "Human Voiceover / Mic" : "تعليق صوتي بشري أو تسجيل ميكروفون"}</span>
+                  <div className="flex gap-1">
+                    <button type="button" onClick={() => setVoVoice("male")} className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${voVoice === "male" ? "bg-amber-400 text-slate-950" : "bg-white/10 text-white/70"}`}>{isEn ? "Male" : "رجل"}</button>
+                    <button type="button" onClick={() => setVoVoice("female")} className={`px-2 py-0.5 rounded-lg text-[10px] font-black ${voVoice === "female" ? "bg-amber-400 text-slate-950" : "bg-white/10 text-white/70"}`}>{isEn ? "Female" : "أنثى"}</button>
+                  </div>
+                </div>
+                <textarea
+                  rows={2}
+                  value={voScript}
+                  onChange={(e) => setVoScript(e.target.value)}
+                  placeholder={isEn ? "Optional voiceover text..." : "نص التعليق الصوتي (اختياري)..."}
+                  className="w-full rounded-xl bg-black/50 border border-white/15 p-2 text-xs text-white"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={generateAiVoiceover}
+                    disabled={voLoading}
+                    className="py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-fuchsia-600 text-white font-black text-xs disabled:opacity-50"
+                  >
+                    {voLoading ? "⏳..." : isEn ? "🎙️ AI Human Voice" : "🎙️ توليد صوت بشري"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleMicRecord}
+                    className={`py-2 rounded-xl font-black text-xs ${
+                      micRecording ? "bg-rose-500 text-white animate-pulse" : "bg-white/10 text-white"
+                    }`}
+                  >
+                    {micRecording ? (isEn ? "⏹ Stop Mic" : "⏹ إيقاف التسجيل") : isEn ? "🎤 Record Mic" : "🎤 سجل بصوتك"}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setQuality("720p")}
-              className={`py-2 rounded-xl text-xs font-black border ${
-                quality === "720p"
-                  ? "bg-white text-black border-white"
-                  : "bg-white/5 text-white/70 border-white/10"
-              }`}
-            >
-              ⚡ 720p {isEn ? "Fast HD" : "سريع HD"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setQuality("1080p")}
-              className={`py-2 rounded-xl text-xs font-black border ${
-                quality === "1080p"
-                  ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-black border-amber-300"
-                  : "bg-white/5 text-white/70 border-white/10"
-              }`}
-            >
-              👑 1080p {isEn ? "Full HD" : "فائقة Full HD"}
-            </button>
-          </div>
+          {/* TAB 6: EXPORT HD MP4 + VIRAL PUBLISH PACK */}
+          {dockTab === "export" && (
+            <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setQuality("720p")}
+                  className={`py-2 rounded-xl text-xs font-black border ${
+                    quality === "720p" ? "bg-amber-400 text-slate-950 border-amber-300" : "bg-white/5 border-white/10 text-white/70"
+                  }`}
+                >
+                  ⚡ 720p HD ({isEn ? "Fast" : "سريع للموبايل"})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuality("1080p")}
+                  className={`py-2 rounded-xl text-xs font-black border ${
+                    quality === "1080p" ? "bg-amber-400 text-slate-950 border-amber-300" : "bg-white/5 border-white/10 text-white/70"
+                  }`}
+                >
+                  💎 1080p Full HD
+                </button>
+              </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={exportMontageVideo}
-              disabled={exporting}
-              className="sm:col-span-2 py-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 text-white font-black text-xs shadow-xl active:scale-[0.98] disabled:opacity-50"
-            >
-              {exporting
-                ? isEn
-                  ? `🎬 Exporting ${exportProgress}%...`
-                  : `🎬 جاري تصدير المونتاج ${exportProgress}%...`
-                : isEn
-                ? `🎬 Export ${quality} Cinema Montage`
-                : `🎬 تصدير فيديو المونتاج (${quality})`}
-            </button>
-            <button
-              type="button"
-              onClick={exportFramePng}
-              className="py-3 rounded-2xl bg-white/10 border border-white/15 text-white font-bold text-xs active:scale-95"
-            >
-              📸 {isEn ? "Snapshot PNG" : "حفظ لقطة PNG"}
-            </button>
-          </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={watermarkText}
+                  onChange={(e) => setWatermarkText(e.target.value)}
+                  placeholder="@WamdaWai"
+                  className="flex-1 rounded-xl bg-black/45 border border-white/15 px-3 py-2 text-xs text-white"
+                />
+                <label className="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold text-white cursor-pointer shrink-0">
+                  🏷️ {isEn ? "Logo" : "لوجو"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) setLogoUrl(URL.createObjectURL(f));
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
 
-          {/* V69: 1-TAP VIRAL PUBLISH PACK + AUTO-THUMBNAIL GENERATOR */}
-          <div className="pt-1">
-            <ViralPublishPackModalV68
-              isEn={isEn}
-              adLang={isEn ? "en" : "ar"}
-              scriptText={voScript || captions.map((c) => c.text).join(" ")}
-              sceneTitle={aiTopic}
-              channelHandle={watermarkText}
-            />
-          </div>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={exportMontageVideo}
+                  disabled={exporting}
+                  className="col-span-2 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-600 text-white font-black text-xs shadow-xl active:scale-95 disabled:opacity-50"
+                >
+                  {exporting
+                    ? isEn
+                      ? `🎬 Exporting ${exportProgress}%...`
+                      : `🎬 جاري التصدير ${exportProgress}%...`
+                    : isEn
+                    ? `🎬 Export ${quality} Video`
+                    : `🎬 تصدير الفيديو (${quality})`}
+                </button>
+                <button
+                  type="button"
+                  onClick={exportFramePng}
+                  className="py-3 rounded-2xl bg-white/10 border border-white/15 text-white font-bold text-xs active:scale-95"
+                >
+                  📸 PNG
+                </button>
+              </div>
 
-          {exporting && (
-            <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-rose-400 via-amber-400 to-emerald-400 transition-all duration-150"
-                style={{ width: `${exportProgress}%` }}
+              {exporting && (
+                <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-amber-400 via-rose-500 to-emerald-400 transition-all duration-150"
+                    style={{ width: `${exportProgress}%` }}
+                  />
+                </div>
+              )}
+
+              {exportedUrl && (
+                <div className="rounded-2xl bg-black/50 border border-emerald-400/40 p-3 space-y-2">
+                  <video src={exportedUrl} controls playsInline className="w-full max-h-[340px] rounded-xl bg-black mx-auto" />
+                  <a
+                    href={exportedUrl}
+                    download={`wamda-montage-v72-${quality}.${exportedExt}`}
+                    className="block w-full text-center py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-xs shadow-lg"
+                  >
+                    ⬇️ {isEn ? `Download Video (.${exportedExt.toUpperCase()})` : `تحميل الفيديو على الموبايل (.${exportedExt.toUpperCase()})`}
+                  </a>
+                </div>
+              )}
+
+              {/* 1-Tap Viral Publish Pack + Auto-Thumbnail */}
+              <ViralPublishPackModalV68
+                isEn={isEn}
+                adLang={adLang}
+                scriptText={pasteScript || voScript || captions.map((c) => c.text).join(" ")}
+                sceneTitle={aiTopic}
+                channelHandle={watermarkText}
               />
             </div>
           )}
-
-          {exportedUrl && (
-            <div className="rounded-2xl bg-black/50 border border-emerald-400/40 p-3 space-y-2.5">
-              <video
-                src={exportedUrl}
-                controls
-                playsInline
-                className="w-full max-h-[360px] rounded-xl bg-black mx-auto"
-              />
-              <a
-                href={exportedUrl}
-                download={`wamda-cinema-montage-${quality}.${exportedExt}`}
-                className="block w-full text-center py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-xs shadow-lg"
-              >
-                ⬇️{" "}
-                {isEn
-                  ? `Download Cinema Montage (.${exportedExt.toUpperCase()})`
-                  : `تحميل فيديو المونتاج (.${exportedExt.toUpperCase()})`}
-              </a>
-            </div>
-          )}
-        </div>
+        </>
       )}
 
       {statusMsg && (
-        <p className="text-xs text-amber-200 font-bold text-center bg-black/30 rounded-xl py-2 px-3 border border-white/10">
+        <p className="text-[11px] text-amber-200 font-bold text-center bg-black/40 rounded-xl py-2 px-3 border border-white/10">
           {statusMsg}
         </p>
       )}

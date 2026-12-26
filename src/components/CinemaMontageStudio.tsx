@@ -12,6 +12,18 @@ import {
   drawMontageVfxOverlay,
   drawKineticMontageCaptionV64,
 } from "../lib/montageProFxV64";
+import {
+  MontageLutKeyV69,
+  MontageStickerKeyV69,
+  MontageStudioTemplateV69,
+  MONTAGE_LUT_PRESETS_V69,
+  MONTAGE_STICKER_OPTIONS_V69,
+  MONTAGE_PRO_TEMPLATES_V69,
+  drawLutColorWashV69,
+  drawAnimatedViralStickerV69,
+  drawMontageProgressBarV69,
+} from "../lib/montageMasterV69";
+import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 
 export type MontageRatioKey = "9:16" | "1:1" | "16:9" | "4:5";
 export type MontageLutKey =
@@ -459,6 +471,10 @@ export default function CinemaMontageStudio({
 
   // Color Grading LUT + Sliders
   const [lutKey, setLutKey] = useState<MontageLutKey>("tealOrange");
+  // V69 Montage Pro Master Suite states
+  const [v69Lut, setV69Lut] = useState<MontageLutKeyV69>("natural");
+  const [viralSticker, setViralSticker] = useState<MontageStickerKeyV69>("none");
+  const [showRetentionBar, setShowRetentionBar] = useState<boolean>(true);
   const [vfxOverlay, setVfxOverlay] = useState<MontageVfxKey>("goldDust");
   const [brightness, setBrightness] = useState(100);
   const [contrast, setContrast] = useState(105);
@@ -984,6 +1000,8 @@ export default function CinemaMontageStudio({
 
     // V64 Live Cinema VFX Overlay (Gold Dust, Light Leaks, 35mm Grain, Neon Frame, VHS)
     drawMontageVfxOverlay(ctx, W, H, t, vfxOverlay);
+    // V69 Pro Hollywood Color Wash LUT
+    drawLutColorWashV69(ctx, W, H, v69Lut);
 
     // Cinema Vignette
     if (vignette > 0) {
@@ -1007,6 +1025,13 @@ export default function CinemaMontageStudio({
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, W, barH);
       ctx.fillRect(0, H - barH, W, barH);
+    }
+
+    // V69 Animated Viral Hook Sticker & Top Watch-Time Retention Progress Bar
+    drawAnimatedViralStickerV69(ctx, W, H, t, viralSticker, isEn);
+    if (showRetentionBar) {
+      const durAll = getTimelineDuration(clipList);
+      drawMontageProgressBarV69(ctx, W, durAll > 0 ? t / durAll : 0);
     }
 
     // PiP Brand Logo & @Handle Watermark
@@ -1193,6 +1218,57 @@ export default function CinemaMontageStudio({
     const next = clips.filter((_, idx) => idx !== safeClipIdx);
     setClips(next);
     setActiveClipIdx(Math.max(0, safeClipIdx - 1));
+  };
+
+  // V69: 1-Tap Pro Studio Template Applicator
+  const applyStudioTemplateV69 = (tpl: MontageStudioTemplateV69) => {
+    setV69Lut(tpl.lutWash);
+    setVfxOverlay(tpl.vfx);
+    setCinemaBars(tpl.cinemaBars);
+    setViralSticker(tpl.sticker);
+    setShowRetentionBar(tpl.retentionBar);
+    setBrightness(tpl.brightness);
+    setContrast(tpl.contrast);
+    setSaturation(tpl.saturation);
+    setVignette(tpl.vignette);
+    setClips((prev) =>
+      prev.map((c) => ({
+        ...c,
+        cameraMotion: tpl.cameraMotion,
+        transitionOut: tpl.transitionOut,
+      }))
+    );
+    setStatusMsg(
+      isEn
+        ? `🎬 Applied "${tpl.en}" studio preset to all clips!`
+        : `🎬 تم تطبيق قالب "${tpl.ar}" الاحترافي على كل المقاطع بضغطة واحدة!`
+    );
+  };
+
+  // V69: Reverse Clips Order
+  const reverseClipsOrder = () => {
+    if (clips.length <= 1) return;
+    setClips((prev) => [...prev].reverse());
+    setActiveClipIdx(0);
+    setStatusMsg(isEn ? "🔄 Clips order reversed!" : "🔄 تم عكس ترتيب المقاطع بنجاح!");
+  };
+
+  // V69: Auto-Sync Captions Evenly Across Timeline
+  const autoSyncCaptionsToTimeline = () => {
+    if (captions.length === 0 || totalDuration <= 0.5) return;
+    const slice = totalDuration / captions.length;
+    setCaptions((prev) =>
+      prev.map((cap, idx) => ({
+        ...cap,
+        startSec: Number((idx * slice).toFixed(2)),
+        endSec: Number(Math.min(totalDuration, (idx + 1) * slice - 0.05).toFixed(2)),
+      }))
+    );
+    setStatusMsg(
+      isEn
+        ? "⚡ Auto-synced all captions cleanly across the timeline!"
+        : "⚡ تم توزيع ومزامنة كل الكابشن تلقائياً على طول الفيديو!"
+    );
   };
 
   // AI Montage Director (API #27 /api/montage-director)
@@ -1738,6 +1814,40 @@ export default function CinemaMontageStudio({
       {/* DOCK TAB 1: CLIPS, TRIM, SPEED, TRANSFORM & 7 TRANSITIONS */}
       {dockTab === "clips" && activeClip && (
         <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3.5">
+          {/* V69: 1-TAP STUDIO EDITING TEMPLATES */}
+          <div className="rounded-2xl bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-indigo-500/10 border border-amber-400/30 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-amber-200">
+                🎬 {isEn ? "1-Tap Pro Montage Templates (V69)" : "قوالب مونتاج احترافية بضغطة واحدة (V69)"}
+              </span>
+              {clips.length > 1 && (
+                <button
+                  type="button"
+                  onClick={reverseClipsOrder}
+                  className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white"
+                >
+                  🔄 {isEn ? "Reverse Order" : "عكس الترتيب"}
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {MONTAGE_PRO_TEMPLATES_V69.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => applyStudioTemplateV69(tpl)}
+                  className="p-2 rounded-xl bg-black/40 hover:bg-amber-500/20 border border-white/12 hover:border-amber-400/50 text-right transition active:scale-95"
+                >
+                  <div className="text-xs font-black text-white">
+                    {tpl.badge} {isEn ? tpl.en : tpl.ar}
+                  </div>
+                  <div className="text-[9px] text-white/65 mt-0.5 line-clamp-2">
+                    {isEn ? tpl.descEn : tpl.descAr}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs font-black text-amber-300 truncate">
               ✂️ {activeClip.name}
@@ -1996,6 +2106,35 @@ export default function CinemaMontageStudio({
             ))}
           </div>
 
+          {/* V69 PRO HOLLYWOOD COLOR WASH LUTS */}
+          <div className="rounded-2xl bg-black/35 border border-cyan-400/30 p-3 space-y-2">
+            <div className="text-[11px] font-black text-cyan-200">
+              💎 {isEn ? "Pro Studio Color Wash & Auto-Grade (V69)" : "تلوين سينمائي متدرج + ضبط تلقائي (V69)"}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {MONTAGE_LUT_PRESETS_V69.map((preset) => (
+                <button
+                  key={preset.key}
+                  type="button"
+                  onClick={() => {
+                    setV69Lut(preset.key);
+                    setBrightness(preset.brightness);
+                    setContrast(preset.contrast);
+                    setSaturation(preset.saturation);
+                    setVignette(preset.vignette);
+                  }}
+                  className={`py-1.5 px-2 rounded-xl text-[10px] font-black border transition ${
+                    v69Lut === preset.key
+                      ? "bg-cyan-400 text-slate-950 border-cyan-300 shadow"
+                      : "bg-white/5 border-white/10 text-white/75"
+                  }`}
+                >
+                  {preset.badge} {isEn ? preset.en : preset.ar}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* V64 LIVE PRO CINEMA VFX OVERLAYS */}
           <div className="rounded-2xl bg-black/35 border border-amber-400/30 p-3 space-y-2">
             <div className="text-[11px] font-black text-amber-200">
@@ -2102,6 +2241,41 @@ export default function CinemaMontageStudio({
       {/* DOCK TAB 3: TIMED CAPTIONS + 1-TAP AI MONTAGE DIRECTOR */}
       {dockTab === "text" && (
         <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-4 space-y-3.5">
+          {/* V69 ANIMATED VIRAL STICKERS + RETENTION BAR */}
+          <div className="rounded-2xl bg-black/35 border border-rose-400/30 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-rose-200">
+                🔥 {isEn ? "Animated Viral Hook Stickers (V69)" : "ملصقات هوك متحركة لرفع المشاهدات (V69)"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowRetentionBar((v) => !v)}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-black border transition ${
+                  showRetentionBar
+                    ? "bg-emerald-500/25 border-emerald-400/50 text-emerald-200"
+                    : "bg-white/5 border-white/15 text-white/60"
+                }`}
+              >
+                📊 {isEn ? "Progress Bar" : "شريط التقدم"}: {showRetentionBar ? "ON" : "OFF"}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {MONTAGE_STICKER_OPTIONS_V69.map((st) => (
+                <button
+                  key={st.key}
+                  type="button"
+                  onClick={() => setViralSticker(st.key)}
+                  className={`py-1.5 px-2 rounded-xl text-[10px] font-black border transition ${
+                    viralSticker === st.key
+                      ? "bg-rose-500 text-white border-rose-300 shadow"
+                      : "bg-white/5 border-white/10 text-white/75"
+                  }`}
+                >
+                  {st.badge} {isEn ? st.en : st.ar}
+                </button>
+              ))}
+            </div>
+          </div>
           {/* 1-Tap AI Auto-Montage Director */}
           <div className="rounded-2xl bg-gradient-to-r from-indigo-950/80 to-rose-950/60 border border-indigo-400/30 p-3 space-y-2">
             <div className="text-xs font-black text-white">
@@ -2131,13 +2305,22 @@ export default function CinemaMontageStudio({
             <h3 className="text-xs font-black text-white">
               💬 {isEn ? `Timed Captions (${captions.length})` : `الكابشن المتزامن (${captions.length})`}
             </h3>
-            <button
-              type="button"
-              onClick={addCaption}
-              className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-black"
-            >
-              + {isEn ? "Add Caption" : "إضافة نص"}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={autoSyncCaptionsToTimeline}
+                className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-black"
+              >
+                ⚡ {isEn ? "Auto-Sync" : "مزامنة تلقائية"}
+              </button>
+              <button
+                type="button"
+                onClick={addCaption}
+                className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-black"
+              >
+                + {isEn ? "Add Caption" : "إضافة نص"}
+              </button>
+            </div>
           </div>
 
           {activeCaption && (
@@ -2458,6 +2641,17 @@ export default function CinemaMontageStudio({
             >
               📸 {isEn ? "Snapshot PNG" : "حفظ لقطة PNG"}
             </button>
+          </div>
+
+          {/* V69: 1-TAP VIRAL PUBLISH PACK + AUTO-THUMBNAIL GENERATOR */}
+          <div className="pt-1">
+            <ViralPublishPackModalV68
+              isEn={isEn}
+              adLang={isEn ? "en" : "ar"}
+              scriptText={voScript || captions.map((c) => c.text).join(" ")}
+              sceneTitle={aiTopic}
+              channelHandle={watermarkText}
+            />
           </div>
 
           {exporting && (

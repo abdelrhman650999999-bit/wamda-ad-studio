@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v87-animation-empire-pro";
+const CACHE_NAME = "wamda-pro-v88-cinema-ai-animation-studio";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

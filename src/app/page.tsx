@@ -6,6 +6,7 @@ import CinemaMontageStudio from "../components/CinemaMontageStudio";
 import TitanPowerSuite from "../components/TitanPowerSuite";
 import LongFormVideoStudio from "../components/LongFormVideoStudio";
 import ScriptToMotionStudio from "../components/ScriptToMotionStudio";
+import CinemaAnimStudioV88 from "../components/CinemaAnimStudioV88";
 import VideoCoverTitleStudio from "../components/VideoCoverTitleStudio";
 import WhiteboardAnimationStudio from "../components/WhiteboardAnimationStudio";
 import AutoPilotEpisodeStudio from "../components/AutoPilotEpisodeStudio";
@@ -543,6 +544,7 @@ export default function Home() {
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
   const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "whiteboard" | "videocover" | "scriptmotion" | "productad" | "docssuite" | "quran" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("autopilot");
+  const [useClassicMotionV88, setUseClassicMotionV88] = useState(false);
   const [socialProofPopups, setSocialProofPopups] = useState(true);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewTick, setPreviewTick] = useState(0);
@@ -4926,7 +4928,24 @@ ${tags}`;
 
           {photoStudioTab === "scriptmotion" && (
             <StudioErrorBoundary>
-              <ScriptToMotionStudio isEn={isEn} adLang={adLang} />
+              {useClassicMotionV88 ? (
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setUseClassicMotionV88(false)}
+                    className="rounded-xl bg-amber-400 text-slate-950 font-black text-xs px-3.5 py-2 shadow"
+                  >
+                    ✨ {isEn ? "Back to NEW V88 AI Cinema Studio" : "العودة لاستوديو الأنيميشن AI الجديد V88"}
+                  </button>
+                  <ScriptToMotionStudio isEn={isEn} adLang={adLang} />
+                </div>
+              ) : (
+                <CinemaAnimStudioV88
+                  isEn={isEn}
+                  adLang={adLang}
+                  onSwitchClassic={() => setUseClassicMotionV88(true)}
+                />
+              )}
             </StudioErrorBoundary>
           )}
 

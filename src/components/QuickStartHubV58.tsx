@@ -184,14 +184,14 @@ export default function QuickStartHubV58({
           <div className="flex items-center justify-between">
             <span className="text-base">🎬</span>
             <span className="rounded-full bg-fuchsia-400/25 border border-fuchsia-300/50 px-1.5 py-0.5 text-[8px] font-black text-fuchsia-200">
-              V87 بيكسار • أنمي
+              V88 AI جديد كلياً
             </span>
           </div>
           <div className="text-[11px] font-black text-white mt-0.5">
-            {isEn ? "Animation Empire V87" : "إمبراطورية الأنيميشن V87"}
+            {isEn ? "Animation Empire V87" : "استوديو الأنيميشن AI V88"}
           </div>
           <div className="text-[9px] text-white/65">
-            {isEn ? "Pixar • Kurzgesagt • 8 2.5D Worlds" : "بيكسار • كورتزغيزاغت • 8 عوالم 2.5D"}
+            {isEn ? "Pixar • Kurzgesagt • 8 2.5D Worlds" : "رسم AI 3D لكل جملة + صوت + مؤثرات"}
           </div>
         </button>
 

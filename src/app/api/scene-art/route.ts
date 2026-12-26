@@ -261,9 +261,22 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const frameHint = ratio === "9:16"
+      ? "vertical 9:16 portrait cinematic composition, dramatic focal subject centered in upper-middle frame leaving subtle breathing room at bottom"
+      : "widescreen 16:9 cinematic film still composition";
     let imgPrompt = "";
     if (mode === "whiteboard") {
       imgPrompt = `Pure flat 2D black-ink marker line-art whiteboard vector drawing on a 100% solid pure white #FFFFFF background, crisp uniform black outlines with minimal clean blue or amber marker highlights, VideoScribe educational icon-illustration style, clearly recognizable everyday subject (people, devices, tools, roads, cars, objects), strictly NO abstract splatters, NO brown muddy watercolor blobs, NO background clutter, NO text, NO letters, NO numbers, depicting: ${concept.visual}`;
+    } else if (mode === "pixar3d") {
+      imgPrompt = `Stunning Disney Pixar 3D animated feature film still, ${frameHint}, rich volumetric golden and teal studio lighting, expressive 3D stylized characters and atmospheric environment, Unreal Engine 5 octane render quality, shallow depth of field, vibrant emotional storytelling, strictly NO text, NO letters, NO words, NO watermarks, depicting: ${concept.visual}`;
+    } else if (mode === "anime_cinema") {
+      imgPrompt = `Breathtaking theatrical Japanese anime movie still in Makoto Shinkai and Studio Ghibli style, ${frameHint}, luminous volumetric sunlight rays, crisp cel-shaded artwork, rich dramatic sky and detailed atmospheric scenery, emotional cinema framing, strictly NO text, NO letters, NO subtitles, NO watermarks, depicting: ${concept.visual}`;
+    } else if (mode === "kurzgesagt_art") {
+      imgPrompt = `Masterpiece Kurzgesagt In a Nutshell flat geometric editorial vector art illustration, ${frameHint}, ultra-crisp glowing neon gradients, deep midnight cosmos and vibrant coral/gold/cyan accents, clean iconic visual metaphor, strictly NO text, NO letters, NO numbers, depicting: ${concept.visual}`;
+    } else if (mode === "daheeh_cinema") {
+      imgPrompt = `High-end Netflix documentary and Vox editorial cinematic art illustration, ${frameHint}, moody dark studio atmosphere with dramatic amber and cyan rim lighting, bold surreal visual metaphor, film grain elegance, strictly NO text, NO letters, NO words, depicting: ${concept.visual}`;
+    } else if (mode === "islamic_story") {
+      imgPrompt = `Serene majestic 3D storybook golden-hour cinematic illustration, ${frameHint}, warm glowing lanterns, crescent moon sky, timeless Islamic geometric architecture and peaceful nature atmosphere, soft volumetric light beams, strictly NO text, NO Arabic letters, NO watermarks, depicting: ${concept.visual}`;
     } else if (mode === "engraved4k") {
       imgPrompt = `4K Ultra-HD museum-grade fine intaglio engraved illustration and sculpted bas-relief artwork, intricate gold leaf etching and deep carved obsidian-and-marble relief texture, dramatic chiaroscuro gallery lighting, razor-sharp engraved cross-hatching details, NO text, NO letters, NO words, depicting: ${concept.visual}`;
     } else if (mode === "ultra4k") {
@@ -320,8 +333,9 @@ export async function POST(req: NextRequest) {
     // TIER 2: Free Pollinations.ai AI Image Generator (1280x720 HD/4K style!)
     // ========================================================================
     try {
-      const pollW = ratio === "9:16" ? 640 : is4kDeck ? 1280 : 800;
-      const pollH = ratio === "9:16" ? 640 : is4kDeck ? 720 : 480;
+      const isV88Cinema = mode === "pixar3d" || mode === "anime_cinema" || mode === "kurzgesagt_art" || mode === "daheeh_cinema" || mode === "islamic_story";
+      const pollW = ratio === "9:16" ? (isV88Cinema ? 720 : 640) : (is4kDeck || isV88Cinema) ? 1280 : 800;
+      const pollH = ratio === "9:16" ? (isV88Cinema ? 1280 : 640) : (is4kDeck || isV88Cinema) ? 720 : 480;
       const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(
         imgPrompt
       )}?width=${pollW}&height=${pollH}&nologo=true&seed=${seedNum}`;

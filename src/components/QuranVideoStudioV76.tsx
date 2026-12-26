@@ -40,6 +40,14 @@ import {
   type QuranQualityV80,
   type QuranWeeklyDayV80,
 } from "../lib/quranSupremeV80";
+import {
+  QURAN_30_JUZ_V81,
+  QURANIC_DUAS_V81,
+  QURAN_TRANSLATIONS_V81,
+  saveChannelQuranStyleV81,
+  loadChannelQuranStyleV81,
+  type QuranTransEditionV81,
+} from "../lib/quranGalaxyV81";
 
 type Props = {
   isEn: boolean;
@@ -187,6 +195,10 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
   }>>([]);
   const [showWeeklyPlan, setShowWeeklyPlan] = useState(false);
   const [carouselBusy, setCarouselBusy] = useState(false);
+  const [transEdition, setTransEdition] = useState<QuranTransEditionV81>("en.sahih");
+  const [showJuzNav, setShowJuzNav] = useState(false);
+  const [showDuasBar, setShowDuasBar] = useState(false);
+  const [styleSavedToast, setStyleSavedToast] = useState(false);
   const [customImg, setCustomImg] = useState<HTMLImageElement | null>(null);
   const [customVideo, setCustomVideo] = useState<HTMLVideoElement | null>(null);
 
@@ -267,7 +279,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
     sNum = surahNum,
     fromA = fromAyah,
     toA = toAyah,
-    qId = ayahReciter
+    qId = ayahReciter,
+    transEd: QuranTransEditionV81 = transEdition
   ) => {
     stopPreview();
     setLoadingVerses(true);
@@ -283,6 +296,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           fromAyah: fromA,
           toAyah: toA,
           reciter: qId,
+          transEdition: transEd,
         }),
       });
       const data = await res.json();
@@ -995,6 +1009,59 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
     }
   };
 
+  // V81: Save & Apply User's Signature Channel Style Preset
+  const handleSaveMyStyleV81 = () => {
+    saveChannelQuranStyleV81({
+      backdropId,
+      textStyle,
+      autoMontage,
+      visualizerStyle,
+      colorGrade,
+      frameStyle,
+      textPos,
+      fontScale,
+      cinemaBars,
+    });
+    setStyleSavedToast(true);
+    setTimeout(() => setStyleSavedToast(false), 2200);
+  };
+
+  const handleLoadMyStyleV81 = () => {
+    const saved = loadChannelQuranStyleV81();
+    if (!saved) {
+      setErrorMsg(isEn ? "No saved style yet. Tap Save Style first." : "لم تحفظ ستايل قناتك بعد، اضغط (حفظ ستايلي) أولاً.");
+      return;
+    }
+    setBackdropId(saved.backdropId);
+    setTextStyle(saved.textStyle);
+    setAutoMontage(saved.autoMontage);
+    setVisualizerStyle(saved.visualizerStyle);
+    setColorGrade(saved.colorGrade);
+    setFrameStyle(saved.frameStyle);
+    setTextPos(saved.textPos);
+    setFontScale(saved.fontScale);
+    setCinemaBars(saved.cinemaBars);
+    setErrorMsg("");
+  };
+
+  // V81: 1-Tap Direct Pure Qari Audio MP3 Download
+  const downloadPureQariMp3V81 = () => {
+    let mp3Url = "";
+    if (studioMode === "top100" && selectedTopQari && reciterHasSurah(selectedTopQari, surahNum)) {
+      mp3Url = buildSurahMp3Url(selectedTopQari, surahNum);
+    } else if (verses.length > 0 && verses[previewIdx] && verses[previewIdx].audioUrl) {
+      mp3Url = verses[previewIdx].audioUrl;
+    }
+    if (!mp3Url) return;
+    const proxied = "/api/quran-studio?audioUrl=" + encodeURIComponent(mp3Url);
+    const a = document.createElement("a");
+    a.href = proxied;
+    a.download = `wamda-quran-audio-s${surahNum}.mp3`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
   return (
     <div className="rounded-3xl bg-gradient-to-br from-emerald-950/90 via-slate-950 to-amber-950/65 border border-amber-400/45 p-4 space-y-4 shadow-2xl">
       {/* Header */}
@@ -1003,8 +1070,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           <span>🛡️</span>
           <span>
             {isEn
-              ? "V80 SUPREME TITAN • 6,236-Ayah Search • 100+ Qaris • 1080p HD • 12 BGs • 10 Styles • Zero Music"
-              : "إصدار V80 الخارق • بحث في 6,236 آية • +100 قارئ • 1080p فائق • 12 خلفية و10 خطوط • بدون موسيقى"}
+              ? "V81 GALAXY ULTIMATE • 30 Juz • 12 Duas • 5 Languages • 16 BGs • 12 Styles • 100+ Qaris • Zero Music"
+              : "إصدار V81 المجرة • 30 جزء • 12 دعاء قرآني • 5 لغات عالمية • 16 خلفية و12 خط • +100 قارئ • بدون موسيقى"}
           </span>
         </div>
         <h2 className="text-base font-black text-white flex items-center gap-2">
@@ -1068,17 +1135,53 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           <div className="text-[10.5px] font-black text-emerald-300">
             🔍 {isEn ? "Search All 6,236 Verified Ayahs by Word or Topic:" : "ابحث في المصحف كاملاً (6,236 آية) بأي كلمة أو موضوع:"}
           </div>
-          <button
-            type="button"
-            onClick={() => setShowWeeklyPlan(!showWeeklyPlan)}
-            className={`rounded-full px-2.5 py-0.5 text-[9.5px] font-black border transition ${
-              showWeeklyPlan
-                ? "bg-amber-400 text-slate-950 border-amber-300"
-                : "bg-amber-400/15 text-amber-200 border-amber-400/40"
-            }`}
-          >
-            📅 {isEn ? "7-Day Quran Plan" : "مصنع الأسبوع (7 ريلز)"}
-          </button>
+          <div className="flex flex-wrap gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setShowJuzNav(!showJuzNav);
+                setShowDuasBar(false);
+                setShowWeeklyPlan(false);
+              }}
+              className={`rounded-full px-2 py-0.5 text-[9.5px] font-black border transition ${
+                showJuzNav
+                  ? "bg-emerald-400 text-slate-950 border-emerald-300"
+                  : "bg-emerald-400/15 text-emerald-200 border-emerald-400/40"
+              }`}
+            >
+              📚 {isEn ? "30 Juz" : "الأجزاء الـ30"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowDuasBar(!showDuasBar);
+                setShowJuzNav(false);
+                setShowWeeklyPlan(false);
+              }}
+              className={`rounded-full px-2 py-0.5 text-[9.5px] font-black border transition ${
+                showDuasBar
+                  ? "bg-teal-400 text-slate-950 border-teal-300"
+                  : "bg-teal-400/15 text-teal-200 border-teal-400/40"
+              }`}
+            >
+              🤲 {isEn ? "12 Quran Duas" : "أدعية قرآنية (12)"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowWeeklyPlan(!showWeeklyPlan);
+                setShowJuzNav(false);
+                setShowDuasBar(false);
+              }}
+              className={`rounded-full px-2 py-0.5 text-[9.5px] font-black border transition ${
+                showWeeklyPlan
+                  ? "bg-amber-400 text-slate-950 border-amber-300"
+                  : "bg-amber-400/15 text-amber-200 border-amber-400/40"
+              }`}
+            >
+              📅 {isEn ? "7-Day Plan" : "مصنع الأسبوع"}
+            </button>
+          </div>
         </div>
 
         <div className="flex gap-1.5">
@@ -1136,6 +1239,53 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
                   📖 {m.surahNameAr} • الآية {toArabicIndicDigitsV76(m.numberInSurah)}
                 </div>
                 <div className="text-[10.5px] text-white/90 truncate">{m.text}</div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {showJuzNav && (
+          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1 pt-2 border-t border-white/10 max-h-44 overflow-y-auto">
+            {QURAN_30_JUZ_V81.map((jz) => (
+              <button
+                key={jz.juz}
+                type="button"
+                onClick={() => {
+                  const sMeta = SURAH_LIST_V76[jz.surah - 1] || SURAH_LIST_V76[0];
+                  const endA = Math.min(sMeta.ayahs, jz.ayah + 6);
+                  setSurahNum(jz.surah);
+                  setFromAyah(jz.ayah);
+                  setToAyah(endA);
+                  setShowJuzNav(false);
+                  fetchVerifiedVerses(studioMode, jz.surah, jz.ayah, endA, ayahReciter);
+                }}
+                className="rounded-xl bg-black/50 hover:bg-emerald-500/25 border border-white/10 p-1.5 text-right transition"
+              >
+                <div className="text-[9.5px] font-black text-emerald-300">الجزء {jz.juz}</div>
+                <div className="text-[9px] text-white/85 truncate">{jz.nameAr}</div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {showDuasBar && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 pt-2 border-t border-white/10 max-h-44 overflow-y-auto">
+            {QURANIC_DUAS_V81.map((dua) => (
+              <button
+                key={dua.id}
+                type="button"
+                onClick={() => {
+                  setSurahNum(dua.surah);
+                  setFromAyah(dua.fromAyah);
+                  setToAyah(dua.toAyah);
+                  setShowDuasBar(false);
+                  fetchVerifiedVerses(studioMode, dua.surah, dua.fromAyah, dua.toAyah, ayahReciter);
+                }}
+                className="rounded-xl bg-gradient-to-br from-teal-500/15 to-amber-400/10 border border-teal-400/35 p-2 text-right hover:border-teal-300"
+              >
+                <div className="text-[10px] font-black text-white leading-snug">
+                  {dua.icon} {isEn ? dua.titleEn : dua.titleAr}
+                </div>
               </button>
             ))}
           </div>
@@ -1499,6 +1649,53 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
               <span>{isEn ? bd.en : bd.ar}</span>
             </button>
           ))}
+        </div>
+
+        {/* V81: Global 5-Language Verified Translation + Save/Load Channel Style + Pure MP3 */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10">
+          <span className="text-[9.5px] font-black text-emerald-300">
+            🌍 {isEn ? "Translation:" : "لغة الترجمة:"}
+          </span>
+          {QURAN_TRANSLATIONS_V81.map((tr) => (
+            <button
+              key={tr.id}
+              type="button"
+              onClick={() => {
+                setTransEdition(tr.id);
+                if (subMode === "none" || subMode === "tafsir") setSubMode("both");
+                fetchVerifiedVerses(studioMode, surahNum, fromAyah, toAyah, ayahReciter, tr.id);
+              }}
+              className={`rounded-lg px-2 py-0.5 text-[9.5px] font-bold border ${
+                transEdition === tr.id
+                  ? "bg-emerald-400 text-slate-950 border-emerald-300"
+                  : "bg-black/40 text-white/75 border-white/15"
+              }`}
+            >
+              {tr.flag} {isEn ? tr.en : tr.ar}
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={handleSaveMyStyleV81}
+            className="rounded-lg bg-amber-400/20 border border-amber-400/45 px-2 py-0.5 text-[9.5px] font-black text-amber-200"
+          >
+            {styleSavedToast ? "✅ تم حفظ ستايلي!" : "💾 حفظ ستايل قناتي"}
+          </button>
+          <button
+            type="button"
+            onClick={handleLoadMyStyleV81}
+            className="rounded-lg bg-white/10 border border-white/20 px-2 py-0.5 text-[9.5px] font-bold text-white"
+          >
+            ⚡ تطبيق ستايلي
+          </button>
+          <button
+            type="button"
+            onClick={downloadPureQariMp3V81}
+            className="rounded-lg bg-teal-400/20 border border-teal-400/45 px-2 py-0.5 text-[9.5px] font-black text-teal-200"
+          >
+            🎧 تحميل الصوت MP3
+          </button>
         </div>
       </div>
 

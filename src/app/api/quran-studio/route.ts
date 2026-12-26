@@ -232,9 +232,12 @@ export async function POST(req: NextRequest) {
       Math.min(meta.ayahs, Math.floor(Number(body.toAyah) || (mode === "full_surah" ? meta.ayahs : fromAyah)))
     );
     const toAyah = mode === "full_surah" ? requestedTo : Math.min(requestedTo, fromAyah + 19);
+    const ALLOWED_TRANS = ["en.sahih", "fr.hamidullah", "tr.diyanet", "id.indonesian", "ur.jalandhry"];
+    const reqTrans = String(body.transEdition || "en.sahih");
+    const transEdition = ALLOWED_TRANS.indexOf(reqTrans) !== -1 ? reqTrans : "en.sahih";
 
     if (mode === "full_surah") {
-      const apiUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,ar.muyassar,en.sahih`;
+      const apiUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,ar.muyassar,${transEdition}`;
       const res = await fetch(apiUrl, {
         headers: { "User-Agent": "WamdaQuranStudio/77.0" },
         next: { revalidate: 86400 },
@@ -296,7 +299,7 @@ export async function POST(req: NextRequest) {
       ? String(body.reciter)
       : "ar.alafasy";
 
-    const apiUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,${reciter},ar.muyassar,en.sahih`;
+    const apiUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,${reciter},ar.muyassar,${transEdition}`;
     const res = await fetch(apiUrl, {
       headers: { "User-Agent": "WamdaQuranStudio/77.0" },
       next: { revalidate: 86400 },

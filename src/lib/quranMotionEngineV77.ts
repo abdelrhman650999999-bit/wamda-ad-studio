@@ -3,6 +3,7 @@
 // 100% Pure Canvas2D • ES5-Safe TypeScript • ZERO MUSIC
 
 import { toArabicIndicDigitsV76 } from "./quranCatalogV76";
+import { separateLeadingBasmalahV85 } from "./quranPerfectionV85";
 import {
   resolveMontageBackdropV78,
   type QuranAutoMontageModeV78,
@@ -1218,7 +1219,14 @@ export function renderQuranVerseStageV77(opts: {
     const baseAlpha = fadeIn * fadeOut;
     const verseProg = clamp01(opts.localT / Math.max(1, opts.verseDur));
 
-    const ayahDisplay = `${opts.verseTextUthmani} ﴿${toArabicIndicDigitsV76(opts.verseNumber)}﴾`;
+    // V85: Guarantee Basmalah is NEVER glued to Ayah 1 (Surah 1 Al-Fatihah untouched; Surah 9 untouched)
+    const basmCheck = separateLeadingBasmalahV85(
+      opts.verseTextUthmani,
+      opts.surahNumber || 1,
+      opts.verseNumber
+    );
+    const showSeparatedBasmalah = basmCheck.hasBasmalahHeader;
+    const ayahDisplay = `${basmCheck.cleanText} ﴿${toArabicIndicDigitsV76(opts.verseNumber)}﴾`;
     const maxTextW = W - pad * 3.8;
     const availableH = H * (opts.subText ? 0.39 : 0.54);
 
@@ -1245,7 +1253,8 @@ export function renderQuranVerseStageV77(opts: {
         : opts.subText
         ? H * 0.42
         : H * 0.48;
-    const startY = centerBaseY - blockH / 2 + lineH / 2;
+    const basmOffset = showSeparatedBasmalah ? Math.round(fontSize * 0.85) : 0;
+    const startY = centerBaseY - blockH / 2 + lineH / 2 + basmOffset;
 
     ctx.save();
     const trMode = opts.verseTransition || "rise_up";
@@ -1265,6 +1274,33 @@ export function renderQuranVerseStageV77(opts: {
     ctx.font = `700 ${fontSize}px ${mushafFont}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+
+    // V85: Separated Gilded Basmalah Header Line (NEVER glued to Ayah 1!)
+    if (showSeparatedBasmalah) {
+      const basmFontSz = Math.max(20, Math.round(fontSize * 0.72));
+      const basmY = Math.max(topY + pH / 2 + basmFontSz * 1.15, startY - lineH * 1.15);
+      ctx.save();
+      ctx.font = `700 ${basmFontSz}px ${mushafFont}`;
+      ctx.fillStyle = meta.accent;
+      if (!meta.isLight) {
+        ctx.shadowColor = meta.accent;
+        ctx.shadowBlur = 14;
+      }
+      ctx.fillText("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", W / 2, basmY);
+      ctx.shadowBlur = 0;
+
+      // Delicate golden ornamental divider between Basmalah and Ayah 1
+      const divY = basmY + basmFontSz * 0.78;
+      const divW = Math.min(W * 0.36, 220);
+      ctx.strokeStyle = meta.accent;
+      ctx.globalAlpha = baseAlpha * 0.55;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(W / 2 - divW / 2, divY);
+      ctx.lineTo(W / 2 + divW / 2, divY);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // STYLE 4: Classical Gilded Mushaf Plaque behind text
     if (opts.textStyle === "mushaf_plaque" || opts.textStyle === "royal_diwani_frame") {

@@ -54,8 +54,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V84 HOLY QURAN UNRIVALED CROWN • Zero Music"
-                : "إصدار V84 التاج الملكي (24 خلفية + مؤثرات نورية + انتقالات + تبديل قارئين + 100+ قارئ) • بدون موسيقى"}
+                ? "V85 HOLY QURAN MUSHAF PERFECTION • Zero Music"
+                : "إصدار V85 إتقان المصحف (فصل البسملة + رحابة الحرم + قص مباشر + 24 خلفية + 100+ قارئ) • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">
@@ -138,7 +138,7 @@ export default function QuickStartHubV58({
           <div className="flex items-center justify-between">
             <span className="text-base">🎞️</span>
             <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
-              V84 CROWN
+              V85 PRO+
             </span>
           </div>
           <div className="text-[11px] font-black text-white mt-0.5">

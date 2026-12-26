@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SURAH_LIST_V76, QURAN_QARIS_V76 } from "@/lib/quranCatalogV76";
+import { separateLeadingBasmalahV85 } from "@/lib/quranPerfectionV85";
 
 export const maxDuration = 30;
 
@@ -276,7 +277,7 @@ export async function POST(req: NextRequest) {
         verses.push({
           numberInSurah: numInSurah,
           globalNumber: Number(a.number || 0),
-          textUthmani: String(a.text || "").trim(),
+          textUthmani: separateLeadingBasmalahV85(String(a.text || ""), surahNum, numInSurah).cleanText,
           audioUrl: "",
           tafsirMuyassar: String((tafsirAyahs[i] || {}).text || "").trim(),
           translationEn: String((enAyahs[i] || {}).text || "").trim(),
@@ -358,7 +359,7 @@ export async function POST(req: NextRequest) {
       verses.push({
         numberInSurah: numInSurah,
         globalNumber: Number(a.number || 0),
-        textUthmani: String(a.text || "").trim(),
+        textUthmani: separateLeadingBasmalahV85(String(a.text || ""), surahNum, numInSurah).cleanText,
         audioUrl: primaryAudio || fallbackAudio,
         tafsirMuyassar: String(tafsirItem.text || "").trim(),
         translationEn: String(enItem.text || "").trim(),

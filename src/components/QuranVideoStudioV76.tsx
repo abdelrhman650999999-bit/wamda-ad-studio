@@ -69,6 +69,12 @@ import {
   type QuranAccentOverrideV84,
   type QuranProjectRecordV84,
 } from "../lib/quranCrownV84";
+import {
+  QARI_AUDIO_PROFILES_V85,
+  masterQariAudioBufferV85,
+  formatMmSsV85,
+  type QariAudioProfileV85,
+} from "../lib/quranPerfectionV85";
 
 type Props = {
   isEn: boolean;
@@ -232,6 +238,10 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
   const [compareQariBId, setCompareQariBId] = useState<number>(0);
   const [recentProjects, setRecentProjects] = useState<QuranProjectRecordV84[]>([]);
   const [showHistoryBar, setShowHistoryBar] = useState(false);
+  const [audioProfile, setAudioProfile] = useState<QariAudioProfileV85>("studio_clear");
+  const [exportFps, setExportFps] = useState<25 | 30>(25);
+  const [previewAudioCur, setPreviewAudioCur] = useState(0);
+  const [previewAudioDur, setPreviewAudioDur] = useState(0);
   const [customImg, setCustomImg] = useState<HTMLImageElement | null>(null);
   const [customVideo, setCustomVideo] = useState<HTMLVideoElement | null>(null);
 
@@ -453,11 +463,13 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
       const audio = new Audio(proxied);
       previewAudioRef.current = audio;
       audio.onloadedmetadata = () => {
+        setPreviewAudioDur(isFinite(audio.duration) ? audio.duration : 0);
         if (clipMode === "trim" && clipStartSec > 0 && clipStartSec < audio.duration) {
           audio.currentTime = clipStartSec;
         }
       };
       audio.ontimeupdate = () => {
+        setPreviewAudioCur(audio.currentTime || 0);
         if (clipMode === "trim" && audio.currentTime >= clipEndSec) {
           stopPreview();
         }
@@ -684,14 +696,14 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
         totalDur = Math.max(2.5, cursor + 0.3);
       }
 
-      if (studioVoiceEq && voiceClips.length > 0) {
+      if (audioProfile !== "raw_original" && voiceClips.length > 0) {
         setExportStatus(
           isEn
-            ? "🎙️ Mastering pure Qari vocal clarity (Zero Music)..."
-            : "🎙️ جاري تنقية وتحسين وضوح صوت القارئ (بدون أي موسيقى)..."
+            ? "🎙️ Mastering pure Qari acoustics (Zero Music)..."
+            : "🎙️ جاري معالجة نقاء ورحابة صوت القارئ (بدون أي موسيقى)..."
         );
         for (let vi = 0; vi < voiceClips.length; vi++) {
-          voiceClips[vi].buf = await enhanceQariVoiceBufferV80(voiceClips[vi].buf);
+          voiceClips[vi].buf = await masterQariAudioBufferV85(voiceClips[vi].buf, audioProfile);
         }
       }
 
@@ -799,7 +811,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
         canvas: outCv,
         width: W,
         height: H,
-        fps: 25,
+        fps: exportFps,
         totalDurSec: totalDur,
         renderFrame: renderAtTime,
         voiceClips,
@@ -1237,8 +1249,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           <span>🛡️</span>
           <span>
             {isEn
-              ? "V84 UNRIVALED CROWN • 24 BGs + Overlays • 14 Styles • Transitions • Qari A/B • History • Zero Music"
-              : "إصدار V84 التاج الملكي • 24 خلفية + مؤثرات نورية • 14 خط • انتقالات سينمائية • تبديل قارئين • بدون موسيقى"}
+              ? "V85 MUSHAF PERFECTION • Separated Basmalah • Haram Acoustics • Live Scrubber • 24 BGs • 100+ Qaris"
+              : "إصدار V85 إتقان المصحف • فصل البسملة • رحابة الحرم • شريط قص مباشر • 24 خلفية • +100 قارئ • بدون موسيقى"}
           </span>
         </div>
         <h2 className="text-base font-black text-white flex items-center gap-2">
@@ -1551,6 +1563,14 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
                 {ayahCopied ? "✅ تم النسخ!" : "📋 نسخ النص العثماني"}
               </button>
             </div>
+            {surahNum !== 1 && surahNum !== 9 && verses[0] && verses[0].numberInSurah === 1 && (
+              <div
+                className="text-center text-amber-300 text-sm font-bold py-1.5 border-b border-amber-400/20"
+                style={{ fontFamily: 'Amiri, "Traditional Arabic", serif' }}
+              >
+                بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+              </div>
+            )}
             {verses.slice(0, 40).map((v, idx) => (
               <button
                 key={v.numberInSurah}
@@ -2132,6 +2152,26 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
               </button>
             ))}
           </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[9.5px] font-black text-teal-300">
+              🎙️ {isEn ? "Qari Sound Mastering:" : "معادل صوت القارئ (بدون موسيقى):"}
+            </span>
+            {QARI_AUDIO_PROFILES_V85.map((ap) => (
+              <button
+                key={ap.id}
+                type="button"
+                onClick={() => setAudioProfile(ap.id)}
+                className={`rounded-lg px-2 py-0.5 text-[9.5px] font-bold border ${
+                  audioProfile === ap.id
+                    ? "bg-teal-400 text-slate-950 border-teal-300"
+                    : "bg-black/40 text-white/75 border-white/15"
+                }`}
+              >
+                {ap.icon} {isEn ? ap.en : ap.ar}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -2395,6 +2435,14 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
 
           <button
             type="button"
+            onClick={() => setExportFps(exportFps === 25 ? 30 : 25)}
+            className="rounded-xl px-2 py-1 text-[9.5px] font-black border bg-black/40 text-sky-200 border-sky-400/35"
+          >
+            🎞️ {exportFps}fps
+          </button>
+
+          <button
+            type="button"
             onClick={() => setExportQuality(exportQuality === "720p" ? "1080p" : "720p")}
             className={`rounded-xl px-2.5 py-1 text-[9.5px] font-black border ${
               exportQuality === "1080p"
@@ -2453,6 +2501,54 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           ref={canvasRef}
           className="max-h-[420px] max-w-full rounded-2xl border border-amber-400/35 shadow-2xl"
         />
+
+        {/* V85: Live Interactive Audio Timeline Scrubber + 1-Tap Mark Clip Start/End */}
+        {studioMode === "top100" && previewAudioDur > 0 && (
+          <div className="w-full rounded-2xl bg-black/50 border border-amber-400/30 p-2.5 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px] font-black text-amber-200">
+              <span>🎧 {formatMmSsV85(previewAudioCur)}</span>
+              <span>{isEn ? "Scrub to pick exact favorite moment" : "اسحب الشريط لتحديد أجمل لحظة في التلاوة"}</span>
+              <span>{formatMmSsV85(previewAudioDur)}</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(1, Math.floor(previewAudioDur))}
+              value={Math.floor(previewAudioCur)}
+              onChange={(e) => {
+                const sec = Number(e.target.value) || 0;
+                setPreviewAudioCur(sec);
+                if (previewAudioRef.current) previewAudioRef.current.currentTime = sec;
+              }}
+              className="w-full accent-amber-400"
+            />
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const s = Math.floor(previewAudioCur);
+                  setClipMode("trim");
+                  setClipStartSec(s);
+                  if (clipEndSec <= s + 5) setClipEndSec(Math.min(Math.floor(previewAudioDur), s + 35));
+                }}
+                className="rounded-lg bg-amber-400/20 border border-amber-400/45 px-2.5 py-0.5 text-[9.5px] font-black text-amber-200"
+              >
+                ✂️ {isEn ? "Set Clip Start Here" : "اضبط بداية المقطع هنا"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const e = Math.max(clipStartSec + 5, Math.floor(previewAudioCur));
+                  setClipMode("trim");
+                  setClipEndSec(e);
+                }}
+                className="rounded-lg bg-emerald-400/20 border border-emerald-400/45 px-2.5 py-0.5 text-[9.5px] font-black text-emerald-200"
+              >
+                ✂️ {isEn ? "Set Clip End Here" : "اضبط نهاية المقطع هنا"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {verses.length > 1 && verses.length <= 25 && (
           <div className="flex flex-wrap justify-center gap-1">

@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v65-world-class-anim-motion-pro";
+const CACHE_NAME = "wamda-pro-v66-real-hand-whiteboard-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

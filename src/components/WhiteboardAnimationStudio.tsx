@@ -16,6 +16,7 @@ import {
   DOODLE_OPTIONS,
   drawProgressiveDoodle,
   drawMarkerHand,
+  detectExpressiveDoodleFromText,
 } from "../lib/whiteboardDoodles";
 import {
   ScheduledVoiceClip,
@@ -182,18 +183,7 @@ type WhiteboardScene = {
   photoDataUrl?: string;
 };
 
-const DOODLE_CYCLE: DoodleKey[] = [
-  "personThinking",
-  "clock",
-  "lightbulb",
-  "chartUp",
-  "target",
-  "brain",
-  "rocket",
-  "book",
-  "personSuccess",
-  "trophy",
-];
+const DOODLE_CYCLE: DoodleKey[] = DOODLE_OPTIONS.map((d) => d.id);
 
 const VOICE_LIST = [
   { id: "Charon", ar: "راوي يوتيوب فخم (Charon)", en: "Deep Narrator (Charon)" },
@@ -303,7 +293,7 @@ function buildFallbackBoardScene(chunk: string, idx: number, isEn: boolean): Whi
   const estDur = Math.max(5, Math.round(words.length / 2.3) + 1);
   return {
     id: `wb-${Date.now()}-${idx}`,
-    doodle: DOODLE_CYCLE[idx % DOODLE_CYCLE.length],
+    doodle: detectExpressiveDoodleFromText(chunk, idx),
     title: words.slice(0, 5).join(" "),
     points: [
       words.slice(0, 7).join(" "),
@@ -417,7 +407,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
   const [subtitlesOn, setSubtitlesOn] = useState(true);
   const [transitionStyle, setTransitionStyle] = useState<TransitionStyleKey>("auto");
   const [captionStyle, setCaptionStyle] = useState<CaptionStyleKey>("hormozi");
-  const [boardLayout, setBoardLayout] = useState<BoardLayoutKey>("auto");
+  const [boardLayout, setBoardLayout] = useState<BoardLayoutKey>("classic");
   const [showTalkingAvatar, setShowTalkingAvatar] = useState(true);
   const [showChapterBar, setShowChapterBar] = useState(true);
   const [generatingSceneArt, setGeneratingSceneArt] = useState(false);
@@ -800,7 +790,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
             const doodle: DoodleKey =
               ai.doodle && DOODLE_CYCLE.indexOf(ai.doodle) !== -1
                 ? (ai.doodle as DoodleKey)
-                : DOODLE_CYCLE[gIdx % DOODLE_CYCLE.length];
+                : detectExpressiveDoodleFromText(batch[j], gIdx);
             const mood: WhiteboardMood =
               ai.mood && ["idea", "warning", "success", "focus"].indexOf(ai.mood) !== -1
                 ? (ai.mood as WhiteboardMood)

@@ -44,7 +44,7 @@ Return ONLY valid JSON:
 }
 Rules:
 - Return EXACTLY ${safeChunks.length} items in "scenes" in the same order.
-- Choose the most relevant hand-drawn "doodle" from ONLY: "lightbulb", "clock", "rocket", "brain", "trophy", "personThinking", "personSuccess", "chartUp", "book", "target". Rotate doodles so consecutive scenes feel fresh.
+- Choose the most relevant hand-drawn "doodle" from ONLY: "car", "roadPath", "smartphone", "laptop", "personWorking", "personRunning", "peopleTalking", "teacherBoard", "wrenchGear", "pencilRuler", "camera", "robotAi", "headphones", "microscope", "magnet", "airplane", "ship", "house", "moneyBag", "globe", "heartHealth", "scales", "shield", "lightbulb", "clock", "rocket", "brain", "trophy", "personThinking", "personSuccess", "chartUp", "book", "target". Rotate doodles so consecutive scenes feel fresh.
 - Choose "mood" from: "idea", "warning", "success", "focus".
 - Keep "title", "points", and "callout" super concise and punchy for a clean whiteboard.`
       : `أنت مخرج محترف لفيديوهات الأنيميشن بورد (السبورة البيضاء والرسم باليد بأسلوب VideoScribe وملخصات الكتب وتطوير الذات على يوتيوب).
@@ -68,7 +68,7 @@ ${numbered}
 }
 القواعد:
 - أرجع ${safeChunks.length} مشاهد بالضبط داخل "scenes" بنفس الترتيب.
-- اختر أنسب رسمة يدوية في "doodle" من هذه القائمة فقط: "lightbulb", "clock", "rocket", "brain", "trophy", "personThinking", "personSuccess", "chartUp", "book", "target" مع التنويع بين المشاهد.
+- اختر أنسب رسمة يدوية في "doodle" من هذه القائمة فقط: "car", "roadPath", "smartphone", "laptop", "personWorking", "personRunning", "peopleTalking", "teacherBoard", "wrenchGear", "pencilRuler", "camera", "robotAi", "headphones", "microscope", "magnet", "airplane", "ship", "house", "moneyBag", "globe", "heartHealth", "scales", "shield", "lightbulb", "clock", "rocket", "brain", "trophy", "personThinking", "personSuccess", "chartUp", "book", "target" مع التنويع بين المشاهد.
 - اختر "mood" من: "idea", "warning", "success", "focus".
 - اكتب النصوص باللغة العربية الواضحة المختصرة لتكون مريحة للعين على السبورة.`;
 

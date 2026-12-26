@@ -58,6 +58,17 @@ import {
   formatVerifiedVersesForCopyV83,
   type QuranCameraMotionV83,
 } from "../lib/quranInfinityV83";
+import {
+  QURAN_OVERLAY_EFFECTS_V84,
+  QURAN_TRANSITIONS_V84,
+  QURAN_ACCENT_PALETTES_V84,
+  loadRecentQuranProjectsV84,
+  saveRecentQuranProjectV84,
+  type QuranOverlayEffectV84,
+  type QuranTextTransitionV84,
+  type QuranAccentOverrideV84,
+  type QuranProjectRecordV84,
+} from "../lib/quranCrownV84";
 
 type Props = {
   isEn: boolean;
@@ -215,6 +226,12 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
   const [cameraMotion, setCameraMotion] = useState<QuranCameraMotionV83>("slow_zoom_in");
   const [showMushafReader, setShowMushafReader] = useState(false);
   const [ayahCopied, setAyahCopied] = useState(false);
+  const [overlayEffect, setOverlayEffect] = useState<QuranOverlayEffectV84>("none");
+  const [verseTransition, setVerseTransition] = useState<QuranTextTransitionV84>("rise_up");
+  const [accentOverride, setAccentOverride] = useState<QuranAccentOverrideV84>("auto");
+  const [compareQariBId, setCompareQariBId] = useState<number>(0);
+  const [recentProjects, setRecentProjects] = useState<QuranProjectRecordV84[]>([]);
+  const [showHistoryBar, setShowHistoryBar] = useState(false);
   const [customImg, setCustomImg] = useState<HTMLImageElement | null>(null);
   const [customVideo, setCustomVideo] = useState<HTMLVideoElement | null>(null);
 
@@ -345,6 +362,7 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
   // Initial load: Al-Fatihah (1-7)
   useEffect(() => {
     setFavQariIds(loadFavoriteQariIdsV79());
+    setRecentProjects(loadRecentQuranProjectsV84());
     fetchVerifiedVerses("top100", 1, 1, 7, "ar.alafasy");
     return () => {
       if (previewAudioRef.current) {
@@ -583,6 +601,9 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             cinemaBars,
             customLogoImg,
             cameraMotion,
+            overlayEffect,
+            verseTransition,
+            accentOverride,
           });
         }
       }
@@ -761,6 +782,9 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           cinemaBars,
           customLogoImg,
           cameraMotion,
+          overlayEffect,
+          verseTransition,
+          accentOverride,
         });
       };
 
@@ -789,6 +813,20 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
         setExportedUrl(URL.createObjectURL(fastMp4.blob));
         setExportedExt("mp4");
         setExportProgress(100);
+        setRecentProjects(
+          saveRecentQuranProjectV84({
+            id: `${surahNum}-${fromAyah}-${toAyah}-${Date.now()}`,
+            ts: Date.now(),
+            surah: surahNum,
+            surahNameAr,
+            fromAyah,
+            toAyah,
+            qariNameAr: activeQariDisplayName,
+            backdropId,
+            textStyle,
+            colorGrade,
+          })
+        );
         setExportStatus(
           isEn
             ? "✅ Luxury HD Quran MP4 ready to share!"
@@ -1031,6 +1069,9 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           cinemaBars,
           customLogoImg,
           cameraMotion,
+          overlayEffect,
+          verseTransition,
+          accentOverride,
         });
         const url = cv.toDataURL("image/png");
         const a = document.createElement("a");
@@ -1164,6 +1205,19 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
     setTimeout(() => setAyahCopied(false), 2400);
   };
 
+  // V84: Instant Qari A/B Swap for side-by-side voice comparison
+  const swapQariABV84 = () => {
+    if (!selectedTopQari || topReciters.length < 2) return;
+    const targetId = compareQariBId && compareQariBId !== selectedTopQari.id
+      ? compareQariBId
+      : topReciters[1].id === selectedTopQari.id
+      ? topReciters[0].id
+      : topReciters[1].id;
+    setCompareQariBId(selectedTopQari.id);
+    setSelectedTopQariId(targetId);
+    stopPreview();
+  };
+
   const estDurationSec = (() => {
     if (studioMode === "top100" && clipMode === "trim") {
       return Math.max(5, clipEndSec - clipStartSec);
@@ -1183,8 +1237,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           <span>🛡️</span>
           <span>
             {isEn
-              ? "V83 INFINITY MAX • 24 Living BGs • 14 Styles • Cinema Camera • Mushaf Reader • 100+ Qaris • Zero Music"
-              : "إصدار V83 اللانهائي • 24 خلفية حية • 14 خط • كاميرا سينمائية • مصحف تفاعلي • +100 قارئ • بدون موسيقى"}
+              ? "V84 UNRIVALED CROWN • 24 BGs + Overlays • 14 Styles • Transitions • Qari A/B • History • Zero Music"
+              : "إصدار V84 التاج الملكي • 24 خلفية + مؤثرات نورية • 14 خط • انتقالات سينمائية • تبديل قارئين • بدون موسيقى"}
           </span>
         </div>
         <h2 className="text-base font-black text-white flex items-center gap-2">
@@ -1328,6 +1382,17 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
             >
               🎲 {isEn ? "Daily Inspiration" : "آية اليوم (إلهام فوري)"}
             </button>
+            <button
+              type="button"
+              onClick={() => setShowHistoryBar(!showHistoryBar)}
+              className={`rounded-full px-2 py-0.5 text-[9.5px] font-black border transition ${
+                showHistoryBar
+                  ? "bg-amber-400 text-slate-950 border-amber-300"
+                  : "bg-white/10 text-white/85 border-white/20"
+              }`}
+            >
+              🕘 {isEn ? `History (${recentProjects.length})` : `سجل مشاريعي (${recentProjects.length})`}
+            </button>
           </div>
         </div>
 
@@ -1435,6 +1500,42 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
                 </div>
               </button>
             ))}
+          </div>
+        )}
+
+        {showHistoryBar && (
+          <div className="space-y-1.5 pt-2 border-t border-white/10 max-h-40 overflow-y-auto">
+            {recentProjects.length === 0 ? (
+              <div className="text-[10px] text-white/60 text-center py-2">
+                {isEn ? "Your exported Quran videos will appear here for 1-tap reopen." : "فيديوهاتك القرآنية اللي هتصدرها هتتحفظ هنا تلقائياً عشان تعيد فتحها بضغطة."}
+              </div>
+            ) : (
+              recentProjects.map((pr) => (
+                <button
+                  key={pr.id}
+                  type="button"
+                  onClick={() => {
+                    setSurahNum(pr.surah);
+                    setFromAyah(pr.fromAyah);
+                    setToAyah(pr.toAyah);
+                    setBackdropId(pr.backdropId);
+                    setTextStyle(pr.textStyle);
+                    setColorGrade(pr.colorGrade);
+                    setShowHistoryBar(false);
+                    fetchVerifiedVerses(studioMode, pr.surah, pr.fromAyah, pr.toAyah, ayahReciter);
+                  }}
+                  className="w-full text-right rounded-xl bg-black/50 hover:bg-amber-400/15 border border-white/10 px-2.5 py-1.5 flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <div className="text-[10.5px] font-black text-amber-200">
+                      📖 {pr.surahNameAr} ({pr.fromAyah}-{pr.toAyah})
+                    </div>
+                    <div className="text-[9.5px] text-white/75">🎙️ {pr.qariNameAr}</div>
+                  </div>
+                  <span className="text-[9px] font-black text-emerald-300">إعادة فتح ↩️</span>
+                </button>
+              ))
+            )}
           </div>
         )}
 
@@ -1616,6 +1717,13 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
                   {favQariIds.indexOf(selectedTopQari.id) !== -1
                     ? isEn ? "★ Saved in Favorites" : "★ محفوظ في مفضلتك"
                     : isEn ? "☆ Pin Qari to Favorites" : "☆ أضف القارئ للمفضلة"}
+                </button>
+                <button
+                  type="button"
+                  onClick={swapQariABV84}
+                  className="rounded-full px-2.5 py-0.5 text-[9.5px] font-black bg-sky-500/20 text-sky-200 border border-sky-400/40 active:scale-95"
+                >
+                  ⚡ {isEn ? "Quick Swap Qari (A/B)" : "تبديل سريع بين قارئين (A/B)"}
                 </button>
                 {favRecitersList.map((fr) => (
                   <button
@@ -1961,6 +2069,69 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           >
             {ayahCopied ? "✅ تم نسخ النص!" : "📋 نسخ الآيات والتفسير"}
           </button>
+        </div>
+
+        {/* V84: Ambient Particle Overlay + Verse Transitions + Royal Accent Palettes */}
+        <div className="space-y-1.5 pt-1 border-t border-white/10">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[9.5px] font-black text-amber-200">
+              ✨ {isEn ? "Particle Overlay:" : "مؤثر نوري فوق الفيديو:"}
+            </span>
+            {QURAN_OVERLAY_EFFECTS_V84.map((ov) => (
+              <button
+                key={ov.id}
+                type="button"
+                onClick={() => setOverlayEffect(ov.id)}
+                className={`rounded-lg px-2 py-0.5 text-[9.5px] font-bold border ${
+                  overlayEffect === ov.id
+                    ? "bg-amber-400 text-slate-950 border-amber-300"
+                    : "bg-black/40 text-white/75 border-white/15"
+                }`}
+              >
+                {ov.icon} {isEn ? ov.en : ov.ar}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[9.5px] font-black text-emerald-300">
+              🎬 {isEn ? "Verse Transition:" : "انتقال الآيات:"}
+            </span>
+            {QURAN_TRANSITIONS_V84.map((tr) => (
+              <button
+                key={tr.id}
+                type="button"
+                onClick={() => setVerseTransition(tr.id)}
+                className={`rounded-lg px-2 py-0.5 text-[9.5px] font-bold border ${
+                  verseTransition === tr.id
+                    ? "bg-emerald-400 text-slate-950 border-emerald-300"
+                    : "bg-black/40 text-white/75 border-white/15"
+                }`}
+              >
+                {tr.icon} {isEn ? tr.en : tr.ar}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[9.5px] font-black text-sky-300">
+              👑 {isEn ? "Text Palette:" : "لون الخط والزخرفة:"}
+            </span>
+            {QURAN_ACCENT_PALETTES_V84.map((pal) => (
+              <button
+                key={pal.id}
+                type="button"
+                onClick={() => setAccentOverride(pal.id)}
+                className={`rounded-lg px-2 py-0.5 text-[9.5px] font-bold border ${
+                  accentOverride === pal.id
+                    ? "bg-sky-400 text-slate-950 border-sky-300"
+                    : "bg-black/40 text-white/75 border-white/15"
+                }`}
+              >
+                {pal.icon} {isEn ? pal.en : pal.ar}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

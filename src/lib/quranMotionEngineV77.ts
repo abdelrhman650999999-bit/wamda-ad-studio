@@ -11,6 +11,12 @@ import {
 import type { QuranFrameStyleV79, QuranTextPosV79 } from "./quranProToolsV79";
 import type { QuranColorGradeV80 } from "./quranSupremeV80";
 import type { QuranCameraMotionV83 } from "./quranInfinityV83";
+import {
+  resolveAccentPaletteV84,
+  type QuranOverlayEffectV84,
+  type QuranTextTransitionV84,
+  type QuranAccentOverrideV84,
+} from "./quranCrownV84";
 
 export type QuranBackdropIdV77 =
   | "starry_night"
@@ -1047,6 +1053,9 @@ export function renderQuranVerseStageV77(opts: {
   cinemaBars?: boolean;
   customLogoImg?: HTMLImageElement | null;
   cameraMotion?: QuranCameraMotionV83;
+  overlayEffect?: QuranOverlayEffectV84;
+  verseTransition?: QuranTextTransitionV84;
+  accentOverride?: QuranAccentOverrideV84;
 }): void {
   const { ctx, W, H, globalSec } = opts;
   const effectiveBackdrop = resolveMontageBackdropV78(
@@ -1068,7 +1077,7 @@ export function renderQuranVerseStageV77(opts: {
     ctx.scale(1.07, 1.07);
     ctx.translate(-W / 2, -H / 2);
   }
-  const meta = drawAnimatedQuranBackdropV77(
+  const rawMeta = drawAnimatedQuranBackdropV77(
     ctx,
     W,
     H,
@@ -1078,6 +1087,77 @@ export function renderQuranVerseStageV77(opts: {
     opts.customVideo
   );
   ctx.restore();
+
+  const ovPal = resolveAccentPaletteV84(opts.accentOverride);
+  const meta = ovPal.accent
+    ? {
+        id: rawMeta.id,
+        icon: rawMeta.icon,
+        ar: rawMeta.ar,
+        en: rawMeta.en,
+        accent: ovPal.accent,
+        accentSoft: rawMeta.accentSoft,
+        textPrimary: ovPal.textPrimary || rawMeta.textPrimary,
+        textSub: rawMeta.textSub,
+        isLight: rawMeta.isLight,
+      }
+    : rawMeta;
+
+  // V84: Ambient Particle Overlay Layer (Works over ANY Backdrop OR Uploaded Video/Photo!)
+  const ovEff = opts.overlayEffect || "none";
+  if (ovEff !== "none") {
+    ctx.save();
+    if (ovEff === "gold_dust") {
+      for (let i = 0; i < 36; i++) {
+        const px = ((i * 149 + Math.sin(globalSec * 0.55 + i) * 38) % W + W) % W;
+        const py = ((i * 113 - globalSec * (22 + (i % 4) * 8)) % H + H) % H;
+        ctx.fillStyle = meta.accent;
+        ctx.globalAlpha = 0.22 + 0.34 * Math.abs(Math.sin(globalSec * 1.4 + i));
+        ctx.beginPath();
+        ctx.arc(px, py, 1.5 + (i % 3) * 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (ovEff === "light_beams") {
+      for (let b = 0; b < 4; b++) {
+        const bx = W * (0.15 + b * 0.24) + Math.sin(globalSec * 0.3 + b) * 35;
+        const beam = ctx.createLinearGradient(bx, 0, bx + 90, H * 0.85);
+        beam.addColorStop(0, "rgba(255,248,220,0.16)");
+        beam.addColorStop(1, "rgba(255,248,220,0)");
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(bx - 28, 0);
+        ctx.lineTo(bx + 42, 0);
+        ctx.lineTo(bx + 150, H * 0.88);
+        ctx.lineTo(bx - 10, H * 0.88);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (ovEff === "soft_rain") {
+      ctx.strokeStyle = "#e0f2fe";
+      for (let i = 0; i < 42; i++) {
+        const d = 0.6 + (i % 3) * 0.3;
+        const rx = ((i * 137 - globalSec * 36 * d) % W + W) % W;
+        const ry = ((i * 89 + globalSec * 230 * d) % H + H) % H;
+        ctx.globalAlpha = 0.14 + d * 0.12;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 5 * d, ry + 24 * d);
+        ctx.stroke();
+      }
+    } else if (ovEff === "snow_drift") {
+      for (let i = 0; i < 38; i++) {
+        const sx = ((i * 163 + Math.sin(globalSec * 0.8 + i) * 30) % W + W) % W;
+        const sy = ((i * 97 + globalSec * (28 + (i % 4) * 10)) % H + H) % H;
+        ctx.fillStyle = "#ffffff";
+        ctx.globalAlpha = 0.24 + (i % 3) * 0.2;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 1.4 + (i % 3) * 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
   const isWide = W >= H;
   const isSquare = W === H;
   const mushafFont = 'Amiri, "Traditional Arabic", "Scheherazade New", Georgia, serif';
@@ -1168,6 +1248,18 @@ export function renderQuranVerseStageV77(opts: {
     const startY = centerBaseY - blockH / 2 + lineH / 2;
 
     ctx.save();
+    const trMode = opts.verseTransition || "rise_up";
+    const trP = easeOutCubic(clamp01(opts.localT / 0.65));
+    if (trMode === "rise_up") {
+      ctx.translate(0, (1 - trP) * 24);
+    } else if (trMode === "rtl_slide") {
+      ctx.translate((1 - trP) * 42, 0);
+    } else if (trMode === "zoom_bloom") {
+      const zt = 0.92 + 0.08 * trP;
+      ctx.translate(W / 2, centerBaseY);
+      ctx.scale(zt, zt);
+      ctx.translate(-W / 2, -centerBaseY);
+    }
     ctx.globalAlpha = baseAlpha;
     ctx.direction = "rtl";
     ctx.font = `700 ${fontSize}px ${mushafFont}`;

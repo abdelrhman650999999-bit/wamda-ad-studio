@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v76-holy-quran-cinema-pro";
+const CACHE_NAME = "wamda-pro-v76b-quran-and-v75-hotfix";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

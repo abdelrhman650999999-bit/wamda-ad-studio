@@ -414,6 +414,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
   const [wordsPerScene, setWordsPerScene] = useState(38);
   const [boardKey, setBoardKey] = useState<BoardThemeKey>("whiteboard");
   const [worldPreset, setWorldPreset] = useState<WorldChannelPresetV65>("dahih_aj");
+  const [v75Flags, setV75Flags] = useState<V75AnimTitanFlags>(DEFAULT_V75_FLAGS);
   const [ratio, setRatio] = useState<"16:9" | "9:16">("16:9");
   const [showHand, setShowHand] = useState(true);
   const [preferVectorDoodles, setPreferVectorDoodles] = useState(true);

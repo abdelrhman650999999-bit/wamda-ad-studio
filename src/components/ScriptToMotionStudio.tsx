@@ -470,6 +470,8 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
   const [wordsPerScene, setWordsPerScene] = useState<number>(42);
   const [themeKey, setThemeKey] = useState<ChannelThemeKey>("kurzgesagt");
   const [worldPreset, setWorldPreset] = useState<WorldChannelPresetV65>("kurzgesagt");
+  const [v75Flags, setV75Flags] = useState<V75AnimTitanFlags>(DEFAULT_V75_FLAGS);
+  const v75EnvelopesRef = useRef<Record<number, Float32Array>>({});
   const [ratio, setRatio] = useState<"16:9" | "9:16">("16:9");
   const [channelHandle, setChannelHandle] = useState("@MyMotionChannel");
 

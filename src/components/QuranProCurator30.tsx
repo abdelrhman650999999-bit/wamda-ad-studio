@@ -1,4 +1,5 @@
 "use client";
+import WamdaQuranStudio40 from "./WamdaQuranStudio40";
 import React, { useState } from "react";
 import { triggerHaptic } from "./WamdaDesignSystem30";
 
@@ -157,6 +158,13 @@ export default function QuranProCurator30({
           );
         })}
       </div>
+
+      <WamdaQuranStudio40
+        isEn={isEn}
+        activeSurahName={activeSurahName}
+        fromAyah={fromAyah}
+        toAyah={toAyah}
+      />
     </div>
   );
 }

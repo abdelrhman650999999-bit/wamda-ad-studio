@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-3.0-phase12-titan";
+const CACHE_NAME = "wamda-3.0-phase13-vault";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

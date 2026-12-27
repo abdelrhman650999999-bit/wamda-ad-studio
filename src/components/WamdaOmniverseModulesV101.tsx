@@ -1,4 +1,5 @@
 "use client";
+import { triggerHaptic } from "./WamdaDesignSystem30";
 import React, { useState } from "react";
 import {
   IconSparkles,
@@ -325,7 +326,7 @@ export function CompetitorCrackerProV101({
             </div>
           </div>
           <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-400/15 border border-cyan-400/30 text-cyan-300">
-            SPY PRO
+            SPY 3.0 PRO
           </span>
         </div>
 
@@ -348,6 +349,33 @@ export function CompetitorCrackerProV101({
             className="w-full max-h-60 object-contain rounded-2xl border border-white/10 bg-black/60"
           />
         )}
+
+        {/* Phase 13: 4 Quick Counter-Attack Angle Chips */}
+        <div className="space-y-1.5">
+          <div className="text-[10px] font-black text-cyan-200/80">
+            ⚡ زوايا الهجوم المضاد السريعة (اضغط لتعبئة عرضك المضاد):
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {[
+              { label: "🛡️ ضمان استبدال فوري", text: "ضمان استبدال فوري + المعاينة قبل الدفع + شحن أسرع" },
+              { label: "⚡ تسليم أسرع 2x", text: "توصيل خلال 24 ساعة مع دعم مباشر على واتساب" },
+              { label: "🎁 هدية + خصم حصري", text: "خصم 30% اليوم فقط + هدية مجانية مع كل طلب" },
+              { label: "⭐ جودة أعلى بسعر أذكى", text: "خامة أصلية مضمونة بتقييم 4.9/5 وبسعر أقل من السوق" },
+            ].map((ang) => (
+              <button
+                key={ang.label}
+                type="button"
+                onClick={() => {
+                  triggerHaptic("success");
+                  setCompOffer(ang.text);
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-400/25 text-[10px] font-black text-cyan-100 text-start wamda-press truncate"
+              >
+                {ang.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="space-y-2">
           <input
@@ -593,6 +621,36 @@ export function CampaignVaultProV101<T extends VaultCampaignLike>({
     URL.revokeObjectURL(url);
   };
 
+  const exportAllCsv = () => {
+    if (!vault.length || typeof document === "undefined") return;
+    triggerHaptic("success");
+    const esc = (s: string) => `"${String(s || "").replace(/"/g, '""').replace(/?
+/g, " ")}"`;
+    const header = ["#", "المنتج", "المنصة", "التاريخ", "العرض", "التقييم", "العنوان", "نص الإعلان"].join(",");
+    const rows = vault.map((c, idx) => {
+      const v0 = c.result?.variants?.[0];
+      return [
+        idx + 1,
+        esc(c.productName),
+        esc(c.platform),
+        esc(c.createdAt),
+        esc(c.offer),
+        `${v0?.score || 94}%`,
+        esc(v0?.title || ""),
+        esc(v0?.body || ""),
+      ].join(",");
+    });
+    const csvContent = "﻿" + [header, ...rows].join("
+");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `wamda-campaigns-${vault.length}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <section className="max-w-xl mx-auto p-4 space-y-4">
       {/* Header + Export */}
@@ -607,14 +665,23 @@ export function CampaignVaultProV101<T extends VaultCampaignLike>({
           </div>
         </div>
         {vault.length > 0 && (
-          <button
-            type="button"
-            onClick={exportAllBackup}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/12 text-[11px] font-bold text-amber-300 transition active:scale-95"
-          >
-            <IconDownload className="w-3.5 h-3.5" />
-            <span>تصدير الكل</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={exportAllCsv}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[10.5px] font-black text-emerald-200 wamda-press"
+            >
+              <span>📊 CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={exportAllBackup}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/12 text-[10.5px] font-bold text-amber-300 wamda-press"
+            >
+              <IconDownload className="w-3.5 h-3.5" />
+              <span>TXT</span>
+            </button>
+          </div>
         )}
       </div>
 

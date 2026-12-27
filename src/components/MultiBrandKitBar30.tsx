@@ -1,4 +1,5 @@
 "use client";
+import WamdaWorkspaceGov40 from "./WamdaWorkspaceGov40";
 import React, { useState, useEffect } from "react";
 import { triggerHaptic } from "./WamdaDesignSystem30";
 import {
@@ -134,6 +135,7 @@ export default function MultiBrandKitBar30({
           );
         })}
       </div>
+          <WamdaWorkspaceGov40 isEn={isEn} currentName={currentName} currentOffer={currentOffer} />
     </div>
   );
 }

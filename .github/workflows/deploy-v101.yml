@@ -1,0 +1,30 @@
+name: Deploy V101 Omniverse
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    env:
+      GIT_AUTHOR_NAME: abdelrhman650999999-bit
+      GIT_AUTHOR_EMAIL: abdelrhman650999999@gmail.com
+      GIT_COMMITTER_NAME: abdelrhman650999999-bit
+      GIT_COMMITTER_EMAIL: abdelrhman650999999@gmail.com
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract V101 Patch
+        run: |
+          ZIP=$(ls wamda-v101-omniverse-patch*.zip 2>/dev/null | head -n 1)
+          if [ -z "$ZIP" ]; then
+            exit 0
+          fi
+          unzip -o "$ZIP"
+          rm -f "$ZIP"
+          rm -f src/components/HeroFaceSceneStudioV98.tsx src/components/ScriptToMovieFactoryV99.tsx
+          rm -rf src/app/api/face-scene-v98 src/app/api/script-to-movie-v99
+          git add -A
+          git commit -m "Upgrade Wamda Ad Studio to V101 Omniverse Pro"
+          git push

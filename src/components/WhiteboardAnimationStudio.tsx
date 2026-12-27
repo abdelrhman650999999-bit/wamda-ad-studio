@@ -22,6 +22,13 @@ import {
   reorderScene50,
 } from "../lib/whiteboardTimeline50";
 import {
+  TemplateCategory50,
+  WB_TEMPLATE_CATEGORIES_50,
+  WB_TEMPLATES_50,
+  WbTemplate50,
+  cloneTemplateProject50,
+} from "../lib/whiteboardTemplates50";
+import {
   AspectMode50,
   BOARD_SURFACES_50,
   BoardSurface50,
@@ -70,6 +77,8 @@ export default function WhiteboardAnimationStudio({
   const lastTickRef = useRef(0);
   const [undoStack, setUndoStack] = useState<WbProject50[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [tplCategory, setTplCategory] = useState<TemplateCategory50>("all");
 
   const pushUndo = (snapshot: WbProject50) => {
     setUndoStack((prev) => [...prev.slice(-9), snapshot]);
@@ -176,6 +185,22 @@ export default function WhiteboardAnimationStudio({
     setConfirmReset(false);
     flash(isEn ? "Project reset to default!" : "تمت إعادة ضبط المشروع للبداية!");
   };
+
+  const applyTemplateBlueprint = (tpl: WbTemplate50) => {
+    pushUndo(project);
+    setIsPlaying(false);
+    const nextProj = cloneTemplateProject50(tpl, project.brandTag);
+    setProject(nextProj);
+    setActiveSceneIdx(0);
+    setProgress(0.85);
+    setShowTemplates(false);
+    flash(isEn ? `Applied template: ${tpl.en}` : `تم تطبيق قالب: ${tpl.ar} (${nextProj.scenes.length} مشاهد)`);
+  };
+
+  const filteredTemplates =
+    tplCategory === "all"
+      ? WB_TEMPLATES_50
+      : WB_TEMPLATES_50.filter((t) => t.category === tplCategory);
 
   const totalDurationSec = getTotalDurationSec50(project.scenes);
   const timelineSegments = computeTimelineSegments50(project.scenes);
@@ -377,7 +402,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 8/13
+              WHITEBOARD PRO 5.0 • حزمة 9/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -445,6 +470,64 @@ export default function WhiteboardAnimationStudio({
       {/* STEP 1: SCENES */}
       {step === "scenes" && currentScene && (
         <div className="space-y-2.5">
+          {/* Pack 9 (Phases 41–45): 12 1-Tap Ready Video Blueprints */}
+          <div className="rounded-2xl bg-gradient-to-r from-indigo-500/15 via-cyan-500/10 to-amber-500/15 border border-cyan-400/30 p-2.5 space-y-2">
+            <button
+              type="button"
+              onClick={() => setShowTemplates((v) => !v)}
+              className="w-full flex items-center justify-between gap-2 text-start"
+            >
+              <span className="text-[11px] font-black text-cyan-200">
+                📚 {isEn ? "12 Ready Video Blueprints (1-Tap)" : "مكتبة القوالب الجاهزة بضغطة واحدة (12 قالب)"}
+              </span>
+              <span className="px-2 py-0.5 rounded-lg bg-cyan-400/20 text-cyan-100 text-[10px] font-black">
+                {showTemplates ? (isEn ? "Hide ▲" : "إخفاء ▲") : isEn ? "Browse ▼" : "تصفح ▼"}
+              </span>
+            </button>
+
+            {showTemplates && (
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                  {WB_TEMPLATE_CATEGORIES_50.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setTplCategory(cat.id)}
+                      className={`shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-black border ${
+                        tplCategory === cat.id
+                          ? "bg-amber-400 text-slate-950 border-amber-300"
+                          : "bg-black/45 text-white/75 border-white/15"
+                      }`}
+                    >
+                      {isEn ? cat.en : cat.ar}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-60 overflow-y-auto pe-0.5">
+                  {filteredTemplates.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => applyTemplateBlueprint(tpl)}
+                      className="rounded-xl bg-black/55 hover:bg-cyan-500/15 border border-white/15 hover:border-cyan-300/60 p-2 text-start transition space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[11px] font-black text-white">
+                          {tpl.emoji} {isEn ? tpl.en : tpl.ar}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-white/10 text-[9.5px] font-black text-amber-200">
+                          {tpl.project.aspect} • {tpl.project.scenes.length}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-white/65 leading-snug">
+                        {isEn ? tpl.descEn : tpl.descAr}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {project.scenes.map((sc, idx) => (
               <button

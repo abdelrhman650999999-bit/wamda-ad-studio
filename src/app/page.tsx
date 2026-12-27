@@ -1,4 +1,5 @@
 "use client";
+import WamdaCloudVaultSheet30 from "../components/WamdaCloudVaultSheet30";
 import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import WamdaProSuiteV100 from "../components/WamdaProSuiteV100";
@@ -113,6 +114,7 @@ export default function Home() {
   const [studioTheme, setStudioTheme] = useState<WamdaThemeId>("gold");
   const [cmdOpen, setCmdOpen] = useState(false);
   const [themeSheetOpen, setThemeSheetOpen] = useState(false);
+  const [cloudSheetOpen, setCloudSheetOpen] = useState(false);
   const [uiToast, setUiToast] = useState<string | null>(null);
   const uiToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -463,9 +465,9 @@ export default function Home() {
 
     try {
       const cfg = JSON.parse(localStorage.getItem("wamda_pay_cfg") || "{}");
-      if (cfg.wa && cfg.wa !== "201098872363") setOwnerWhatsApp(cfg.wa);
-      if (cfg.vf && cfg.vf !== "01098872363") setOwnerVodafone(cfg.vf);
-      if (cfg.ip && cfg.ip !== "01098872363") setOwnerInstaPay(cfg.ip);
+      if (cfg.wa && cfg.wa !== "201000000000") setOwnerWhatsApp(cfg.wa);
+      if (cfg.vf && cfg.vf !== "01000000000") setOwnerVodafone(cfg.vf);
+      if (cfg.ip && cfg.ip !== "wamda@instapay") setOwnerInstaPay(cfg.ip);
       if (cfg.payLink) setOwnerPayLink(cfg.payLink);
     } catch {}
     fetch("/api/license", {
@@ -4357,6 +4359,19 @@ ${tags}`;
             </button>
             <button
               type="button"
+              onClick={() => {
+                triggerHaptic("tap");
+                setCloudSheetOpen(true);
+              }}
+              title={isEn ? "Cloud Backup & Sync" : "النسخ الاحتياطي ونقل البيانات"}
+              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-sky-300 flex items-center justify-center wamda-press"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" className="w-4 h-4">
+                <path d="M6.5 19h11a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.7 8.4 4 4 0 0 0 6.5 19Z" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <button
+              type="button"
               onClick={cycleStudioTheme}
               title={isEn ? "Appearance & Themes" : "المظهر والألوان"}
               className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-amber-300 flex items-center justify-center wamda-press"
@@ -7725,6 +7740,12 @@ ${tags}`;
         currentTheme={studioTheme}
         onSelectTheme={applyStudioTheme}
         onClose={() => setThemeSheetOpen(false)}
+      />
+      <WamdaCloudVaultSheet30
+        open={cloudSheetOpen}
+        isEn={isEn}
+        onClose={() => setCloudSheetOpen(false)}
+        onToast={(msg) => flashUiToast(msg)}
       />
     </main>
   );

@@ -1,6 +1,11 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import {
+  estimateSceneDurationSec50,
+  getAudioDurationFromUrl50,
+  playPenScratchTick50,
+} from "../lib/whiteboardAudio50";
+import {
   AVATAR_POSES_50,
   AvatarPose50,
   CalloutStyle50,
@@ -41,6 +46,13 @@ export default function WhiteboardAnimationStudio({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
+  const [voiceDuration, setVoiceDuration] = useState(0);
+  const [recording, setRecording] = useState(false);
+  const [penSfxOn, setPenSfxOn] = useState(true);
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const mediaRecRef = useRef<MediaRecorder | null>(null);
+  const lastTickRef = useRef(0);
 
   // Phase 5: Auto-load & persist project locally
   useEffect(() => {
@@ -127,6 +139,10 @@ export default function WhiteboardAnimationStudio({
       const p = Math.min(1, (now - sceneStart) / durMs);
       setProgress(p);
       renderWhiteboardFrame50(ctx, canvas.width, canvas.height, project, curIdx, p);
+      if (penSfxOn && p < 0.85 && now - lastTickRef.current > 180) {
+        lastTickRef.current = now;
+        playPenScratchTick50(project.surface === "chalkboard");
+      }
 
       if (p >= 1) {
         if (curIdx + 1 < project.scenes.length) {
@@ -147,6 +163,74 @@ export default function WhiteboardAnimationStudio({
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, [isPlaying, project, safeIdx, progress, step]);
+
+  // Pack 4: Voiceover Mic Record, Upload & Auto-Sync Duration
+  const toggleMicRecord = async () => {
+    if (recording && mediaRecRef.current) {
+      mediaRecRef.current.stop();
+      setRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      const chunks: BlobPart[] = [];
+      rec.ondataavailable = (e) => {
+        if (e.data.size > 0) chunks.push(e.data);
+      };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunks, { type: "audio/webm" });
+        const url = URL.createObjectURL(blob);
+        const dur = await getAudioDurationFromUrl50(url);
+        setVoiceUrl(url);
+        setVoiceDuration(dur);
+        if (dur > 1 && project.scenes.length > 0) {
+          const perScene = Math.max(2, Math.round(dur / project.scenes.length));
+          setProject((prev) => ({
+            ...prev,
+            scenes: prev.scenes.map((sc) => ({ ...sc, durationSec: perScene })),
+          }));
+        }
+        flash(isEn ? `Voice recorded & synced (${dur.toFixed(1)}s)!` : `تم تسجيل صوتك ومزامنة المشاهد (${dur.toFixed(1)}ث)!`);
+      };
+      mediaRecRef.current = rec;
+      rec.start();
+      setRecording(true);
+      flash(isEn ? "Recording voiceover... tap again to stop" : "جاري تسجيل صوتك... اضغط مرة أخرى للإيقاف");
+    } catch {
+      flash(isEn ? "Microphone permission denied" : "يرجى السماح بصلاحية الميكروفون للتسجيل");
+    }
+  };
+
+  const handleVoiceUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const dur = await getAudioDurationFromUrl50(url);
+    setVoiceUrl(url);
+    setVoiceDuration(dur);
+    if (dur > 1 && project.scenes.length > 0) {
+      const perScene = Math.max(2, Math.round(dur / project.scenes.length));
+      setProject((prev) => ({
+        ...prev,
+        scenes: prev.scenes.map((sc) => ({ ...sc, durationSec: perScene })),
+      }));
+    }
+    flash(isEn ? `Voiceover uploaded & synced (${dur.toFixed(1)}s)!` : `تم رفع الصوت ومزامنة المشاهد (${dur.toFixed(1)}ث)!`);
+    e.target.value = "";
+  };
+
+  const autoSyncFromTextPace = () => {
+    setProject((prev) => ({
+      ...prev,
+      scenes: prev.scenes.map((sc) => ({
+        ...sc,
+        durationSec: estimateSceneDurationSec50(sc.title, sc.subtitle),
+      })),
+    }));
+    flash(isEn ? "Scene timings auto-synced to speaking pace!" : "تم ضبط مدة كل مشهد تلقائياً حسب سرعة القراءة!");
+  };
 
   const handleSketchUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -191,7 +275,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 3/13
+              WHITEBOARD PRO 5.0 • حزمة 4/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -420,6 +504,55 @@ export default function WhiteboardAnimationStudio({
       {/* STEP 2: BOARD SURFACE & HAND STYLE */}
       {step === "board" && (
         <div className="space-y-3">
+          {/* Pack 4: Human Voiceover Sync & Zero-Music Pen SFX */}
+          <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap text-[10.5px]">
+              <span className="font-black text-emerald-300">
+                🎙️ {isEn ? "Human Voice Sync (Zero Music)" : "مزامنة الصوت البشري (صفر موسيقى)"}
+              </span>
+              {voiceDuration > 0 && (
+                <span className="text-amber-200 font-bold">
+                  {isEn ? `Voice: ${voiceDuration.toFixed(1)}s` : `مدة الصوت: ${voiceDuration.toFixed(1)}ث`}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <button
+                type="button"
+                onClick={toggleMicRecord}
+                className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border ${
+                  recording
+                    ? "bg-rose-500 text-white border-rose-400 animate-pulse"
+                    : "bg-emerald-500/20 text-emerald-100 border-emerald-400/40"
+                }`}
+              >
+                {recording ? (isEn ? "⏹ Stop Mic" : "⏹ إيقاف التسجيل") : isEn ? "🎙️ Record Voice" : "🎙️ سجّل صوتك"}
+              </button>
+              <label className="text-center py-1.5 px-2 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-100 text-[10.5px] font-black cursor-pointer">
+                📂 {isEn ? "Upload Audio" : "رفع ملف صوت"}
+                <input type="file" accept="audio/*" onChange={handleVoiceUpload} className="hidden" />
+              </label>
+              <button
+                type="button"
+                onClick={autoSyncFromTextPace}
+                className="py-1.5 px-2 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-100 text-[10.5px] font-black"
+              >
+                ⏱️ {isEn ? "Auto-Sync Pace" : "ضبط التوقيت"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPenSfxOn((v) => !v)}
+                className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border ${
+                  penSfxOn
+                    ? "bg-cyan-500/25 border-cyan-400 text-cyan-100"
+                    : "bg-black/40 border-white/15 text-white/60"
+                }`}
+              >
+                {penSfxOn ? (isEn ? "✍️ Pen SFX: ON" : "✍️ صوت القلم: شغال") : isEn ? "✍️ Pen SFX: OFF" : "✍️ صوت القلم: صامت"}
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-2">
             {(Object.keys(BOARD_SURFACES_50) as BoardSurface50[]).map((k) => (
               <button
@@ -571,9 +704,20 @@ export default function WhiteboardAnimationStudio({
               onClick={() => {
                 if (isPlaying) {
                   setIsPlaying(false);
+                  if (voiceAudioRef.current) {
+                    voiceAudioRef.current.pause();
+                    voiceAudioRef.current.currentTime = 0;
+                  }
                 } else {
+                  setActiveSceneIdx(0);
                   setProgress(0);
                   setIsPlaying(true);
+                  if (voiceUrl) {
+                    if (!voiceAudioRef.current) voiceAudioRef.current = new Audio();
+                    voiceAudioRef.current.src = voiceUrl;
+                    voiceAudioRef.current.currentTime = 0;
+                    voiceAudioRef.current.play().catch(() => {});
+                  }
                 }
               }}
               className="py-2.5 rounded-xl bg-cyan-400 text-slate-950 text-xs font-black"

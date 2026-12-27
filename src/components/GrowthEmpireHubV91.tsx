@@ -250,7 +250,7 @@ ${refLink}`;
     };
     const msg = `السلام عليكم، أريد الاشتراك في ${planNames[selectedPlan]} في تطبيق ومضة ستوديو PRO.
 كود جهازي: ${devId}
-سأقوم بالتحويل عبر فودافون كاش / إنستاباي الآن.`;
+سأقوم بالتحويل عبر فودافون كاش (01098872363) الآن.`;
     window.open(`https://wa.me/${OWNER_WA}?text=${encodeURIComponent(msg)}`, "_blank");
   };
 

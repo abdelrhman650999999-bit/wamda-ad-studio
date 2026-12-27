@@ -1,4 +1,5 @@
 "use client";
+import WamdaMonetizePro30 from "../components/WamdaMonetizePro30";
 import MultiBrandKitBar30 from "../components/MultiBrandKitBar30";
 import WamdaCloudVaultSheet30 from "../components/WamdaCloudVaultSheet30";
 import React, { useState, useRef, useEffect } from "react";
@@ -4819,7 +4820,7 @@ ${tags}`;
               >
                 {plan.id === "lifetime"
                   ? "👑 امتلك باقة مدى الحياة الآن (دفعة واحدة)"
-                  : "اشترك الآن (إنستاباي / فودافون كاش)"}
+                  : "اشترك الآن (فودافون كاش)"}
               </button>
             </div>
           ))}
@@ -4839,19 +4840,6 @@ ${tags}`;
                 </button>
               </div>
               <div className="space-y-2 text-xs bg-black/40 p-3 rounded-xl border border-white/10">
-                <div className="flex items-center justify-between gap-2">
-                  <p>
-                    <b>إنستاباي (InstaPay):</b>{" "}
-                    <span dir="ltr" className="text-cyan-300 font-bold">{ownerInstaPay}</span>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => navigator.clipboard?.writeText(ownerInstaPay)}
-                    className="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-[10px] font-bold shrink-0"
-                  >
-                    نسخ
-                  </button>
-                </div>
                 <div className="flex items-center justify-between gap-2">
                   <p>
                     <b>فودافون كاش:</b>{" "}
@@ -4893,6 +4881,20 @@ ${tags}`;
               </a>
             </div>
           )}
+
+          <WamdaMonetizePro30
+            currency={currency}
+            vodafoneNumber={ownerVodafone}
+            whatsappNumber={ownerWhatsApp}
+            selectedPlanName={checkoutPlan?.name}
+            selectedPlanPrice={
+              checkoutPlan
+                ? currency === "EGP"
+                  ? checkoutPlan.egp
+                  : checkoutPlan.usd
+                : undefined
+            }
+          />
 
           <PricingTrustFooterV101 />
 

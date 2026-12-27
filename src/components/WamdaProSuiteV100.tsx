@@ -366,7 +366,7 @@ export default function WamdaProSuiteV100({ isEn, isPro, onApplyTemplate, onOpen
                 {isEn ? "Unlock Unlimited Pro Campaigns" : "افتح ومضة PRO بلا حدود"}
               </div>
               <div className="text-[10.5px] text-white/60 truncate">
-                {isEn ? "Instant activation via Vodafone Cash / InstaPay" : "تفعيل فوري فودافون كاش أو إنستاباي: 01098872363"}
+                {isEn ? "Instant activation via Vodafone Cash only: 01098872363" : "تفعيل فوري فودافون كاش فقط: 01098872363"}
               </div>
             </div>
           </div>

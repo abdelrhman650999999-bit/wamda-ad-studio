@@ -624,8 +624,7 @@ export function CampaignVaultProV101<T extends VaultCampaignLike>({
   const exportAllCsv = () => {
     if (!vault.length || typeof document === "undefined") return;
     triggerHaptic("success");
-    const esc = (s: string) => `"${String(s || "").replace(/"/g, '""').replace(/?
-/g, " ")}"`;
+    const esc = (s: string) => `"${String(s || "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
     const header = ["#", "المنتج", "المنصة", "التاريخ", "العرض", "التقييم", "العنوان", "نص الإعلان"].join(",");
     const rows = vault.map((c, idx) => {
       const v0 = c.result?.variants?.[0];
@@ -640,13 +639,12 @@ export function CampaignVaultProV101<T extends VaultCampaignLike>({
         esc(v0?.body || ""),
       ].join(",");
     });
-    const csvContent = "﻿" + [header, ...rows].join("
-");
+    const csvContent = "\uFEFF" + [header, ...rows].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `wamda-campaigns-${vault.length}.csv`;
+    a.download = `wamda-campaigns-vault-${Date.now()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

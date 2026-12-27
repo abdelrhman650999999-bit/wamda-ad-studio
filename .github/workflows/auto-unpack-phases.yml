@@ -1,0 +1,25 @@
+name: Auto Unpack Wamda Phases
+on:
+  push:
+    branches: [ main ]
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    env:
+      GIT_AUTHOR_NAME: abdelrhman650999999-bit
+      GIT_AUTHOR_EMAIL: abdelrhman650999999@gmail.com
+      GIT_COMMITTER_NAME: abdelrhman650999999-bit
+      GIT_COMMITTER_EMAIL: abdelrhman650999999@gmail.com
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack Latest Phase Zip
+        run: |
+          ZIP=$(ls wamda-phase*.zip 2>/dev/null | head -n 1)
+          if [ -z "$ZIP" ]; then exit 0; fi
+          unzip -o "$ZIP"
+          rm -f "$ZIP"
+          git add -A
+          git commit -m "Apply Wamda 3.0 Phase Update"
+          git push

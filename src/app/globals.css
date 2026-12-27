@@ -2,63 +2,102 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   WAMDA 3.0 DESIGN SYSTEM — OBSIDIAN VELVET + LIQUID GOLD
+   Phase 2: Native App Tactile Feel & Multi-Layer Surface Depth
+   ============================================================ */
+
 :root {
   color-scheme: dark;
   --wamda-bg: #05060a;
-  --wamda-surface: rgba(255, 255, 255, 0.04);
-  --wamda-border: rgba(255, 255, 255, 0.09);
-  --wamda-accent-a: rgba(245, 158, 11, 0.14);
-  --wamda-accent-b: rgba(124, 58, 237, 0.16);
+  --wamda-surface: rgba(255, 255, 255, 0.042);
+  --wamda-surface-elevated: rgba(16, 18, 28, 0.86);
+  --wamda-border: rgba(255, 255, 255, 0.095);
+  --wamda-border-strong: rgba(251, 191, 36, 0.34);
+  --wamda-accent-a: rgba(245, 158, 11, 0.16);
+  --wamda-accent-b: rgba(124, 58, 237, 0.17);
+  --wamda-accent-c: rgba(251, 191, 36, 0.08);
+  --wamda-glow: rgba(245, 158, 11, 0.36);
+  --wamda-accent-text: #fcd34d;
+  --wamda-accent-solid: #f59e0b;
 }
 
 html[data-theme="violet"] {
-  --wamda-bg: #06050e;
-  --wamda-accent-a: rgba(139, 92, 246, 0.22);
-  --wamda-accent-b: rgba(56, 189, 248, 0.12);
+  --wamda-bg: #06050f;
+  --wamda-surface-elevated: rgba(18, 14, 34, 0.88);
+  --wamda-border-strong: rgba(167, 139, 250, 0.38);
+  --wamda-accent-a: rgba(139, 92, 246, 0.24);
+  --wamda-accent-b: rgba(56, 189, 248, 0.14);
+  --wamda-accent-c: rgba(192, 132, 252, 0.09);
+  --wamda-glow: rgba(139, 92, 246, 0.4);
+  --wamda-accent-text: #c4b5fd;
+  --wamda-accent-solid: #8b5cf6;
 }
 
 html[data-theme="emerald"] {
-  --wamda-bg: #040909;
-  --wamda-accent-a: rgba(16, 185, 129, 0.18);
-  --wamda-accent-b: rgba(245, 158, 11, 0.1);
+  --wamda-bg: #040a0a;
+  --wamda-surface-elevated: rgba(10, 24, 22, 0.88);
+  --wamda-border-strong: rgba(52, 211, 153, 0.38);
+  --wamda-accent-a: rgba(16, 185, 129, 0.2);
+  --wamda-accent-b: rgba(245, 158, 11, 0.11);
+  --wamda-accent-c: rgba(16, 185, 129, 0.08);
+  --wamda-glow: rgba(16, 185, 129, 0.36);
+  --wamda-accent-text: #6ee7b7;
+  --wamda-accent-solid: #10b981;
 }
 
 html[data-theme="minimal"] {
   --wamda-bg: #050507;
-  --wamda-accent-a: rgba(255, 255, 255, 0.04);
-  --wamda-accent-b: rgba(255, 255, 255, 0.02);
+  --wamda-surface-elevated: rgba(16, 16, 20, 0.9);
+  --wamda-border-strong: rgba(255, 255, 255, 0.24);
+  --wamda-accent-a: rgba(255, 255, 255, 0.045);
+  --wamda-accent-b: rgba(255, 255, 255, 0.025);
+  --wamda-accent-c: rgba(255, 255, 255, 0.02);
+  --wamda-glow: rgba(255, 255, 255, 0.16);
+  --wamda-accent-text: #f8fafc;
+  --wamda-accent-solid: #e2e8f0;
 }
 
 html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
 }
 
 body {
   background-color: var(--wamda-bg);
   background-image:
-    radial-gradient(ellipse 80% 42% at 50% -8%, var(--wamda-accent-b), transparent 62%),
-    radial-gradient(ellipse 65% 36% at 85% 6%, var(--wamda-accent-a), transparent 56%);
+    radial-gradient(ellipse 85% 44% at 50% -10%, var(--wamda-accent-b), transparent 64%),
+    radial-gradient(ellipse 68% 38% at 88% 8%, var(--wamda-accent-a), transparent 58%),
+    radial-gradient(ellipse 60% 34% at 12% 92%, var(--wamda-accent-c), transparent 62%);
   background-attachment: fixed;
   color: #f8fafc;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "kern" 1, "liga" 1;
 }
 
-.glass-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%);
+/* Multi-layered VisionOS / Obsidian Glass Surface */
+.glass-card,
+.wamda-glass-3 {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.062) 0%,
+    rgba(255, 255, 255, 0.022) 100%
+  );
   border: 1px solid var(--wamda-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 20px 50px -24px rgba(0, 0, 0, 0.92);
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 22px 54px -26px rgba(0, 0, 0, 0.94);
   backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
 }
 
 .titanium-glow {
   box-shadow:
-    0 0 0 1px rgba(251, 191, 36, 0.38),
-    0 14px 36px -12px rgba(245, 158, 11, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    0 0 0 1px var(--wamda-border-strong),
+    0 14px 36px -12px var(--wamda-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .titan-border-glow {
@@ -67,19 +106,89 @@ body {
     0 18px 42px -20px rgba(0, 0, 0, 0.9);
 }
 
+/* Native App Spring Press Feel */
+.wamda-press {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms ease;
+}
+.wamda-press:active {
+  transform: scale(0.962);
+}
+
+/* Floating Glass Bottom Dock 3.0 */
+.wamda-dock-3 {
+  background: linear-gradient(
+    180deg,
+    rgba(13, 15, 24, 0.86) 0%,
+    rgba(6, 7, 12, 0.96) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 20px 50px -10px rgba(0, 0, 0, 0.96),
+    0 0 28px -12px var(--wamda-glow);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+}
+
+/* Liquid Gold Primary CTA */
+.wamda-gold-btn {
+  background: linear-gradient(135deg, #fde68a 0%, #f59e0b 52%, #d97706 100%);
+  color: #090b10;
+  box-shadow:
+    0 10px 28px -10px rgba(245, 158, 11, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* Skeleton Shimmer 3.0 */
+@keyframes wamdaShimmer {
+  0% { background-position: -220% 0; }
+  100% { background-position: 220% 0; }
+}
+.wamda-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.03) 25%,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0.03) 75%
+  );
+  background-size: 220% 100%;
+  animation: wamdaShimmer 1.6s ease-in-out infinite;
+}
+
 @keyframes sheenMove {
   0% { transform: translateX(-140%) skewX(-20deg); }
   100% { transform: translateX(240%) skewX(-20deg); }
 }
 
 @keyframes floatSpark {
-  0%, 100% { transform: translateY(0px) scale(1); opacity: 0.7; }
+  0%, 100% { transform: translateY(0px) scale(1); opacity: 0.72; }
   50% { transform: translateY(-5px) scale(1.1); opacity: 1; }
 }
 
 @keyframes pulseRingV71 {
   0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
   50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+}
+
+@keyframes wamdaToastIn {
+  from { opacity: 0; transform: translate(-50%, -14px) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes wamdaSheetUp {
+  from { opacity: 0; transform: translateY(22px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.wamda-toast-enter {
+  animation: wamdaToastIn 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wamda-sheet-enter {
+  animation: wamdaSheetUp 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .pro-sheen {
@@ -105,10 +214,12 @@ body {
   animation: pulseRingV71 2.2s ease-in-out infinite;
 }
 
-.no-scrollbar::-webkit-scrollbar {
+.no-scrollbar::-webkit-scrollbar,
+.wamda-no-scrollbar::-webkit-scrollbar {
   display: none;
 }
-.no-scrollbar {
+.no-scrollbar,
+.wamda-no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
@@ -125,8 +236,7 @@ body {
   border-radius: 999px;
 }
 
-
-/* === V101 OMNIVERSE SURFACE HARMONIZER (ALL 13 SUB-STUDIOS + 5 TABS) === */
+/* === SURFACE HARMONIZER & FOCUS RING === */
 main section {
   animation: wamdaFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -134,17 +244,26 @@ main section {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+.wamda-genesis-enter {
+  animation: wamdaFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 input, textarea, select {
   transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
 }
 input:focus, textarea:focus, select:focus {
-  border-color: rgba(251, 191, 36, 0.55) !important;
-  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.12);
+  border-color: var(--wamda-border-strong) !important;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.14);
 }
 button {
   -webkit-tap-highlight-color: transparent;
 }
 
-.wamda-no-scrollbar::-webkit-scrollbar { display: none; }
-.wamda-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-.wamda-genesis-enter { animation: wamdaFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+/* Battery-Saver / Reduced Motion Mode */
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

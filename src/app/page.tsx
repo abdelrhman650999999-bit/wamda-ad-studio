@@ -3,59 +3,15 @@ import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import WamdaProSuiteV100 from "../components/WamdaProSuiteV100";
 import WamdaGenesis20 from "../components/WamdaGenesis20";
-import {
-  ProLabCommandBarV101,
-  CompetitorCrackerProV101,
-  CampaignVaultProV101,
-  PricingConversionHeaderV101,
-  PricingTrustFooterV101,
-} from "../components/WamdaOmniverseModulesV101";
-import {
-  WamdaBrandLogo,
-  IconSparkles,
-  IconLayers,
-  IconRadar,
-  IconFolderVault,
-  IconCrown,
-  IconFilm,
-  IconClapper,
-  IconPenBoard,
-  IconImageCover,
-  IconScript,
-  IconTvPlay,
-  IconBolt,
-  IconCube3D,
-  IconPalette,
-  IconPortrait,
-  IconBookOpen,
-  IconPresentation,
-  IconMegaphone,
-} from "../components/WamdaIcons";
-
-const StudioLazyFallback = () => (
-  <div className="rounded-3xl bg-white/[0.03] border border-white/[0.08] p-8 text-center animate-pulse my-4 flex flex-col items-center justify-center gap-2">
-    <WamdaBrandLogo className="w-10 h-10 opacity-85" />
-    <div className="text-sm font-black text-white">جاري تجهيز الاستوديو...</div>
-    <div className="text-[11px] text-white/45">Wamda Studio PRO</div>
-  </div>
-);
-
-const LuxuryPortraitStudio = dynamic(() => import("../components/LuxuryPortraitStudio"), { ssr: false, loading: StudioLazyFallback });
-const MotionGraphicsStudio = dynamic(() => import("../components/MotionGraphicsStudio"), { ssr: false, loading: StudioLazyFallback });
-const CinemaMontageStudio = dynamic(() => import("../components/CinemaMontageStudio"), { ssr: false, loading: StudioLazyFallback });
-const TitanPowerSuite = dynamic(() => import("../components/TitanPowerSuite"), { ssr: false, loading: StudioLazyFallback });
-const LongFormVideoStudio = dynamic(() => import("../components/LongFormVideoStudio"), { ssr: false, loading: StudioLazyFallback });
-const ScriptToMotionStudio = dynamic(() => import("../components/ScriptToMotionStudio"), { ssr: false, loading: StudioLazyFallback });
-const CinemaAnimStudioV88 = dynamic(() => import("../components/CinemaAnimStudioV88"), { ssr: false, loading: StudioLazyFallback });
-const VideoCoverTitleStudio = dynamic(() => import("../components/VideoCoverTitleStudio"), { ssr: false, loading: StudioLazyFallback });
-const WhiteboardAnimationStudio = dynamic(() => import("../components/WhiteboardAnimationStudio"), { ssr: false, loading: StudioLazyFallback });
-const AutoPilotEpisodeStudio = dynamic(() => import("../components/AutoPilotEpisodeStudio"), { ssr: false, loading: StudioLazyFallback });
-const QuranVideoStudioV76 = dynamic(() => import("../components/QuranVideoStudioV76"), { ssr: false, loading: StudioLazyFallback });
-const ProductAdReelStudio = dynamic(() => import("../components/ProductAdReelStudio"), { ssr: false, loading: StudioLazyFallback });
-const DocsSlidesExamStudio = dynamic(() => import("../components/DocsSlidesExamStudio"), { ssr: false, loading: StudioLazyFallback });
-
-const QuickStartHubV58 = dynamic(() => import("../components/QuickStartHubV58"), { ssr: false });
 import StudioErrorBoundary from "../components/StudioErrorBoundary";
+import {
+  WamdaCommandPalette30,
+  WamdaThemePickerSheet30,
+  WamdaToastBanner30,
+  WamdaStudioSkeleton30,
+  triggerHaptic,
+  WamdaThemeId,
+} from "../components/WamdaDesignSystem30";
 import {
   Variant,
   ScriptLine,
@@ -101,6 +57,52 @@ import {
   stripForSpeech,
   wrapLines,
 } from "../lib/wamdaCoreConfig";
+import {
+  ProLabCommandBarV101,
+  CompetitorCrackerProV101,
+  CampaignVaultProV101,
+  PricingConversionHeaderV101,
+  PricingTrustFooterV101,
+} from "../components/WamdaOmniverseModulesV101";
+import {
+  WamdaBrandLogo,
+  IconSparkles,
+  IconLayers,
+  IconRadar,
+  IconFolderVault,
+  IconCrown,
+  IconFilm,
+  IconClapper,
+  IconPenBoard,
+  IconImageCover,
+  IconScript,
+  IconTvPlay,
+  IconBolt,
+  IconCube3D,
+  IconPalette,
+  IconPortrait,
+  IconBookOpen,
+  IconPresentation,
+  IconMegaphone,
+} from "../components/WamdaIcons";
+
+const StudioLazyFallback = () => <WamdaStudioSkeleton30 />;
+
+const LuxuryPortraitStudio = dynamic(() => import("../components/LuxuryPortraitStudio"), { ssr: false, loading: StudioLazyFallback });
+const MotionGraphicsStudio = dynamic(() => import("../components/MotionGraphicsStudio"), { ssr: false, loading: StudioLazyFallback });
+const CinemaMontageStudio = dynamic(() => import("../components/CinemaMontageStudio"), { ssr: false, loading: StudioLazyFallback });
+const TitanPowerSuite = dynamic(() => import("../components/TitanPowerSuite"), { ssr: false, loading: StudioLazyFallback });
+const LongFormVideoStudio = dynamic(() => import("../components/LongFormVideoStudio"), { ssr: false, loading: StudioLazyFallback });
+const ScriptToMotionStudio = dynamic(() => import("../components/ScriptToMotionStudio"), { ssr: false, loading: StudioLazyFallback });
+const CinemaAnimStudioV88 = dynamic(() => import("../components/CinemaAnimStudioV88"), { ssr: false, loading: StudioLazyFallback });
+const VideoCoverTitleStudio = dynamic(() => import("../components/VideoCoverTitleStudio"), { ssr: false, loading: StudioLazyFallback });
+const WhiteboardAnimationStudio = dynamic(() => import("../components/WhiteboardAnimationStudio"), { ssr: false, loading: StudioLazyFallback });
+const AutoPilotEpisodeStudio = dynamic(() => import("../components/AutoPilotEpisodeStudio"), { ssr: false, loading: StudioLazyFallback });
+const QuranVideoStudioV76 = dynamic(() => import("../components/QuranVideoStudioV76"), { ssr: false, loading: StudioLazyFallback });
+const ProductAdReelStudio = dynamic(() => import("../components/ProductAdReelStudio"), { ssr: false, loading: StudioLazyFallback });
+const DocsSlidesExamStudio = dynamic(() => import("../components/DocsSlidesExamStudio"), { ssr: false, loading: StudioLazyFallback });
+
+const QuickStartHubV58 = dynamic(() => import("../components/QuickStartHubV58"), { ssr: false });
 
 export default function Home() {
   const [tab, setTab] = useState<TabKey>("studio");
@@ -108,10 +110,19 @@ export default function Home() {
   // Main Studio state
   const [productName, setProductName] = useState("تطبيق أكاديمية الاستماع الأمريكي");
   const [offer, setOffer] = useState("خصم 50% — اشتراك Pro بـ 100 بدلاً من 200");
-  const [studioTheme, setStudioTheme] = useState<"gold" | "violet" | "emerald" | "minimal">("gold");
-  const cycleStudioTheme = () => {
-    const order: Array<"gold" | "violet" | "emerald" | "minimal"> = ["gold", "violet", "emerald", "minimal"];
-    const next = order[(order.indexOf(studioTheme) + 1) % order.length];
+  const [studioTheme, setStudioTheme] = useState<WamdaThemeId>("gold");
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [themeSheetOpen, setThemeSheetOpen] = useState(false);
+  const [uiToast, setUiToast] = useState<string | null>(null);
+  const uiToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flashUiToast = (msg: string) => {
+    setUiToast(msg);
+    if (uiToastTimerRef.current) clearTimeout(uiToastTimerRef.current);
+    uiToastTimerRef.current = setTimeout(() => setUiToast(null), 2400);
+  };
+
+  const applyStudioTheme = (next: WamdaThemeId) => {
     setStudioTheme(next);
     if (typeof document !== "undefined") {
       document.documentElement.dataset.theme = next;
@@ -119,6 +130,18 @@ export default function Home() {
     try {
       localStorage.setItem("wamda_theme_v100", next);
     } catch {}
+    const labels: Record<WamdaThemeId, string> = {
+      gold: "تم تفعيل الثيم الذهبي الملكي ✨",
+      violet: "تم تفعيل الثيم البنفسجي الكوني ✨",
+      emerald: "تم تفعيل الثيم الزمردي الهادئ ✨",
+      minimal: "تم تفعيل الثيم الأسود الصافي ✨",
+    };
+    flashUiToast(labels[next]);
+  };
+
+  const cycleStudioTheme = () => {
+    triggerHaptic("tap");
+    setThemeSheetOpen(true);
   };
   useEffect(() => {
     try {
@@ -440,9 +463,9 @@ export default function Home() {
 
     try {
       const cfg = JSON.parse(localStorage.getItem("wamda_pay_cfg") || "{}");
-      if (cfg.wa && cfg.wa !== "201098872363") setOwnerWhatsApp(cfg.wa);
-      if (cfg.vf && cfg.vf !== "01098872363") setOwnerVodafone(cfg.vf);
-      if (cfg.ip && cfg.ip !== "01098872363") setOwnerInstaPay(cfg.ip);
+      if (cfg.wa && cfg.wa !== "201000000000") setOwnerWhatsApp(cfg.wa);
+      if (cfg.vf && cfg.vf !== "01000000000") setOwnerVodafone(cfg.vf);
+      if (cfg.ip && cfg.ip !== "wamda@instapay") setOwnerInstaPay(cfg.ip);
       if (cfg.payLink) setOwnerPayLink(cfg.payLink);
     } catch {}
     fetch("/api/license", {
@@ -4320,9 +4343,23 @@ ${tags}`;
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                triggerHaptic("tap");
+                setCmdOpen(true);
+              }}
+              title={isEn ? "Quick Jump to Studio" : "البحث السريع في الاستوديوهات"}
+              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white/80 hover:text-amber-300 flex items-center justify-center wamda-press"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-4 h-4">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+              </svg>
+            </button>
+            <button
+              type="button"
               onClick={cycleStudioTheme}
-              title={isEn ? "Switch Studio Theme" : "تغيير ثيم الألوان"}
-              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-amber-300 flex items-center justify-center active:scale-95 transition"
+              title={isEn ? "Appearance & Themes" : "المظهر والألوان"}
+              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-amber-300 flex items-center justify-center wamda-press"
             >
               <IconPalette className="w-4 h-4" />
             </button>
@@ -7627,9 +7664,9 @@ ${tags}`;
         </section>
       )}
 
-      {/* V100 NATIVE APP-STORE FLOATING BOTTOM DOCK */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-[#05060a]/92 border-t border-white/[0.09] shadow-[0_-12px_36px_-12px_rgba(0,0,0,0.95)] px-2.5 py-2">
-        <div className="max-w-xl mx-auto grid grid-cols-5 gap-1">
+      {/* WAMDA 3.0 FLOATING NATIVE GLASS DOCK */}
+      <nav className="fixed bottom-2 inset-x-2.5 z-30 pointer-events-none pb-[env(safe-area-inset-bottom)]">
+        <div className="max-w-xl mx-auto wamda-dock-3 rounded-3xl p-1.5 grid grid-cols-5 gap-1 pointer-events-auto">
           {[
             { id: "studio", Icon: IconSparkles, label: isEn ? "Studio" : "الاستوديو" },
             { id: "photoshoot", Icon: IconLayers, label: isEn ? "Pro Lab" : "أدوات PRO" },
@@ -7643,13 +7680,19 @@ ${tags}`;
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id as TabKey)}
-                className={`relative py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
+                onClick={() => {
+                  triggerHaptic("tap");
+                  setTab(item.id as TabKey);
+                }}
+                className={`relative py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 wamda-press ${
                   active
-                    ? "bg-white/[0.09] text-amber-300 border border-amber-400/30 shadow-inner"
+                    ? "bg-gradient-to-b from-amber-400/18 to-amber-500/5 text-amber-300 border border-amber-400/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
                     : "text-white/50 hover:text-white/85 border border-transparent"
                 }`}
               >
+                {active && (
+                  <span className="absolute top-0.5 w-6 h-[2.5px] rounded-full bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.9)]" />
+                )}
                 <IconComp className="w-[18px] h-[18px]" />
                 <span className="text-[10px] font-bold truncate max-w-full leading-none">{item.label}</span>
               </button>
@@ -7657,6 +7700,32 @@ ${tags}`;
           })}
         </div>
       </nav>
+
+      <WamdaToastBanner30 message={uiToast} />
+      <WamdaCommandPalette30
+        open={cmdOpen}
+        isEn={isEn}
+        onClose={() => setCmdOpen(false)}
+        onNavigate={(targetTab, targetSub, label) => {
+          setTab(targetTab as TabKey);
+          if (targetSub) {
+            setPhotoStudioTab(targetSub);
+          }
+          if (label) {
+            flashUiToast(isEn ? `Opened ${label}` : `تم فتح ${label}`);
+          }
+          if (typeof window !== "undefined") {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        }}
+      />
+      <WamdaThemePickerSheet30
+        open={themeSheetOpen}
+        isEn={isEn}
+        currentTheme={studioTheme}
+        onSelectTheme={applyStudioTheme}
+        onClose={() => setThemeSheetOpen(false)}
+      />
     </main>
   );
 }

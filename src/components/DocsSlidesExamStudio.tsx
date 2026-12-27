@@ -1,4 +1,5 @@
 "use client";
+import DocsSlidesPro30 from "./DocsSlidesPro30";
 import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
 import {
@@ -794,7 +795,7 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
           <h3 className="text-sm font-black text-white">
             {isEn
               ? "📚 PowerPoint • PDF • Infographic • Exam Auto-Grader"
-              : "📚 استوديو العروض والـ PDF والإنفوجرافيك والامتحانات PRO"}
+              : "📚 استوديو العروض والـ PDF والإنفوجرافيك والامتحانات 3.0 PRO"}
           </h3>
           <p className="text-[10px] text-indigo-200/80">
             {isEn
@@ -802,6 +803,17 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
               : "صمّم عروض بوربوينت (.pptx) حقيقية، ملفات PDF فاخرة، إنفوجرافيك HD، وامتحانات بتصحيح تلقائي وشهادة"}
           </p>
         </div>
+
+        <DocsSlidesPro30
+          isEn={isEn}
+          activeMode={mode}
+          onApplyBlueprint={(bp) => {
+            setMode(bp.mode);
+            setTopic(isEn ? bp.topicEn : bp.topicAr);
+            setItemCount(bp.count);
+            setErrorMsg("");
+          }}
+        />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           {[

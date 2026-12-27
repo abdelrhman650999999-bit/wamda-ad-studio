@@ -1,4 +1,5 @@
 "use client";
+import WamdaZeroMusicFx40 from "./WamdaZeroMusicFx40";
 import React, { useState, useMemo } from "react";
 import { triggerHaptic } from "./WamdaDesignSystem30";
 import type { MontageClip, TimedCaption, MontageRatioKey, CaptionStyleKey } from "./CinemaMontageStudio";
@@ -437,6 +438,15 @@ export default function MontageProEngine30({
           )}
         </div>
       )}
+
+      <WamdaZeroMusicFx40
+        isEn={isEn}
+        ratio={ratio}
+        totalDuration={totalDuration}
+        onInjectCaptions={onInjectCaptions}
+        onFastPaceClips={onFastPaceClips}
+        onNotify={onNotify}
+      />
     </div>
   );
 }

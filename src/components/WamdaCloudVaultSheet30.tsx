@@ -1,4 +1,5 @@
 "use client";
+import WamdaAgencyCloud40 from "./WamdaAgencyCloud40";
 import React, { useState, useEffect } from "react";
 import { triggerHaptic } from "./WamdaDesignSystem30";
 import {
@@ -77,7 +78,7 @@ export default function WamdaCloudVaultSheet30({
       <div
         dir={isEn ? "ltr" : "rtl"}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl bg-[#0b0d15] border border-white/15 shadow-[0_28px_80px_-14px_rgba(0,0,0,0.98)] p-4 space-y-4 wamda-sheet-enter"
+        className="w-full max-w-md rounded-3xl bg-[#0b0d15] border border-white/15 shadow-[0_28px_80px_-14px_rgba(0,0,0,0.98)] p-4 space-y-4 wamda-sheet-enter max-h-[88vh] overflow-y-auto"
       >
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -142,6 +143,8 @@ export default function WamdaCloudVaultSheet30({
             />
           </label>
         </div>
+
+        <WamdaAgencyCloud40 isEn={isEn} />
 
         {statusMsg && (
           <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/35 px-3 py-2 text-[11px] font-bold text-emerald-200 text-center">

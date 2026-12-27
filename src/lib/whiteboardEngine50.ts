@@ -8,6 +8,7 @@ import {
   getAvatarPaths50,
   getExtraDoodlePaths50,
 } from "./whiteboardAssets50";
+import { ChartMode50, drawAnimatedChart50 } from "./whiteboardCharts50";
 
 export type AspectMode50 = "9:16" | "16:9";
 export type BoardSurface50 = "whiteboard" | "chalkboard" | "blueprint" | "kraft";
@@ -31,6 +32,8 @@ export interface WbScene50 {
   callout?: CalloutStyle50;
   sketchDataUrl?: string;
   badgeText?: string;
+  chartMode?: ChartMode50;
+  chartData?: string;
   durationSec: number;
 }
 
@@ -454,9 +457,10 @@ export function renderWhiteboardFrame50(
 
   // 2. Smooth Eased Progressive Vector Doodle (0.00 -> 0.46)
   const drawPhase = easeInOutCubic(Math.min(1, rawProgress / 0.46));
-  const useSketch = Boolean(scene.sketchDataUrl);
+  const useChart = Boolean(scene.chartMode && scene.chartMode !== "none");
+  const useSketch = !useChart && Boolean(scene.sketchDataUrl);
   const useAvatar = !useSketch && scene.avatarPose && scene.avatarPose !== "none";
-  const paths = useSketch
+  const paths = useChart || useSketch
     ? []
     : useAvatar
     ? getAvatarPaths50(scene.avatarPose as AvatarPose50, doodleCx, doodleCy, doodleR)
@@ -474,6 +478,28 @@ export function renderWhiteboardFrame50(
       const tip = drawPolylineProgress(ctx, paths[i], localP, wobble, i + sceneIdx * 7);
       if (localP < 1) penTip = tip;
     }
+  }
+
+  if (useChart && scene.chartMode) {
+    const cFont =
+      project.fontStyle === "amiri"
+        ? "Amiri, serif"
+        : project.fontStyle === "system"
+        ? "system-ui, sans-serif"
+        : "Cairo, sans-serif";
+    const cTip = drawAnimatedChart50(
+      ctx,
+      scene.chartMode,
+      scene.chartData,
+      doodleCx,
+      doodleCy,
+      doodleR,
+      drawPhase,
+      inkColor,
+      surf.ink,
+      cFont
+    );
+    if (cTip && drawPhase < 1) penTip = cTip;
   }
 
   if (useSketch && scene.sketchDataUrl) {

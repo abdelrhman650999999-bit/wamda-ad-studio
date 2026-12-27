@@ -11,6 +11,7 @@ import {
   CalloutStyle50,
   convertImageToSketchDataUrl50,
 } from "../lib/whiteboardAssets50";
+import { ChartMode50 } from "../lib/whiteboardCharts50";
 import {
   AspectMode50,
   BOARD_SURFACES_50,
@@ -280,7 +281,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 6/13
+              WHITEBOARD PRO 5.0 • حزمة 7/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -489,6 +490,56 @@ export default function WhiteboardAnimationStudio({
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Pack 7: Animated Infographic Charts & Timelines */}
+          <div className="space-y-1.5 rounded-2xl bg-white/[0.03] border border-white/10 p-2.5">
+            <div className="text-[10.5px] font-black text-cyan-200">
+              {isEn ? "Animated Infographic / Chart (Optional):" : "رسم بياني / إنفوجرافيك متحرك للمشهد (اختياري):"}
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
+              {(
+                [
+                  ["none", isEn ? "Icon" : "أيقونة"],
+                  ["bars", isEn ? "📊 Bars" : "📊 أعمدة"],
+                  ["ring", isEn ? "⭕ KPI %" : "⭕ دائرة %"],
+                  ["compare", isEn ? "⚖️ Before/After" : "⚖️ قبل/بعد"],
+                  ["steps", isEn ? "🪜 3 Steps" : "🪜 3 خطوات"],
+                ] as [ChartMode50, string][]
+              ).map(([cm, lbl]) => (
+                <button
+                  key={cm}
+                  type="button"
+                  onClick={() =>
+                    updateScene({
+                      chartMode: cm,
+                      chartData:
+                        currentScene.chartData ||
+                        (cm === "ring"
+                          ? isEn ? "Goal:90" : "الإنجاز:90"
+                          : cm === "steps"
+                          ? isEn ? "Plan:30, Build:65, Launch:100" : "تخطيط:30, تنفيذ:65, إطلاق:100"
+                          : isEn ? "Before:30, After:92" : "قبل:30, بعد:92"),
+                    })
+                  }
+                  className={`py-1.5 px-1 rounded-lg text-[10px] font-black border ${
+                    (currentScene.chartMode || "none") === cm
+                      ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                      : "bg-black/45 text-white/80 border-white/15"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            {currentScene.chartMode && currentScene.chartMode !== "none" && (
+              <input
+                value={currentScene.chartData || ""}
+                onChange={(e) => updateScene({ chartData: e.target.value })}
+                placeholder={isEn ? "Format: Label:Value, Label:Value" : "الصيغة: قبل:30, بعد:92"}
+                className="w-full rounded-lg bg-black/55 border border-white/15 px-2.5 py-1.5 text-[11px] text-emerald-200"
+              />
+            )}
           </div>
 
           <div className="flex justify-between gap-2">

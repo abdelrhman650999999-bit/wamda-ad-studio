@@ -1,4 +1,5 @@
 "use client";
+import WamdaMotionTimeline40 from "./WamdaMotionTimeline40";
 
 import React, { useMemo, useState } from "react";
 
@@ -162,7 +163,7 @@ export default function WamdaWhiteboardHyper40({
       >
         <div>
           <p className="text-[11px] font-black text-amber-200">
-            ✏️ محرك السبورة والموشن 4.0 (المراحل 31–35)
+            ✏️ محرك السبورة والموشن 4.0 (المراحل 31–40 — المسار الرابع 100%)
           </p>
           <p className="text-[10px] text-white/60">
             أيقونات رسم • شخصيات توضيحية • رسوم بيانية PNG • مزامنة صوتية
@@ -314,6 +315,12 @@ export default function WamdaWhiteboardHyper40({
               {toast}
             </div>
           )}
+
+          <WamdaMotionTimeline40
+            isEn={isEn}
+            scriptText={scriptText}
+            onUpdateScript={onUpdateScript}
+          />
         </div>
       )}
     </div>

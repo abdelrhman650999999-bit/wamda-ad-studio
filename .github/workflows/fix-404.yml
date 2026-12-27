@@ -1,0 +1,25 @@
+name: Fix 404 Gemini Models
+on:
+  push:
+    branches: [ main ]
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    env:
+      GIT_AUTHOR_NAME: abdelrhman650999999-bit
+      GIT_AUTHOR_EMAIL: abdelrhman650999999@gmail.com
+      GIT_COMMITTER_NAME: abdelrhman650999999-bit
+      GIT_COMMITTER_EMAIL: abdelrhman650999999@gmail.com
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply 404 Hotfix
+        run: |
+          ZIP=$(ls wamda-fix-404*.zip 2>/dev/null | head -n 1)
+          if [ -z "$ZIP" ]; then exit 0; fi
+          unzip -o "$ZIP"
+          rm -f "$ZIP"
+          git add -A
+          git commit -m "Fix Status 404 by upgrading to Gemini 3.5/3.8 Flash models"
+          git push

@@ -93,6 +93,10 @@ export default function WhiteboardAnimationStudio({
   const lastTickRef = useRef(0);
   const playStartIdxRef = useRef(0);
   const playStartProgressRef = useRef(0);
+  const projectRef = useRef(project);
+  projectRef.current = project;
+  const penSfxRef = useRef(penSfxOn);
+  penSfxRef.current = penSfxOn;
   const [undoStack, setUndoStack] = useState<WbProject50[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -375,8 +379,9 @@ export default function WhiteboardAnimationStudio({
       playStartIdxRef.current = 0;
       playStartProgressRef.current = 0;
       setActiveSceneIdx(0);
-      setProgress(0.85);
+      setProgress(0);
       setStep("preview");
+      setIsPlaying(true);
       flash(
         isEn
           ? `Full Ultra 6.0 Video Ready (${finalScenes.length} scenes + voice + infinite board)!`
@@ -532,54 +537,81 @@ export default function WhiteboardAnimationStudio({
     }
   }, [isPlaying, project, safeIdx, progress, step]);
 
-  // Phase 4 (Fixed): Uninterrupted 60fps Playback Loop (never restarts on setProgress!)
+  const startPlaybackFrom = (startIdx = 0, startP = 0) => {
+    playStartIdxRef.current = Math.max(0, startIdx);
+    playStartProgressRef.current = Math.max(0, Math.min(0.95, startP));
+    setActiveSceneIdx(Math.max(0, startIdx));
+    setProgress(Math.max(0, startP));
+    setStep("preview");
+    setIsPlaying(true);
+    if (voiceUrl) {
+      if (!voiceAudioRef.current) voiceAudioRef.current = new Audio();
+      voiceAudioRef.current.src = voiceUrl;
+      const seg = timelineSegments[Math.max(0, startIdx)];
+      voiceAudioRef.current.currentTime = seg ? seg.startSec : 0;
+      voiceAudioRef.current.play().catch(() => {});
+    }
+  };
+
+  const stopPlayback = () => {
+    setIsPlaying(false);
+    if (voiceAudioRef.current) {
+      voiceAudioRef.current.pause();
+      voiceAudioRef.current.currentTime = 0;
+    }
+  };
+
+  // Phase 4 (Bulletproof): Uninterrupted 60fps Playback Loop using Date.now() + live refs
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying || step !== "preview") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     let running = true;
-    let curIdx = Math.max(0, Math.min(playStartIdxRef.current, project.scenes.length - 1));
-    const initDurMs = Math.max(1500, (project.scenes[curIdx]?.durationSec || 4) * 1000);
-    let sceneStart = performance.now() - Math.max(0, Math.min(0.95, playStartProgressRef.current)) * initDurMs;
+    const initProj = projectRef.current;
+    let curIdx = Math.max(0, Math.min(playStartIdxRef.current, Math.max(0, initProj.scenes.length - 1)));
+    const initDurMs = Math.max(1500, (initProj.scenes[curIdx]?.durationSec || 4) * 1000);
+    let sceneStart = Date.now() - Math.max(0, Math.min(0.95, playStartProgressRef.current)) * initDurMs;
     let lastUiSync = 0;
 
-    const loop = (now: number) => {
+    const loop = () => {
       if (!running) return;
-      const sc = project.scenes[curIdx];
+      const liveProj = projectRef.current;
+      const sc = liveProj.scenes[curIdx];
       if (!sc) {
         setIsPlaying(false);
         return;
       }
+      const now = Date.now();
       const durMs = Math.max(1500, (sc.durationSec || 4) * 1000);
-      const p = Math.min(1, (now - sceneStart) / durMs);
+      const p = Math.max(0, Math.min(1, (now - sceneStart) / durMs));
 
       try {
-        renderWhiteboardFrame50(ctx, canvas.width, canvas.height, project, curIdx, p);
+        renderWhiteboardFrame50(ctx, canvas.width, canvas.height, liveProj, curIdx, p);
       } catch {
         // keep loop alive
       }
 
-      if (now - lastUiSync > 65 || p >= 1) {
+      if (now - lastUiSync > 55 || p >= 1) {
         lastUiSync = now;
         setProgress(p);
       }
 
-      if (penSfxOn && p < 0.85 && now - lastTickRef.current > 210) {
+      if (penSfxRef.current && p < 0.85 && now - lastTickRef.current > 210) {
         lastTickRef.current = now;
-        playPenScratchTick50(project.surface === "chalkboard");
+        playPenScratchTick50(liveProj.surface === "chalkboard");
       }
 
       if (p >= 1) {
-        if (curIdx + 1 < project.scenes.length) {
+        if (curIdx + 1 < liveProj.scenes.length) {
           curIdx += 1;
           playStartIdxRef.current = curIdx;
           playStartProgressRef.current = 0;
           setActiveSceneIdx(curIdx);
           setProgress(0);
-          sceneStart = now;
+          sceneStart = Date.now();
         } else {
           setProgress(1);
           setIsPlaying(false);
@@ -594,7 +626,7 @@ export default function WhiteboardAnimationStudio({
       running = false;
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isPlaying, project, penSfxOn, step]);
+  }, [isPlaying, step]);
 
   // Pack 4: Voiceover Mic Record, Upload & Auto-Sync Duration
   const toggleMicRecord = async () => {
@@ -893,7 +925,7 @@ export default function WhiteboardAnimationStudio({
           <button
             key={k}
             type="button"
-            onClick={() => setStep(k)}
+            onClick={() => { if (k === "preview") { startPlaybackFrom(0, 0); } else { stopPlayback(); setStep(k); } }}
             className={`py-2 px-2 rounded-xl text-[11px] font-black border transition ${
               step === k
                 ? "bg-gradient-to-r from-cyan-400/30 to-amber-400/25 border-cyan-300 text-white"
@@ -1462,7 +1494,7 @@ export default function WhiteboardAnimationStudio({
             )}
             <button
               type="button"
-              onClick={() => setStep("preview")}
+              onClick={() => startPlaybackFrom(0, 0)}
               className="flex-1 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-xs font-black"
             >
               {isEn ? "Preview Hand-Draw Now →" : "معاينة الرسم باليد الآن ←"}
@@ -1861,7 +1893,7 @@ export default function WhiteboardAnimationStudio({
 
           <button
             type="button"
-            onClick={() => setStep("preview")}
+            onClick={() => startPlaybackFrom(0, 0)}
             className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-xs font-black"
           >
             {isEn ? "Go to Preview & Export →" : "انتقل للمعاينة والتصدير ←"}
@@ -1873,14 +1905,38 @@ export default function WhiteboardAnimationStudio({
       {step === "preview" && (
         <div className="space-y-3">
           <div className="flex justify-center">
-            <canvas
-              ref={canvasRef}
-              width={canvasW}
-              height={canvasH}
-              className={`rounded-2xl border border-cyan-400/40 shadow-2xl bg-slate-950 ${
-                project.aspect === "9:16" ? "w-full max-w-[290px] aspect-[9/16]" : "w-full max-w-[520px] aspect-video"
+            <div
+              onClick={() => (isPlaying ? stopPlayback() : startPlaybackFrom(progress >= 0.98 ? 0 : safeIdx, progress >= 0.98 ? 0 : progress))}
+              className={`relative cursor-pointer select-none ${
+                project.aspect === "9:16" ? "w-full max-w-[290px]" : "w-full max-w-[520px]"
               }`}
-            />
+            >
+              <canvas
+                ref={canvasRef}
+                width={canvasW}
+                height={canvasH}
+                className={`w-full rounded-2xl border border-cyan-400/40 shadow-2xl bg-slate-950 ${
+                  project.aspect === "9:16" ? "aspect-[9/16]" : "aspect-video"
+                }`}
+              />
+              {/* Live Playback Indicator Badge */}
+              <div className="absolute top-2.5 start-2.5 px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-black text-white pointer-events-none">
+                {isPlaying
+                  ? isEn
+                    ? `🔴 Playing • ${Math.round(progress * 100)}%`
+                    : `🔴 شغال • ${Math.round(progress * 100)}%`
+                  : isEn
+                  ? "⏸ Tap canvas to Play"
+                  : "⏸ اضغط للتشغيل"}
+              </div>
+              {!isPlaying && (
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <div className="w-14 h-14 rounded-full bg-cyan-400/90 text-slate-950 flex items-center justify-center text-2xl font-black shadow-2xl border-2 border-white">
+                    ▶
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Pack 8 (Phases 38–39): Mobile Timeline Editor & Global Scrubber */}

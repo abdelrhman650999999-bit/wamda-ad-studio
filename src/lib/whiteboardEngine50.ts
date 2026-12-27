@@ -372,63 +372,6 @@ function safeRoundRect(
   }
 }
 
-function drawHandCursor(ctx: CanvasRenderingContext2D, x: number, y: number, style: HandStyle50, accent: string) {
-  if (style === "none") return;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(-0.18);
-
-  // Soft drop shadow for realistic depth
-  ctx.shadowColor = "rgba(0,0,0,0.28)";
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetX = 4;
-  ctx.shadowOffsetY = 6;
-
-  // Nib / Tip
-  ctx.fillStyle = style === "chalk_hand" ? "#ffffff" : accent;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(10, 22);
-  ctx.lineTo(2, 25);
-  ctx.closePath();
-  ctx.fill();
-
-  // Marker barrel
-  ctx.fillStyle = style === "chalk_hand" ? "#e2e8f0" : "#1e293b";
-  ctx.beginPath();
-  safeRoundRect(ctx, 4, 20, 15, 56, 5);
-  ctx.fill();
-  ctx.fillStyle = accent;
-  ctx.fillRect(4, 28, 15, 10);
-
-  if (style !== "pen_only") {
-    // Thumb + Index + Palm
-    ctx.fillStyle = "#f1c27d";
-    ctx.strokeStyle = "#92400e";
-    ctx.lineWidth = 1.8;
-    // Palm
-    ctx.beginPath();
-    ctx.ellipse(30, 62, 22, 28, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Gripping fingers
-    ctx.beginPath();
-    safeRoundRect(ctx, 10, 34, 20, 11, 5);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    safeRoundRect(ctx, 12, 46, 22, 11, 5);
-    ctx.fill();
-    ctx.stroke();
-    // Sleeve cuff
-    ctx.fillStyle = "#0f172a";
-    ctx.beginPath();
-    safeRoundRect(ctx, 30, 82, 36, 44, 8);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
 const sketchImgCache = new Map<string, HTMLImageElement>();
 
 export function renderWhiteboardFrame50(

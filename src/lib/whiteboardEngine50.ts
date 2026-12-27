@@ -15,6 +15,7 @@ import {
   drawComposedDiagram50,
   scaleNormalizedPaths50,
 } from "./whiteboardComposer50";
+import { drawAvatarLiveExpressions50 } from "./whiteboardAvatarLive50";
 
 export type AspectMode50 = "9:16" | "16:9";
 export type BoardSurface50 = "whiteboard" | "chalkboard" | "blueprint" | "kraft";
@@ -61,6 +62,7 @@ export interface WbProject50 {
   textAnim?: TextAnim50;
   highlightColor?: HighlightColor50;
   showProgressBar?: boolean;
+  avatarLiveExpr?: boolean;
   brandTag: string;
   scenes: WbScene50[];
 }
@@ -492,6 +494,21 @@ export function renderWhiteboardFrame50(
       const tip = drawPolylineProgress(ctx, paths[i], localP, wobble, i + sceneIdx * 7);
       if (localP < 1) penTip = tip;
     }
+  }
+
+  // Pack 13 Finale (Phases 61–62): Live Expressive Presenter Lip-Sync, Eye Blinking & Gestures
+  if (useAvatar && project.avatarLiveExpr !== false) {
+    drawAvatarLiveExpressions50(
+      ctx,
+      scene.avatarPose as AvatarPose50,
+      doodleCx,
+      doodleCy,
+      doodleR,
+      rawProgress,
+      scene.durationSec || 4,
+      inkColor,
+      surf.bg
+    );
   }
 
   if (useChart && scene.chartMode) {

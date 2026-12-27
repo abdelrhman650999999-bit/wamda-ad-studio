@@ -588,7 +588,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 12/13
+              WHITEBOARD PRO 5.0 • مكتمل 65/65 🏆
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -1347,6 +1347,19 @@ export default function WhiteboardAnimationStudio({
               {project.studioLighting !== false
                 ? isEn ? "☑ Studio Board Lighting ON" : "☑ إضاءة استوديو السبورة مفعلة"
                 : isEn ? "☐ Flat Lighting" : "☐ إضاءة مسطحة"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setProject((p) => ({ ...p, avatarLiveExpr: p.avatarLiveExpr === false }))}
+              className={`w-full py-1.5 rounded-lg text-[10.5px] font-black border ${
+                project.avatarLiveExpr !== false
+                  ? "bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-100"
+                  : "bg-black/45 border-white/15 text-white/70"
+              }`}
+            >
+              {project.avatarLiveExpr !== false
+                ? isEn ? "☑ Avatar Lip-Sync, Blinking & Gestures ON" : "☑ تحريك فم ورمش وإيماءات شخصية المقدّم مفعل"
+                : isEn ? "☐ Static Avatar" : "☐ شخصية مقدّم ثابتة"}
             </button>
           </div>
 

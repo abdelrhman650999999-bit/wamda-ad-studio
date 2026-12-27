@@ -24,6 +24,9 @@ import {
   drawMontageProgressBarV69,
 } from "../lib/montageMasterV69";
 import {
+  SfxKindV70,
+  SFX_LIBRARY_V92,
+  previewSingleSfxV92,
   playCinemaSfxV70,
   scheduleAllAutoSfxV70,
   transitionToSfxKindV70,
@@ -187,6 +190,7 @@ export default function CinemaMontageStudio({
 
   // Audio, Original Video Audio, Voiceover & Pure Cinema SFX (ZERO MUSIC!)
   const [sfxEnabled, setSfxEnabled] = useState(true);
+  const [customSfxMarkers, setCustomSfxMarkers] = useState<Array<{ id: string; timeSec: number; kind: SfxKindV70 }>>([]);
   // V73: True Auto-Captions, Silence Remover & Studio Mic Enhancer
   const [autoCaptionLoading, setAutoCaptionLoading] = useState(false);
   const [silenceRemoving, setSilenceRemoving] = useState(false);
@@ -1377,7 +1381,8 @@ export default function CinemaMontageStudio({
           tStart,
           clips.map((c) => getClipEffectiveDuration(c)),
           clips.map((c) => c.transitionOut),
-          captions.filter((cp) => cp.text.trim().length > 0).map((cp) => cp.startSec)
+          captions.filter((cp) => cp.text.trim().length > 0).map((cp) => cp.startSec),
+          customSfxMarkers
         );
       }
 
@@ -2314,7 +2319,7 @@ export default function CinemaMontageStudio({
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-[11px] font-black text-amber-200">✨ {isEn ? "Live VFX Overlays" : "مؤثرات بصرية سينمائية"}</div>
+                <div className="text-[11px] font-black text-amber-200">✨ {isEn ? "Live VFX Overlays (16 Pro FX)" : "مؤثرات بصرية سينمائية V92 (16 مؤثر حي)"}</div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                   {MONTAGE_VFX_OPTIONS.map((vf) => (
                     <button
@@ -2331,6 +2336,75 @@ export default function CinemaMontageStudio({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* V92 Live Cinema SFX Soundboard (14 Pro SFX — Zero Music) */}
+              <div className="rounded-2xl bg-indigo-950/55 border border-cyan-400/30 p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-[11px] font-black text-cyan-200">
+                    🎛️ {isEn ? "V92 Cinema SFX Soundboard (14 FX • Zero Music)" : "مكتبة المؤثرات الصوتية V92 (14 مؤثر سينمائي — بدون موسيقى)"}
+                  </div>
+                  <span className="text-[10px] text-amber-300 font-bold">
+                    {isEn ? `Playhead: ${playheadSec.toFixed(1)}s` : `الثانية الحالية: ${playheadSec.toFixed(1)}ث`}
+                  </span>
+                </div>
+                <div className="text-[10px] text-slate-300">
+                  {isEn ? "Tap any SFX to preview live, or tap + to pin it on the timeline for MP4 export:" : "اضغط أي مؤثر لسماعه فوراً، أو اضغط + لتثبيته في الثانية الحالية داخل الفيديو المصدّر MP4:"}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {SFX_LIBRARY_V92.map((sf) => (
+                    <div key={sf.id} className="flex items-center gap-1 rounded-xl bg-slate-900/85 border border-white/10 p-1">
+                      <button
+                        type="button"
+                        onClick={() => previewSingleSfxV92(sf.id, 1.0)}
+                        className="flex-1 text-right px-1.5 py-1 text-[10px] font-bold text-white truncate"
+                        title={sf.ar}
+                      >
+                        {sf.icon} {isEn ? sf.en : sf.ar}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          previewSingleSfxV92(sf.id, 0.9);
+                          setCustomSfxMarkers((prev) => [
+                            ...prev,
+                            { id: `sfx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, timeSec: Number(playheadSec.toFixed(2)), kind: sf.id },
+                          ]);
+                          setStatusMsg(isEn ? `Pinned ${sf.en} at ${playheadSec.toFixed(1)}s!` : `✅ تم تثبيت مؤثر «${sf.ar}» عند الثانية ${playheadSec.toFixed(1)}!`);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-cyan-400 text-slate-950 font-black text-[10px]"
+                        title="تثبيت في التايملاين"
+                      >
+                        +
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {customSfxMarkers.length > 0 && (
+                  <div className="space-y-1 pt-1 border-t border-white/10">
+                    <div className="flex items-center justify-between text-[10px] text-emerald-300 font-bold">
+                      <span>📌 مؤثرات صوتية مثبّتة على التايملاين ({customSfxMarkers.length})</span>
+                      <button type="button" onClick={() => setCustomSfxMarkers([])} className="text-rose-300 underline">مسح الكل</button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {customSfxMarkers.map((mk) => {
+                        const info = SFX_LIBRARY_V92.find((x) => x.id === mk.kind);
+                        return (
+                          <span key={mk.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-[10px] text-cyan-100 font-bold">
+                            {info?.icon} {info?.ar} ({mk.timeSec}ث)
+                            <button
+                              type="button"
+                              onClick={() => setCustomSfxMarkers((prev) => prev.filter((x) => x.id !== mk.id))}
+                              className="text-rose-300 font-black mr-1"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2">

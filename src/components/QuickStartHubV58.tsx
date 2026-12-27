@@ -56,8 +56,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V91 GROWTH EMPIRE PRO • 3D Cinema AI + Holy Quran • Zero Music"
-                : "إصدار V91 إمبراطورية النمو (بروفايل القناة + مصنع 5 ريلز + صور مصغّرة HD + دعوة + واتساب أدمن) (تحميل فوري للموبايل + استوديو الأنيميشن السينمائي AI + القرآن الكريم + حماية متطورة) • بدون موسيقى"}
+                ? "V92 MONTAGE ULTRA FX PRO • 3D Cinema AI + Holy Quran • Zero Music"
+                : "إصدار V92 المونتاج الخارق (16 مؤثر بصري + 12 كتابة حركية + 14 مؤثر صوتي بدون موسيقى) (بروفايل القناة + مصنع 5 ريلز + صور مصغّرة HD + دعوة + واتساب أدمن) (تحميل فوري للموبايل + استوديو الأنيميشن السينمائي AI + القرآن الكريم + حماية متطورة) • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">

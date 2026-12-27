@@ -105,6 +105,7 @@ import {
   IconShieldCheck,
 } from "./WamdaIcons";
 
+import MontageProEngine30 from "./MontageProEngine30";
 export type MontageRatioKey = "9:16" | "1:1" | "16:9" | "4:5";
 export type MontageTransKey =
   | "cut"
@@ -1994,7 +1995,7 @@ export default function CinemaMontageStudio({
             <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/15 text-amber-300 border border-amber-400/35">
                 <IconFilm className="w-3 h-3" />
-                <span>CINEMA NLE V102 PRO</span>
+                <span>CINEMA NLE 3.0 PRO</span>
               </span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
                 <IconShieldCheck className="w-3 h-3" />
@@ -2007,7 +2008,7 @@ export default function CinemaMontageStudio({
               )}
             </div>
             <h2 className="text-base font-black text-white tracking-tight">
-              {isEn ? "Cinema Montage Studio Pro" : "استوديو المونتاج السينمائي V102"}
+              {isEn ? "Cinema Montage Studio 3.0" : "استوديو المونتاج السينمائي 3.0"}
             </h2>
             <p className="text-[11px] text-white/60 mt-0.5">
               {isEn
@@ -2152,6 +2153,70 @@ export default function CinemaMontageStudio({
               </div>
             )}
           </div>
+
+          <MontageProEngine30
+            isEn={isEn}
+            clips={clips}
+            captions={captions}
+            ratio={ratio}
+            totalDuration={totalDuration}
+            sfxEnabled={sfxEnabled}
+            showRetentionBar={showRetentionBar}
+            onApplyLook={(mode) => applyCommercialLookV102(mode)}
+            onInjectCaptions={(newCaps) => {
+              setCaptions(newCaps);
+              setActiveCapIdx(0);
+            }}
+            onFastPaceClips={(maxSec) => {
+              setClips((prev) =>
+                prev.map((c) => {
+                  const available = Math.max(0.6, c.sourceDuration - c.trimStart);
+                  const nextEnd = Math.min(c.sourceDuration, c.trimStart + Math.min(available, maxSec));
+                  return { ...c, trimEnd: Number(nextEnd.toFixed(2)) };
+                })
+              );
+              setAiMsg(
+                isEn
+                  ? `Smart-paced all ${clips.length} clips to <= ${maxSec}s cuts!`
+                  : `تم ضبط إيقاع كل اللقطات (${clips.length}) بحد أقصى ${maxSec} ثانية لكل لقطة! ⚡`
+              );
+            }}
+            onAutoFixReadiness={() => {
+              setSfxEnabled(true);
+              setShowRetentionBar(true);
+              if (captions.length === 0 && clips.length > 0) {
+                const dur = Math.max(4, totalDuration || 10);
+                setCaptions([
+                  {
+                    id: `cap_autofix_${Date.now()}_0`,
+                    startSec: 0,
+                    endSec: Number((dur * 0.45).toFixed(2)),
+                    text: isEn ? "Watch this before you scroll ✨" : "شوف الفرق بنفسك في ثواني ✨",
+                    style: "hormozi",
+                    anim: "zoomBurst",
+                    posY: "center",
+                    scale: 1.06,
+                  },
+                  {
+                    id: `cap_autofix_${Date.now()}_1`,
+                    startSec: Number((dur * 0.48).toFixed(2)),
+                    endSec: Number(Math.max(dur * 0.52, dur - 0.1).toFixed(2)),
+                    text: isEn ? "Tap the link to order now 🚀" : "اضغط على الرابط واطلب دلوقتي 🚀",
+                    style: "gold",
+                    anim: "bouncePop",
+                    posY: "bottom",
+                    scale: 1,
+                  },
+                ]);
+              }
+              setAiMsg(
+                isEn
+                  ? "Auto-fixed readiness: Pure Cinema SFX ON + Retention Bar + Starter Captions!"
+                  : "تم إصلاح كل النواقص تلقائياً: مؤثرات سينمائية بدون موسيقى + شريط جذب + كابشن جاهز ✅"
+              );
+            }}
+            onNotify={(msg) => setAiMsg(msg)}
+          />
 
           {/* LIVE MONITOR STAGE */}
           <div className="rounded-3xl bg-[#05050a] border border-white/15 p-3 space-y-2.5 shadow-2xl">

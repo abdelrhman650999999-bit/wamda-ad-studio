@@ -91,6 +91,10 @@ export default function WhiteboardAnimationStudio({
   const [exportPct, setExportPct] = useState(0);
   const [exportLabel, setExportLabel] = useState("");
   const exportCancelRef = useRef({ cancelled: false });
+  const [aiTopic, setAiTopic] = useState("");
+  const [aiTone, setAiTone] = useState<"ad" | "edu" | "story" | "islamic">("ad");
+  const [aiSceneCount, setAiSceneCount] = useState<number>(5);
+  const [aiLoading, setAiLoading] = useState(false);
 
   const pushUndo = (snapshot: WbProject50) => {
     setUndoStack((prev) => [...prev.slice(-9), snapshot]);
@@ -207,6 +211,53 @@ export default function WhiteboardAnimationStudio({
     setProgress(0.85);
     setShowTemplates(false);
     flash(isEn ? `Applied template: ${tpl.en}` : `تم تطبيق قالب: ${tpl.ar} (${nextProj.scenes.length} مشاهد)`);
+  };
+
+  // Pack 11 (Phases 51–55): 1-Tap AI Storyboard-to-Whiteboard Generator
+  const handleGenerateAiStoryboard = async () => {
+    const clean = aiTopic.trim();
+    if (!clean || aiLoading) {
+      if (!clean) flash(isEn ? "Type your video idea first!" : "اكتب فكرة الفيديو الأول!");
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const res = await fetch("/api/whiteboard-script", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: clean,
+          tone: aiTone,
+          sceneCount: aiSceneCount,
+          aspect: project.aspect,
+          lang: isEn ? "en" : "ar",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !Array.isArray(data?.scenes) || data.scenes.length === 0) {
+        flash(data?.error || (isEn ? "Could not generate scenes" : "تعذر توليد المشاهد حالياً"));
+        return;
+      }
+      pushUndo(project);
+      setIsPlaying(false);
+      setProject((prev) => ({
+        ...prev,
+        surface: (data.surface as BoardSurface50) || prev.surface,
+        fontStyle: (data.fontStyle as FontStyle50) || prev.fontStyle,
+        scenes: data.scenes as WbScene50[],
+      }));
+      setActiveSceneIdx(0);
+      setProgress(0.85);
+      flash(
+        isEn
+          ? `AI generated ${data.scenes.length} whiteboard scenes!`
+          : `الذكاء الاصطناعي جهّز ${data.scenes.length} مشاهد كاملة بالأيقونات والرسوم!`
+      );
+    } catch {
+      flash(isEn ? "Network error while generating storyboard" : "حدث خطأ في الاتصال أثناء توليد السيناريو");
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const filteredTemplates =
@@ -499,7 +550,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 10/13
+              WHITEBOARD PRO 5.0 • حزمة 11/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -567,6 +618,78 @@ export default function WhiteboardAnimationStudio({
       {/* STEP 1: SCENES */}
       {step === "scenes" && currentScene && (
         <div className="space-y-2.5">
+          {/* Pack 11 (Phases 51–55): 1-Tap AI Storyboard-to-Whiteboard */}
+          <div className="rounded-2xl bg-gradient-to-br from-fuchsia-500/15 via-cyan-500/12 to-amber-500/15 border border-fuchsia-400/35 p-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-black text-fuchsia-200">
+                ✨ {isEn ? "AI Idea → Full Whiteboard Video" : "حوّل فكرتك لمشاهد كاملة بالذكاء الاصطناعي"}
+              </span>
+              <div className="flex items-center gap-1">
+                {[5, 6, 8].map((cnt) => (
+                  <button
+                    key={cnt}
+                    type="button"
+                    onClick={() => setAiSceneCount(cnt)}
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
+                      aiSceneCount === cnt
+                        ? "bg-fuchsia-400 text-slate-950 border-fuchsia-300"
+                        : "bg-black/45 text-white/75 border-white/15"
+                    }`}
+                  >
+                    {cnt} {isEn ? "sc" : "مشاهد"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <input
+              value={aiTopic}
+              onChange={(e) => setAiTopic(e.target.value)}
+              placeholder={
+                isEn
+                  ? "Type any idea (e.g. Perfume ad / Grammar lesson / Productivity tips)..."
+                  : "اكتب فكرتك في سطر (مثلاً: إعلان متجر عطور / شرح درس تاريخ / 3 نصائح للتوفير)..."
+              }
+              className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs text-white"
+            />
+
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <div className="flex items-center gap-1 flex-wrap">
+                {(
+                  [
+                    ["ad", isEn ? "🛍️ Ad" : "🛍️ إعلاني"],
+                    ["edu", isEn ? "📘 Edu" : "📘 تعليمي"],
+                    ["story", isEn ? "🎬 Story" : "🎬 قصصي"],
+                    ["islamic", isEn ? "🕌 Islamic" : "🕌 إيماني"],
+                  ] as ["ad" | "edu" | "story" | "islamic", string][]
+                ).map(([tId, lbl]) => (
+                  <button
+                    key={tId}
+                    type="button"
+                    onClick={() => setAiTone(tId)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                      aiTone === tId
+                        ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                        : "bg-black/45 text-white/75 border-white/15"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                disabled={aiLoading}
+                onClick={handleGenerateAiStoryboard}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-fuchsia-400 via-cyan-400 to-amber-300 text-slate-950 text-[11px] font-black disabled:opacity-50"
+              >
+                {aiLoading
+                  ? isEn ? "⏳ Building scenes..." : "⏳ جاري توليد المشاهد..."
+                  : isEn ? "✨ Generate Storyboard" : "✨ اصنع المشاهد الآن"}
+              </button>
+            </div>
+          </div>
           {/* Pack 9 (Phases 41–45): 12 1-Tap Ready Video Blueprints */}
           <div className="rounded-2xl bg-gradient-to-r from-indigo-500/15 via-cyan-500/10 to-amber-500/15 border border-cyan-400/30 p-2.5 space-y-2">
             <button

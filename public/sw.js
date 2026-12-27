@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-5.0-pack10";
+const CACHE_NAME = "wamda-wb-5.0-pack11";
 const PRECACHE_ASSETS = ["/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {

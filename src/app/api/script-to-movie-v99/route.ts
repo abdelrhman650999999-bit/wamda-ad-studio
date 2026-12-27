@@ -47,7 +47,7 @@ function buildLocalFallbackMovie(
 
   const rawSentences = scriptText
     .replace(/\r\n/g, "\n")
-    .split(/(?<=[.!؟\n])+/)
+    .split(/[.!؟\n]+/)
     .map((s) => s.trim())
     .filter((s) => s.length > 3);
 

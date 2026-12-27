@@ -162,7 +162,7 @@ export default function AutoPilotEpisodeStudio({
   return (
     <div className="space-y-3" dir={isEn ? "ltr" : "rtl"}>
       {/* Header + Brand Brain Summary Card */}
-      <div className="rounded-3xl bg-gradient-to-br from-violet-950/80 via-slate-900/90 to-amber-950/50 border border-violet-400/30 p-3.5 shadow-2xl space-y-3">
+      <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.05] border border-violet-400/30 p-3.5 shadow-2xl space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-black text-white">

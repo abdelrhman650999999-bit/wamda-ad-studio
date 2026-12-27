@@ -9,6 +9,7 @@ import {
   CampaignVaultProV101,
   PricingConversionHeaderV101,
   PricingTrustFooterV101,
+  WamdaWelcomeBannerV103,
 } from "../components/WamdaOmniverseModulesV101";
 import {
   WamdaBrandLogo,

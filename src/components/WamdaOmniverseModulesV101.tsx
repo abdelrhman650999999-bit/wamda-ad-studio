@@ -852,3 +852,100 @@ export function PricingTrustFooterV101() {
     </div>
   );
 }
+
+
+/* ============================================================================
+   5) V103 FIRST-TIME VISITOR FLAGSHIP WELCOME & 3-STEP CONVERSION SHOWCASE
+   ============================================================================ */
+export function WamdaWelcomeBannerV103({
+  isEn,
+  onStartStudio,
+  onOpenProLab,
+}: {
+  isEn: boolean;
+  onStartStudio: () => void;
+  onOpenProLab: () => void;
+}) {
+  const [hidden, setHidden] = useState(false);
+
+  React.useEffect(() => {
+    try {
+      if (typeof window !== "undefined" && window.localStorage.getItem("wamda_v103_welcome_seen") === "1") {
+        setHidden(true);
+      }
+    } catch {}
+  }, []);
+
+  if (hidden) return null;
+
+  const dismiss = () => {
+    setHidden(true);
+    try {
+      window.localStorage.setItem("wamda_v103_welcome_seen", "1");
+    } catch {}
+  };
+
+  return (
+    <div className="rounded-3xl bg-gradient-to-br from-amber-500/15 via-black/90 to-emerald-500/10 border border-amber-400/35 p-4 space-y-3 shadow-[0_18px_48px_-24px_rgba(0,0,0,0.95)]">
+      <div className="flex items-start justify-between gap-2">
+        <div className="space-y-1">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-300 border border-amber-400/35">
+            <IconSparkles className="w-3 h-3" />
+            <span>{isEn ? "WAMDA V103 OMNIVERSE PRO" : "أهلاً بك في ومضة ستوديو V103 PRO"}</span>
+          </span>
+          <h2 className="text-sm font-black text-white">
+            {isEn
+              ? "Your Complete Pocket Ad & Video Agency — Zero Music"
+              : "وكالة الإعلانات والمونتاج الكاملة في جيبك — بدون موسيقى"}
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={dismiss}
+          className="text-xs text-white/50 hover:text-white px-2 py-1 rounded-lg bg-white/[0.05]"
+          aria-label="Close"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5 text-center">
+        <div className="rounded-2xl bg-black/50 border border-white/[0.08] p-2.5 space-y-0.5">
+          <p className="text-xs font-black text-amber-300">13</p>
+          <p className="text-[10px] text-white/75 font-bold">{isEn ? "Pro Studios" : "استوديو احترافي"}</p>
+        </div>
+        <div className="rounded-2xl bg-black/50 border border-white/[0.08] p-2.5 space-y-0.5">
+          <p className="text-xs font-black text-emerald-300">100%</p>
+          <p className="text-[10px] text-white/75 font-bold">{isEn ? "Zero Music" : "بدون موسيقى"}</p>
+        </div>
+        <div className="rounded-2xl bg-black/50 border border-white/[0.08] p-2.5 space-y-0.5">
+          <p className="text-xs font-black text-cyan-300">60s</p>
+          <p className="text-[10px] text-white/75 font-bold">{isEn ? "Ready to Post" : "جاهز للنشر"}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            dismiss();
+            onStartStudio();
+          }}
+          className="py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-300 to-amber-400 text-slate-950 font-black text-xs active:scale-95 transition"
+        >
+          {isEn ? "Start Ad Now" : "ابدأ أول إعلان فوراً"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            dismiss();
+            onOpenProLab();
+          }}
+          className="py-2.5 px-3 rounded-2xl bg-white/[0.07] border border-white/15 text-white font-black text-xs active:scale-95 transition"
+        >
+          {isEn ? "Explore 13 Studios" : "استكشف الـ 13 استوديو"}
+        </button>
+      </div>
+    </div>
+  );
+}

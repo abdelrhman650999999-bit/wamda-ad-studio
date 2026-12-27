@@ -770,7 +770,7 @@ export default function LuxuryPortraitStudio({
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="font-black text-base text-amber-200">
-            {isEn ? "👑 Royal Portrait Studio PRO V31" : "👑 استوديو الصور الشخصية الملكي V31"}
+            {isEn ? "استوديو الصور الفخمة الملكي V103 PRO" : "استوديو الصور الشخصية الملكي V103 PRO"}
           </h2>
           <p className="text-[11px] text-white/65">
             {isEn

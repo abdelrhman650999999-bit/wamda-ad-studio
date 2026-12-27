@@ -1311,7 +1311,7 @@ export default function TitanPowerSuite({
   return (
     <div className="space-y-4">
       {/* V34 TITAN SUITE HEADER & 4-SUPERPOWER SWITCHER */}
-      <div className="rounded-3xl bg-gradient-to-br from-fuchsia-950/85 via-[#0e081d] to-indigo-950/80 border border-fuchsia-400/35 p-4 shadow-2xl space-y-3">
+      <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.05] border border-fuchsia-400/35 p-4 shadow-2xl space-y-3">
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/35 mb-1">
             ⚡ V34 TITAN SUPER-SUITE (4 في 1)

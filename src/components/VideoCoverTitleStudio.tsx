@@ -677,11 +677,11 @@ export default function VideoCoverTitleStudio({ isEn, adLang, dialect }: Props) 
   return (
     <div className="space-y-4">
       {/* HEADER + VIDEO UPLOAD */}
-      <div className="rounded-3xl bg-gradient-to-br from-red-950/85 via-[#0e0918] to-blue-950/80 border border-red-400/35 p-4 shadow-2xl space-y-3">
+      <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.06] border border-white/[0.1] p-4 shadow-2xl space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-red-500/20 text-red-200 border border-red-400/35 mb-1">
-              🖼️ V37 AI VIDEO COVER & TITLE PRO
+              🖼️ WAMDA V103 COVER & TITLE PRO
             </span>
             <h2 className="text-lg font-black text-white">
               {isEn ? "YouTube & Facebook Cover + Viral Title Studio" : "صانع غلاف وعنوان الفيديو لليوتيوب وفيسبوك"}

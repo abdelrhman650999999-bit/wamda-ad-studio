@@ -1455,7 +1455,7 @@ export default function MotionGraphicsStudio({
   return (
     <div className="space-y-4">
       {/* HERO HEADER */}
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-950/90 via-[#0e0b24] to-cyan-950/70 border border-indigo-400/30 p-4 shadow-2xl">
+      <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.05] border border-indigo-400/30 p-4 shadow-2xl">
         <div className="flex items-center justify-between gap-2 mb-3">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 mb-1">

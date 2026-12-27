@@ -891,7 +891,7 @@ export default function LongFormVideoStudio({ isEn, adLang, dialect, defaultTopi
   return (
     <div className="space-y-4">
       {/* HEADER & AI LONG-FORM BLUEPRINT GENERATOR */}
-      <div className="rounded-3xl bg-gradient-to-br from-blue-950/90 via-[#0a0c1d] to-rose-950/70 border border-blue-400/35 p-4 shadow-2xl space-y-3">
+      <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.05] border border-blue-400/35 p-4 shadow-2xl space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-500/20 text-blue-200 border border-blue-400/35 mb-1">

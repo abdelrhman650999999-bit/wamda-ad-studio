@@ -48,7 +48,7 @@ export default function QuickStartHubV58({
   };
 
   return (
-    <div className="rounded-3xl bg-gradient-to-br from-indigo-950/80 via-slate-900/95 to-fuchsia-950/70 border border-fuchsia-400/35 p-3.5 space-y-3 shadow-2xl titan-border-glow">
+    <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.06] border border-white/[0.1] p-3.5 space-y-3 shadow-2xl titan-border-glow">
       {/* V71 Live Engine Status + Header */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
@@ -56,7 +56,7 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V99 FULL MOVIE FACTORY PRO • 3D Cinema AI + Holy Quran • Zero Music"
+                ? "WAMDA V103 OMNIVERSE PRO • All 13 Studios • Zero Music"
                 : "إصدار V95 المخرج السينمائي الخارق (مخرج ذكي بضغطة + إطار Blur-BG + شريط إخباري وبطاقة تليفزيونية + 80+ مؤثر بدون موسيقى) (16 VFX + 12 كتابة + 14 SFX + 12 LUT + 14 ستيكر + 6 فلاتر صوت استوديو — بدون موسيقى) (بروفايل القناة + مصنع 5 ريلز + صور مصغّرة HD + دعوة + واتساب أدمن) (تحميل فوري للموبايل + استوديو الأنيميشن السينمائي AI + القرآن الكريم + حماية متطورة) • بدون موسيقى"}
             </span>
           </div>

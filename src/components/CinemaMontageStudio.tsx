@@ -93,6 +93,17 @@ import {
   connectWithVoicePresetV93,
 } from "../lib/audioStudioMasterV73";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
+import {
+  IconFilm,
+  IconSparkles,
+  IconBolt,
+  IconLayers,
+  IconMessage,
+  IconPalette,
+  IconDownload,
+  IconTarget,
+  IconShieldCheck,
+} from "./WamdaIcons";
 
 export type MontageRatioKey = "9:16" | "1:1" | "16:9" | "4:5";
 export type MontageTransKey =
@@ -225,6 +236,68 @@ export default function CinemaMontageStudio({
   const [isPlaying, setIsPlaying] = useState(false);
   const [playheadSec, setPlayheadSec] = useState(0);
   const [dockTab, setDockTab] = useState<DockTabKey>("edit");
+  const [showSafeZone, setShowSafeZone] = useState(false);
+  const [fxSubTab, setFxSubTab] = useState<"lut" | "mg" | "pro" | "director" | "sfx">("lut");
+
+  const applyCommercialLookV102 = (mode: "tiktok" | "luxury" | "edu" | "promo") => {
+    if (mode === "tiktok") {
+      setRatio("9:16");
+      setBrightness(104);
+      setContrast(112);
+      setSaturation(118);
+      setVignette(18);
+      setCinemaBars(false);
+      setShowRetentionBar(true);
+      setSfxEnabled(true);
+      setClips((prev) =>
+        prev.map((c, idx) => ({
+          ...c,
+          cameraMotion: idx % 2 === 0 ? "punch" : "zoomIn",
+          transitionOut: "whip",
+        }))
+      );
+      setAiMsg(isEn ? "Applied TikTok Viral Ad Look (9:16 + Whip Cuts + Retention Bar)" : "تم تطبيق ستايل إعلان تيك توك السريع (9:16 + تقطيع سريع + شريط جذب)");
+    } else if (mode === "luxury") {
+      setRatio("9:16");
+      setBrightness(99);
+      setContrast(116);
+      setSaturation(96);
+      setVignette(34);
+      setCinemaBars(true);
+      setShowRetentionBar(false);
+      setSfxEnabled(true);
+      setClips((prev) =>
+        prev.map((c) => ({ ...c, cameraMotion: "zoomIn", transitionOut: "dissolve" }))
+      );
+      setAiMsg(isEn ? "Applied Luxury Cinema Reels Look (9:16 + Cinema Bars + Smooth Dissolve)" : "تم تطبيق ستايل الريلز الفخم (تباين سينمائي + أشرطة سينما + انتقالات ناعمة)");
+    } else if (mode === "edu") {
+      setRatio("16:9");
+      setBrightness(105);
+      setContrast(106);
+      setSaturation(106);
+      setVignette(8);
+      setCinemaBars(false);
+      setShowRetentionBar(true);
+      setSfxEnabled(true);
+      setClips((prev) =>
+        prev.map((c) => ({ ...c, cameraMotion: "none", transitionOut: "cut" }))
+      );
+      setAiMsg(isEn ? "Applied Crisp YouTube Explainer Look (16:9 + Clean Cuts)" : "تم تطبيق ستايل الشرح التعليمي الواضح (16:9 يوتيوب + إضاءة نقية)");
+    } else {
+      setRatio("4:5");
+      setBrightness(103);
+      setContrast(115);
+      setSaturation(122);
+      setVignette(22);
+      setCinemaBars(false);
+      setShowRetentionBar(true);
+      setSfxEnabled(true);
+      setClips((prev) =>
+        prev.map((c) => ({ ...c, cameraMotion: "zoomOut", transitionOut: "flash" }))
+      );
+      setAiMsg(isEn ? "Applied Instagram 4:5 High-Converting Promo Look" : "تم تطبيق ستايل عرض إنستجرام 4:5 عالي التحويل");
+    }
+  };
 
   // Color, VFX, Sticker & Branding
   const [v69Lut, setV69Lut] = useState<MontageLutKeyV69>("natural");
@@ -1914,24 +1987,36 @@ export default function CinemaMontageStudio({
       {/* Hidden voiceover preview audio element */}
       {voUrl && <audio ref={voAudioElRef} src={voUrl} className="hidden" />}
 
-      {/* TOP CAPCUT STUDIO HEADER */}
-      <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-[#0d0a1a] to-rose-950/70 border border-white/15 p-3.5 shadow-2xl">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-200 border border-amber-400/40 mb-1">
-              🎞️ V73 ULTRA CREATOR NLE PRO • 🔇 {isEn ? "ZERO MUSIC" : "بدون موسيقى"}
-            </span>
-            <h2 className="text-base font-black text-white">
-              {isEn ? "Pro Video Montage Studio" : "استوديو المونتاج الاحترافي V73"}
+      {/* TOP V102 OBSIDIAN CINEMA NLE HEADER */}
+      <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.06] border border-white/[0.1] p-4 shadow-[0_18px_48px_-24px_rgba(0,0,0,0.95)]">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/15 text-amber-300 border border-amber-400/35">
+                <IconFilm className="w-3 h-3" />
+                <span>CINEMA NLE V102 PRO</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+                <IconShieldCheck className="w-3 h-3" />
+                <span>{isEn ? "Zero Music" : "بدون موسيقى"}</span>
+              </span>
+              {clips.length > 0 && (
+                <span className="text-[10px] font-mono text-white/60 bg-white/[0.05] px-2 py-0.5 rounded-full border border-white/10">
+                  {clips.length} {isEn ? "clips" : "لقطة"} • {fmtTime(totalDuration)}
+                </span>
+              )}
+            </div>
+            <h2 className="text-base font-black text-white tracking-tight">
+              {isEn ? "Cinema Montage Studio Pro" : "استوديو المونتاج السينمائي V102"}
             </h2>
-            <p className="text-[11px] text-white/65">
+            <p className="text-[11px] text-white/60 mt-0.5">
               {isEn
-                ? "Real original audio + smooth export + PiP B-Roll + 1-Tap AI AutoCut + Cinema SFX"
-                : "صوت الفيديو الأصلي كامل + تصدير ناعم بدون تقطيع + طبقات صور PiP + مونتاج ذكي بضغطة واحدة"}
+                ? "Original audio 100% + AI AutoCut + TikTok Safe-Zone + 5-Engine Pro FX Suite"
+                : "صوت أصلي 100% • مونتاج ذكي بضغطة واحدة • إطار أمان تيك توك • 5 محركات مؤثرات احترافية"}
             </p>
           </div>
-          <label className="shrink-0 px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-600 text-white font-black text-xs shadow-lg cursor-pointer active:scale-95 transition">
-            <span>{uploadingMedia ? "⏳..." : isEn ? "+ Add Media" : "+ إضافة فيديو/صور"}</span>
+          <label className="shrink-0 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-black text-xs shadow-lg cursor-pointer active:scale-95 transition">
+            <span>{uploadingMedia ? "..." : isEn ? "+ Add Media" : "+ إضافة ميديا"}</span>
             <input
               type="file"
               accept="video/*,image/*"
@@ -1943,24 +2028,36 @@ export default function CinemaMontageStudio({
         </div>
       </div>
 
-      {/* CLEAN CAPCUT EMPTY STATE WHEN NO MEDIA UPLOADED YET */}
+      {/* V102 OBSIDIAN PRO EMPTY STATE LAUNCHER */}
       {clips.length === 0 ? (
-        <div className="rounded-3xl bg-gradient-to-b from-white/[0.05] to-black/60 border-2 border-dashed border-amber-400/40 p-8 text-center space-y-4 shadow-2xl">
-          <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-amber-400/25 to-rose-500/25 border border-amber-400/40 flex items-center justify-center text-3xl">
-            🎬
+        <div className="rounded-3xl bg-gradient-to-b from-white/[0.04] to-black/80 border border-dashed border-amber-400/35 p-7 text-center space-y-4 shadow-2xl">
+          <div className="w-16 h-16 mx-auto rounded-3xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center text-amber-300 shadow-lg">
+            <IconFilm className="w-8 h-8" />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <h3 className="text-base font-black text-white">
-              {isEn ? "Start a New Pro Montage Project" : "ابدأ مشروع مونتاج احترافي جديد"}
+              {isEn ? "Start a Flagship Montage Project" : "ابدأ مشروع مونتاج سينمائي جديد"}
             </h3>
-            <p className="text-xs text-white/65 max-w-sm mx-auto">
+            <p className="text-xs text-white/60 max-w-sm mx-auto leading-relaxed">
               {isEn
-                ? "Upload 1 or more videos/photos from your phone. Original audio is preserved 100%, with 1-tap Zoom In/Out, synced captions, PiP overlays & Cinema SFX."
-                : "ارفع فيديو أو أكتر (أو صور) من موبايلك — صوت الفيديو الأصلي محفوظ 100% مع قص ذكي، زووم إن وأوت، كابشن متزامن، وطبقات صور بدون موسيقى."}
+                ? "Select videos or photos from your phone — preserve original audio, auto-cut silences, add viral captions, PiP layers & pure cinema SFX."
+                : "اختار فيديو أو صور من موبايلك — صوتك الأصلي محفوظ 100% مع حذف السكوت تلقائياً، تفريغ الكلام، طبقات PiP، ومؤثرات سينمائية بدون موسيقى."}
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-600 text-white font-black text-sm shadow-xl cursor-pointer active:scale-95 transition">
-            <span>📁 {isEn ? "Choose Videos or Photos" : "اختر فيديوهات أو صور من الموبايل"}</span>
+          <div className="grid grid-cols-3 gap-1.5 max-w-md mx-auto">
+            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] py-2 px-1.5 text-[10px] font-bold text-white/75">
+              {isEn ? "100% Original Audio" : "صوت أصلي 100%"}
+            </div>
+            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] py-2 px-1.5 text-[10px] font-bold text-white/75">
+              {isEn ? "AI Auto-Captions" : "تفريغ كلام AI"}
+            </div>
+            <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] py-2 px-1.5 text-[10px] font-bold text-white/75">
+              {isEn ? "Zero-Music SFX" : "مؤثرات بدون موسيقى"}
+            </div>
+          </div>
+          <label className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-black text-xs shadow-xl cursor-pointer active:scale-95 transition">
+            <IconSparkles className="w-4 h-4" />
+            <span>{isEn ? "Choose Videos or Photos" : "اختار فيديوهات أو صور من الموبايل"}</span>
             <input
               type="file"
               accept="video/*,image/*"
@@ -2031,8 +2128,26 @@ export default function CinemaMontageStudio({
                   : "✂️ احذف السكوت تلقائياً"}
               </button>
             </div>
+            {/* V102 1-Tap Commercial Look Presets */}
+            <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+              {[
+                { id: "tiktok" as const, ar: "تيك توك سريع", en: "TikTok Ad" },
+                { id: "luxury" as const, ar: "ريلز فخم", en: "Luxury" },
+                { id: "edu" as const, ar: "شرح 16:9", en: "YouTube" },
+                { id: "promo" as const, ar: "عرض 4:5", en: "Promo 4:5" },
+              ].map((lk) => (
+                <button
+                  key={lk.id}
+                  type="button"
+                  onClick={() => applyCommercialLookV102(lk.id)}
+                  className="py-1.5 px-1.5 rounded-xl bg-black/50 hover:bg-amber-400/20 border border-white/12 hover:border-amber-400/45 text-[10px] font-black text-white/85 transition active:scale-95 truncate"
+                >
+                  {isEn ? lk.en : lk.ar}
+                </button>
+              ))}
+            </div>
             {aiMsg && (
-              <div className="rounded-xl bg-black/45 border border-amber-400/30 px-2.5 py-1.5 text-[11px] font-bold text-amber-200">
+              <div className="rounded-xl bg-black/55 border border-amber-400/35 px-2.5 py-1.5 text-[11px] font-bold text-amber-200">
                 {aiMsg}
               </div>
             )}
@@ -2132,6 +2247,18 @@ export default function CinemaMontageStudio({
                 >
                   🖼️ {isEn ? "Cover" : "غلاف HD"}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSafeZone((v) => !v)}
+                  className={`inline-flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded-lg border transition active:scale-95 ${
+                    showSafeZone
+                      ? "bg-amber-400 text-slate-950 border-amber-300"
+                      : "bg-black/60 text-white/75 border-white/12 hover:text-white"
+                  }`}
+                >
+                  <IconTarget className="w-3 h-3" />
+                  <span>{isEn ? "Safe Zone" : "إطار الأمان"}</span>
+                </button>
                 <span className="text-[10px] font-mono text-amber-300 bg-black/60 px-2 py-1 rounded-lg border border-white/10">
                   {fmtTime(playheadSec)} / {fmtTime(totalDuration)}
                 </span>
@@ -2145,11 +2272,26 @@ export default function CinemaMontageStudio({
                 onClick={togglePlay}
                 className="max-h-[340px] w-auto object-contain cursor-pointer"
               />
+              {showSafeZone && (
+                <div className="pointer-events-none absolute inset-0 flex justify-center">
+                  <div className="relative h-full aspect-[9/16] max-w-full border border-dashed border-amber-400/60">
+                    <div className="absolute top-2 inset-x-3 h-6 rounded bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-[9px] font-bold text-rose-200">
+                      {isEn ? "Top UI Zone" : "منطقة العنوان العلوي"}
+                    </div>
+                    <div className="absolute right-1.5 bottom-16 w-8 h-32 rounded bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-[8px] font-bold text-rose-200 [writing-mode:vertical-rl]">
+                      {isEn ? "Buttons" : "الأزرار"}
+                    </div>
+                    <div className="absolute bottom-1.5 inset-x-2 h-12 rounded bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-[9px] font-bold text-rose-200">
+                      {isEn ? "Captions / Description Zone" : "منطقة الوصف والكابشن"}
+                    </div>
+                  </div>
+                </div>
+              )}
               {!isPlaying && (
                 <button
                   type="button"
                   onClick={togglePlay}
-                  className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/65 border border-white/30 text-white text-xl flex items-center justify-center shadow-2xl active:scale-90 transition"
+                  className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/70 border border-white/30 text-white text-xl flex items-center justify-center shadow-2xl active:scale-90 transition"
                 >
                   ▶
                 </button>
@@ -2297,32 +2439,34 @@ export default function CinemaMontageStudio({
             </div>
           </div>
 
-          {/* CAPCUT 6-TAB BOTTOM DOCK */}
-          <div className="grid grid-cols-6 gap-1 rounded-2xl bg-black/55 border border-white/12 p-1">
-            {(
-              [
-                { id: "edit", icon: "✂️", ar: "تحرير", en: "Edit" },
-                { id: "pip", icon: "🖼️", ar: "طبقة", en: "PiP" },
-                { id: "text", icon: "💬", ar: "نص", en: "Text" },
-                { id: "color", icon: "🎨", ar: "ألوان", en: "Color" },
-                { id: "audio", icon: "🔊", ar: "صوت", en: "Audio" },
-                { id: "export", icon: "🎬", ar: "تصدير", en: "Export" },
-              ] as Array<{ id: DockTabKey; icon: string; ar: string; en: string }>
-            ).map((tb) => (
-              <button
-                key={tb.id}
-                type="button"
-                onClick={() => setDockTab(tb.id)}
-                className={`py-2 rounded-xl text-[10px] font-black transition active:scale-95 ${
-                  dockTab === tb.id
-                    ? "bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 shadow"
-                    : "text-white/70 hover:text-white"
-                }`}
-              >
-                <div className="text-sm leading-none mb-0.5">{tb.icon}</div>
-                <div>{isEn ? tb.en : tb.ar}</div>
-              </button>
-            ))}
+          {/* V102 OBSIDIAN 6-TAB SVG BOTTOM DOCK */}
+          <div className="grid grid-cols-6 gap-1 rounded-2xl bg-black/75 border border-white/[0.1] p-1 shadow-xl">
+            {[
+              { id: "edit" as DockTabKey, Icon: IconFilm, ar: "تحرير", en: "Edit" },
+              { id: "pip" as DockTabKey, Icon: IconLayers, ar: "طبقة", en: "PiP" },
+              { id: "text" as DockTabKey, Icon: IconMessage, ar: "نص", en: "Text" },
+              { id: "color" as DockTabKey, Icon: IconPalette, ar: "مؤثرات", en: "FX" },
+              { id: "audio" as DockTabKey, Icon: IconBolt, ar: "صوت", en: "Audio" },
+              { id: "export" as DockTabKey, Icon: IconDownload, ar: "تصدير", en: "Export" },
+            ].map((tb) => {
+              const IconComp = tb.Icon;
+              const active = dockTab === tb.id;
+              return (
+                <button
+                  key={tb.id}
+                  type="button"
+                  onClick={() => setDockTab(tb.id)}
+                  className={`py-2 px-1 rounded-xl text-[10px] font-black flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
+                    active
+                      ? "bg-white text-slate-950 shadow-md"
+                      : "text-white/65 hover:text-white hover:bg-white/[0.05]"
+                  }`}
+                >
+                  <IconComp className={`w-4 h-4 ${active ? "text-slate-950" : "text-amber-300/90"}`} />
+                  <span>{isEn ? tb.en : tb.ar}</span>
+                </button>
+              );
+            })}
           </div>
 
           {/* TAB 1: EDIT (Templates, Trim, Speed, Zoom/Camera Motion, Transform, Transitions) */}
@@ -2780,9 +2924,34 @@ export default function CinemaMontageStudio({
             </div>
           )}
 
-          {/* TAB 4: HOLLYWOOD COLORS & VFX */}
+          {/* TAB 4: V102 ORGANIZED 5-ENGINE PRO FX STUDIO */}
           {dockTab === "color" && (
-            <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
+            <div className="rounded-3xl bg-white/[0.03] border border-white/[0.1] p-3.5 space-y-3">
+              {/* V102 5-Sub-Pill Pro Engine Switcher (Zero Scroll Fatigue!) */}
+              <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-black/60 border border-white/[0.08]">
+                {[
+                  { id: "lut" as const, ar: "الألوان", en: "Color" },
+                  { id: "mg" as const, ar: "موشن V97", en: "Motion" },
+                  { id: "pro" as const, ar: "كروما V96", en: "Pro NLE" },
+                  { id: "director" as const, ar: "المخرج", en: "Director" },
+                  { id: "sfx" as const, ar: "مؤثرات", en: "SFX" },
+                ].map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => setFxSubTab(sub.id)}
+                    className={`py-2 px-1 rounded-xl text-[10px] font-black transition active:scale-95 truncate ${
+                      fxSubTab === sub.id
+                        ? "bg-amber-400 text-slate-950 shadow"
+                        : "text-white/65 hover:text-white"
+                    }`}
+                  >
+                    {isEn ? sub.en : sub.ar}
+                  </button>
+                ))}
+              </div>
+              {fxSubTab === "lut" && (
+              <div className="space-y-3">
               <div className="space-y-1.5">
                 <div className="text-[11px] font-black text-cyan-200">
                   💎 {isEn ? "Hollywood Color Grading LUTs" : "فلاتر تلوين هوليوود التلقائية"}
@@ -2831,6 +3000,10 @@ export default function CinemaMontageStudio({
                 </div>
               </div>
 
+              </div>
+              )}
+
+              {fxSubTab === "mg" && (
               {/* V97 CINEMA MOTION GRAPHICS & VIRAL ENGINE PRO — 10 JAW-DROPPING MODULES */}
               <div className="rounded-2xl bg-gradient-to-br from-violet-950/65 via-slate-950/90 to-rose-950/60 border border-violet-400/50 p-3 space-y-3 shadow-xl">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -3017,6 +3190,9 @@ export default function CinemaMontageStudio({
                 )}
               </div>
 
+              )}
+
+              {fxSubTab === "pro" && (
               {/* V96 ULTIMATE MASTER PRO — KEYFRAMES, SPEED RAMP, CHROMA KEY, FOCAL CROP, SPOTLIGHT/BLUR/CALLOUT, SRT KARAOKE */}
               <div className="rounded-2xl bg-gradient-to-br from-emerald-950/60 via-slate-950/90 to-sky-950/60 border border-emerald-400/45 p-3 space-y-3 shadow-xl">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -3274,6 +3450,10 @@ export default function CinemaMontageStudio({
                 </div>
               </div>
 
+              )}
+
+              {fxSubTab === "director" && (
+              <div className="space-y-3">
               {/* V95 BEYOND CAPCUT & PREMIERE — 1-TAP AI AUTO-DIRECTOR + BLUR-BG FRAME + BROADCAST GRAPHICS */}
               <div className="rounded-2xl bg-gradient-to-br from-amber-950/60 via-slate-950/90 to-fuchsia-950/60 border border-amber-400/45 p-3 space-y-2.5 shadow-xl">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -3390,6 +3570,11 @@ export default function CinemaMontageStudio({
                 </div>
               </div>
 
+              </div>
+              )}
+
+              {fxSubTab === "sfx" && (
+              <div className="space-y-3">
               {/* V93 Pro Broadcast Voice FX Presets (6 Studio Filters — Zero Music) */}
               <div className="rounded-2xl bg-emerald-950/45 border border-emerald-400/30 p-2.5 space-y-2">
                 <div className="text-[11px] font-black text-emerald-200">
@@ -3503,6 +3688,9 @@ export default function CinemaMontageStudio({
                   <input type="range" min={0} max={75} value={vignette} onChange={(e) => setVignette(Number(e.target.value))} className="w-full accent-amber-400" />
                 </div>
               </div>
+
+              </div>
+              )}
 
               <button
                 type="button"

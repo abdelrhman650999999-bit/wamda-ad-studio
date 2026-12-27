@@ -789,7 +789,7 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
   return (
     <div className="space-y-3">
       {/* 4-in-1 Sub-Mode Switcher */}
-      <div className="rounded-3xl bg-gradient-to-br from-indigo-950/70 via-slate-900/90 to-amber-950/40 border border-indigo-400/35 p-3.5 space-y-3">
+      <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.05] border border-indigo-400/35 p-3.5 space-y-3">
         <div>
           <h3 className="text-sm font-black text-white">
             {isEn
@@ -1640,7 +1640,7 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
 
       {/* MODE 5 RESULT: 2-HOST AI PODCAST (NOTEBOOKLM KILLER!) */}
       {mode === "podcast" && podcastData && (
-        <div className="rounded-3xl bg-gradient-to-br from-fuchsia-950/60 via-slate-900 to-indigo-950/70 border border-fuchsia-400/40 p-4 space-y-3">
+        <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.05] border border-fuchsia-400/40 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="text-sm font-black text-amber-300">🎙️ {podcastData.episodeTitle}</h4>

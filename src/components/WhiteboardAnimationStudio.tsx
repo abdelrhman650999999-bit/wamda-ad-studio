@@ -1,6 +1,12 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import {
+  AVATAR_POSES_50,
+  AvatarPose50,
+  CalloutStyle50,
+  convertImageToSketchDataUrl50,
+} from "../lib/whiteboardAssets50";
+import {
   AspectMode50,
   BOARD_SURFACES_50,
   BoardSurface50,
@@ -142,6 +148,23 @@ export default function WhiteboardAnimationStudio({
     };
   }, [isPlaying, project, safeIdx, progress, step]);
 
+  const handleSketchUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const sketchUrl = convertImageToSketchDataUrl50(img);
+      URL.revokeObjectURL(url);
+      if (sketchUrl) {
+        updateScene({ sketchDataUrl: sketchUrl, avatarPose: "none" });
+        flash(isEn ? "Photo converted to whiteboard sketch!" : "تم تحويل الصورة لرسم سكتش على السبورة!");
+      }
+    };
+    img.src = url;
+    e.target.value = "";
+  };
+
   // Phase 5: 1-Tap HD PNG Scene Snapshot Export
   const exportScenePng = () => {
     const isPort = project.aspect === "9:16";
@@ -168,7 +191,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 2/13
+              WHITEBOARD PRO 5.0 • حزمة 3/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -309,6 +332,68 @@ export default function WhiteboardAnimationStudio({
                 {d.emoji} {isEn ? d.en : d.ar}
               </button>
             ))}
+          </div>
+
+
+          {/* Pack 3: Arabic Presenter Avatar, Callout & Photo-to-Sketch */}
+          <div className="space-y-2 rounded-2xl bg-white/[0.03] border border-white/10 p-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[10.5px] font-black text-amber-200">
+                {isEn ? "Presenter Avatar or Photo-to-Sketch:" : "شخصية مقدّم أو تحويل صورتك لسكتش:"}
+              </span>
+              <label className="px-2.5 py-1 rounded-lg bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/50 text-indigo-100 text-[10px] font-black cursor-pointer">
+                🖼️ {isEn ? "Photo → Sketch" : "صورة ← سكتش"}
+                <input type="file" accept="image/*" onChange={handleSketchUpload} className="hidden" />
+              </label>
+            </div>
+            {currentScene.sketchDataUrl && (
+              <div className="flex items-center justify-between rounded-lg bg-emerald-500/15 border border-emerald-400/35 px-2.5 py-1 text-[10px] text-emerald-200 font-bold">
+                <span>✓ {isEn ? "Custom sketch active on this scene" : "رسم السكتش المخصص مفعل لهذا المشهد"}</span>
+                <button type="button" onClick={() => updateScene({ sketchDataUrl: "" })} className="text-rose-300 font-black">
+                  {isEn ? "Clear" : "إزالة"}
+                </button>
+              </div>
+            )}
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
+              {AVATAR_POSES_50.map((av) => (
+                <button
+                  key={av.id}
+                  type="button"
+                  onClick={() => updateScene({ avatarPose: av.id as AvatarPose50, sketchDataUrl: "" })}
+                  className={`py-1.5 px-1 rounded-lg text-[10px] font-black border ${
+                    (currentScene.avatarPose || "none") === av.id && !currentScene.sketchDataUrl
+                      ? "bg-amber-400 text-slate-950 border-amber-300"
+                      : "bg-black/45 text-white/80 border-white/15"
+                  }`}
+                >
+                  {isEn ? av.en : av.ar}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1 flex-wrap">
+              <span className="text-[10px] font-bold text-white/60 me-1">{isEn ? "Title Frame:" : "إطار العنوان:"}</span>
+              {(
+                [
+                  ["none", isEn ? "None" : "بدون"],
+                  ["box", isEn ? "Box" : "صندوق"],
+                  ["bubble", isEn ? "Bubble" : "فقاعة"],
+                  ["ribbon", isEn ? "Ribbon" : "شريط"],
+                ] as [CalloutStyle50, string][]
+              ).map(([cId, lbl]) => (
+                <button
+                  key={cId}
+                  type="button"
+                  onClick={() => updateScene({ callout: cId })}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                    (currentScene.callout || "none") === cId
+                      ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                      : "bg-black/45 text-white/75 border-white/15"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex justify-between gap-2">

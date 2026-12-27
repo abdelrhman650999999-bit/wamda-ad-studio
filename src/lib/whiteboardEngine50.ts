@@ -1,10 +1,18 @@
 // Whiteboard PRO 5.0 — Modular Engine (Pack 2: True Stroke-by-Stroke Vector Doodles, Realistic Hand, Ink & Sketch Wobble)
 // ZERO background music — 100% client-side 60fps Canvas
+import {
+  AvatarPose50,
+  CalloutStyle50,
+  EXTENDED_DOODLES_50,
+  ExtendedDoodleId50,
+  getAvatarPaths50,
+  getExtraDoodlePaths50,
+} from "./whiteboardAssets50";
 
 export type AspectMode50 = "9:16" | "16:9";
 export type BoardSurface50 = "whiteboard" | "chalkboard" | "blueprint" | "kraft";
 export type HandStyle50 = "marker_hand" | "pen_only" | "chalk_hand" | "none";
-export type DoodleId50 = "bulb" | "rocket" | "chart" | "check" | "heart" | "book" | "phone" | "target";
+export type DoodleId50 = ExtendedDoodleId50;
 export type InkPreset50 = "auto" | "blue" | "emerald" | "crimson" | "gold" | "obsidian";
 export type StrokeWidth50 = "thin" | "medium" | "bold";
 
@@ -14,6 +22,9 @@ export interface WbScene50 {
   subtitle: string;
   highlightWord: string;
   doodle: DoodleId50;
+  avatarPose?: AvatarPose50;
+  callout?: CalloutStyle50;
+  sketchDataUrl?: string;
   durationSec: number;
 }
 
@@ -79,7 +90,8 @@ export const BOARD_SURFACES_50: Record<
   },
 };
 
-export const DOODLES_50: Array<{ id: DoodleId50; ar: string; en: string; emoji: string }> = [
+export const DOODLES_50 = EXTENDED_DOODLES_50;
+const _LEGACY_DOODLES_50 = [
   { id: "bulb", ar: "فكرة", en: "Idea", emoji: "💡" },
   { id: "rocket", ar: "انطلاق", en: "Launch", emoji: "🚀" },
   { id: "chart", ar: "نمو", en: "Growth", emoji: "📈" },
@@ -207,6 +219,8 @@ function sampleCircle(cx: number, cy: number, radius: number, steps = 24, startA
 
 // Phase 6: Unique hand-crafted multi-stroke vector paths for EVERY doodle!
 function getDoodlePaths(doodle: DoodleId50, cx: number, cy: number, r: number): Array<Array<[number, number]>> {
+  const extra = getExtraDoodlePaths50(doodle, cx, cy, r);
+  if (extra) return extra;
   if (doodle === "bulb") {
     const glass = sampleCircle(cx, cy - r * 0.15, r * 0.52, 20, Math.PI * 0.72, Math.PI * 1.56);
     glass.push([cx + r * 0.24, cy + r * 0.45], [cx - r * 0.24, cy + r * 0.45], glass[0]);
@@ -352,6 +366,8 @@ function drawHandCursor(ctx: CanvasRenderingContext2D, x: number, y: number, sty
   ctx.restore();
 }
 
+const sketchImgCache = new Map<string, HTMLImageElement>();
+
 export function renderWhiteboardFrame50(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -396,7 +412,13 @@ export function renderWhiteboardFrame50(
 
   // 2. Smooth Eased Progressive Vector Doodle (0.00 -> 0.46)
   const drawPhase = easeInOutCubic(Math.min(1, rawProgress / 0.46));
-  const paths = getDoodlePaths(scene.doodle, doodleCx, doodleCy, doodleR);
+  const useSketch = Boolean(scene.sketchDataUrl);
+  const useAvatar = !useSketch && scene.avatarPose && scene.avatarPose !== "none";
+  const paths = useSketch
+    ? []
+    : useAvatar
+    ? getAvatarPaths50(scene.avatarPose as AvatarPose50, doodleCx, doodleCy, doodleR)
+    : getDoodlePaths(scene.doodle, doodleCx, doodleCy, doodleR);
   ctx.strokeStyle = inkColor;
   ctx.lineWidth = Math.max(3, Math.round(w * 0.0085 * strokeMult));
   ctx.lineCap = "round";
@@ -409,6 +431,32 @@ export function renderWhiteboardFrame50(
     if (localP > 0) {
       const tip = drawPolylineProgress(ctx, paths[i], localP, wobble, i + sceneIdx * 7);
       if (localP < 1) penTip = tip;
+    }
+  }
+
+  if (useSketch && scene.sketchDataUrl) {
+    let simg = sketchImgCache.get(scene.sketchDataUrl);
+    if (!simg) {
+      simg = new Image();
+      simg.src = scene.sketchDataUrl;
+      sketchImgCache.set(scene.sketchDataUrl, simg);
+    }
+    if (simg.complete && simg.naturalWidth > 0) {
+      const box = doodleR * 2.15;
+      const ratio = Math.min(box / simg.naturalWidth, box / simg.naturalHeight);
+      const dw = simg.naturalWidth * ratio;
+      const dh = simg.naturalHeight * ratio;
+      const sx = doodleCx - dw / 2;
+      const sy = doodleCy - dh / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sx, sy, dw, dh * drawPhase);
+      ctx.clip();
+      ctx.drawImage(simg, sx, sy, dw, dh);
+      ctx.restore();
+      if (drawPhase < 1) {
+        penTip = [sx + dw * (0.2 + 0.6 * ((drawPhase * 6) % 1)), sy + dh * drawPhase];
+      }
     }
   }
 
@@ -425,6 +473,28 @@ export function renderWhiteboardFrame50(
   ctx.font = `900 ${titleFont}px Cairo, sans-serif`;
   const titleLines = wrapLines(ctx, scene.title, textMaxW);
   const visibleTitleChars = Math.ceil(scene.title.length * Math.min(1, textPhase * 1.35));
+
+  if (scene.callout && scene.callout !== "none" && textPhase > 0.15) {
+    ctx.save();
+    ctx.strokeStyle = inkColor;
+    ctx.lineWidth = Math.max(2.5, Math.round(w * 0.005 * strokeMult));
+    const cw = textMaxW * 0.94;
+    const ch = Math.max(80, titleLines.length * titleFont * 1.45 + 24);
+    const cxBox = textAreaX - cw / 2;
+    const cyBox = textY - titleFont * 0.72;
+    ctx.beginPath();
+    if (scene.callout === "bubble") {
+      ctx.roundRect(cxBox, cyBox, cw, ch, 26);
+    } else if (scene.callout === "ribbon") {
+      ctx.fillStyle = surf.highlight;
+      ctx.fillRect(cxBox, cyBox, cw, ch);
+      ctx.rect(cxBox, cyBox, cw, ch);
+    } else {
+      ctx.roundRect(cxBox, cyBox, cw, ch, 10);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
 
   let charCursor = 0;
   for (const line of titleLines) {

@@ -1,6 +1,7 @@
 "use client";
 import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
+import { LongFormProBar30 } from "./YouTubeGrowthPro30";
 
 type LongThemeKey = "cinemaDoc" | "youtubePro" | "goldHistory" | "techFuture" | "cleanCourse";
 type LongStyleKey = "documentary" | "youtube_edu" | "storytelling" | "business" | "faceless_top";
@@ -895,7 +896,7 @@ export default function LongFormVideoStudio({ isEn, adLang, dialect, defaultTopi
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-blue-500/20 text-blue-200 border border-blue-400/35 mb-1">
-              📺 V35 AI LONG-FORM VIDEO STUDIO
+              📺 LONG-FORM VIDEO 3.0 PRO
             </span>
             <h2 className="text-lg font-black text-white">
               {isEn ? "AI Long-Form YouTube & Documentary Maker" : "صانع الفيديوهات الطويلة بالذكاء الاصطناعي"}
@@ -918,6 +919,19 @@ export default function LongFormVideoStudio({ isEn, adLang, dialect, defaultTopi
           onChange={(e) => setTopic(e.target.value)}
           placeholder={isEn ? "Enter your YouTube / Documentary topic..." : "اكتب موضوع الفيديو الطويل أو الوثائقي..."}
           className="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-xs text-white placeholder-white/40"
+        />
+
+        <LongFormProBar30
+          isEn={isEn}
+          videoTitle={videoTitle}
+          ytDesc={ytDesc}
+          seoTags={seoTags}
+          chaptersCount={chapters.length}
+          onSelectBlueprint={(bp) => {
+            setTopic(isEn ? bp.topicEn : bp.topicAr);
+            setTargetMinutes(bp.minutes);
+            setRatio("16:9");
+          }}
         />
 
         {/* Target Length Selector */}

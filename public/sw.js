@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-3.0-phase8-commerce";
+const CACHE_NAME = "wamda-3.0-phase9-youtube";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

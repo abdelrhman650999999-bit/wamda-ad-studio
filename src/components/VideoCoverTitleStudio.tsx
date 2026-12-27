@@ -2,6 +2,7 @@
 import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
+import { CoverCtrAnalyzer30 } from "./YouTubeGrowthPro30";
 
 type CoverPlatformKey = "yt169" | "fb169" | "fb916" | "fb11";
 type CoverStyleKey = "mrbeast" | "fbViral" | "documentary" | "goldVip" | "neonShock";
@@ -681,7 +682,7 @@ export default function VideoCoverTitleStudio({ isEn, adLang, dialect }: Props) 
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-red-500/20 text-red-200 border border-red-400/35 mb-1">
-              🖼️ WAMDA V103 COVER & TITLE PRO
+              🖼️ COVER & TITLE 3.0 PRO
             </span>
             <h2 className="text-lg font-black text-white">
               {isEn ? "YouTube & Facebook Cover + Viral Title Studio" : "صانع غلاف وعنوان الفيديو لليوتيوب وفيسبوك"}
@@ -697,6 +698,21 @@ export default function VideoCoverTitleStudio({ isEn, adLang, dialect }: Props) 
             <input type="file" accept="video/*" onChange={handleVideoUpload} className="hidden" />
           </label>
         </div>
+
+        <CoverCtrAnalyzer30
+          isEn={isEn}
+          coverBigText={coverBigText}
+          boostContrast={boostContrast}
+          showBadge={showBadge}
+          onApplyPreset={(p) => {
+            setCoverBadge(isEn ? p.badgeEn : p.badgeAr);
+            setCoverBigText(isEn ? p.bigEn : p.bigAr);
+            setCoverSubText(isEn ? p.subEn : p.subAr);
+            setBoostContrast(p.contrast);
+            setVignetteAmt(p.vignette);
+            setShowBadge(true);
+          }}
+        />
 
         {/* Platform Size Selector */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">

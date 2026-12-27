@@ -1,4 +1,5 @@
 "use client";
+import WamdaMarketIntel40 from "./WamdaMarketIntel40";
 import { triggerHaptic } from "./WamdaDesignSystem30";
 import React, { useState } from "react";
 import {
@@ -527,6 +528,7 @@ export function CompetitorCrackerProV101({
           ))}
         </div>
       </div>
+      <WamdaMarketIntel40 />
     </section>
   );
 }

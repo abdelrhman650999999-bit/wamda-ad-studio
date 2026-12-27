@@ -467,9 +467,9 @@ export default function Home() {
 
     try {
       const cfg = JSON.parse(localStorage.getItem("wamda_pay_cfg") || "{}");
-      if (cfg.wa && cfg.wa !== "201000000000") setOwnerWhatsApp(cfg.wa);
-      if (cfg.vf && cfg.vf !== "01000000000") setOwnerVodafone(cfg.vf);
-      if (cfg.ip && cfg.ip !== "wamda@instapay") setOwnerInstaPay(cfg.ip);
+      if (cfg.wa && cfg.wa !== "201098872363") setOwnerWhatsApp(cfg.wa);
+      if (cfg.vf && cfg.vf !== "01098872363") setOwnerVodafone(cfg.vf);
+      if (cfg.ip && cfg.ip !== "01098872363") setOwnerInstaPay(cfg.ip);
       if (cfg.payLink) setOwnerPayLink(cfg.payLink);
     } catch {}
     fetch("/api/license", {

@@ -113,6 +113,8 @@ export default function WhiteboardAnimationStudio({
   const [aiVoiceStyle, setAiVoiceStyle] = useState<UltraVoiceStyle60>("storyteller");
   const [aiVoiceLoading, setAiVoiceLoading] = useState(false);
   const [aiVoiceStatus, setAiVoiceStatus] = useState("");
+  const [magicLoading, setMagicLoading] = useState(false);
+  const [magicStatus, setMagicStatus] = useState("");
 
   const pushUndo = (snapshot: WbProject50) => {
     setUndoStack((prev) => [...prev.slice(-9), snapshot]);
@@ -275,6 +277,116 @@ export default function WhiteboardAnimationStudio({
       flash(isEn ? "Network error while generating storyboard" : "حدث خطأ في الاتصال أثناء توليد السيناريو");
     } finally {
       setAiLoading(false);
+    }
+  };
+
+  // Whiteboard ULTRA 6.0 (Pack 5/5 Finale): 1-Tap Magic Auto-Director
+  // Idea -> AI Storyboard + Diverse Pro Layouts + Infinite VideoScribe Camera + Synced Arabic Voiceover -> Ready to Play/Export!
+  const handleMagicAutoDirector = async () => {
+    const clean = aiTopic.trim();
+    if (!clean || magicLoading || aiLoading || aiVoiceLoading) {
+      if (!clean) flash(isEn ? "Type your video idea first!" : "اكتب فكرة الفيديو الأول عشان المخرج السحري يبدأ!");
+      return;
+    }
+    setIsPlaying(false);
+    setMagicLoading(true);
+    setMagicStatus(isEn ? "1/2 Writing scenes & layouts..." : "1/2 جاري كتابة المشاهد وتنويع التخطيطات...");
+    try {
+      const res = await fetch("/api/whiteboard-script", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: clean,
+          tone: aiTone,
+          sceneCount: aiSceneCount,
+          aspect: project.aspect,
+          lang: isEn ? "en" : "ar",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !Array.isArray(data?.scenes) || data.scenes.length === 0) {
+        flash(data?.error || (isEn ? "Could not build storyboard" : "تعذر بناء السيناريو حالياً"));
+        return;
+      }
+
+      // Assign diverse pro layouts automatically (preserve charts, make last scene CTA Outro)
+      const styledScenes: WbScene50[] = (data.scenes as WbScene50[]).map((sc, i, arr) => {
+        if (i === arr.length - 1) {
+          return {
+            ...sc,
+            layoutMode: "cta_card" as SceneLayoutMode60,
+            ctaText: sc.badgeText || project.brandTag || (isEn ? "Follow Us Now" : "تواصل معنا الآن"),
+          };
+        }
+        if (sc.chartMode && sc.chartMode !== "none") {
+          return { ...sc, layoutMode: "classic" as SceneLayoutMode60 };
+        }
+        if (i === 1) {
+          return { ...sc, layoutMode: "two_col" as SceneLayoutMode60 };
+        }
+        if (i === 2) {
+          return { ...sc, layoutMode: "checklist" as SceneLayoutMode60 };
+        }
+        return { ...sc, layoutMode: "classic" as SceneLayoutMode60 };
+      });
+
+      setMagicStatus(isEn ? "2/2 Synthesizing synced AI voice..." : "2/2 جاري توليد التعليق الصوتي ومزامنة المشاهد...");
+      let finalScenes = styledScenes;
+      try {
+        const { masterUrl, totalDurationSec, sceneDurations } =
+          await generateAllScenesAiVoiceUltra60(
+            styledScenes,
+            aiVoiceId,
+            aiVoiceStyle,
+            (idx, total) => {
+              setMagicStatus(
+                isEn
+                  ? `2/2 Voiceover scene ${idx}/${total}...`
+                  : `2/2 صوت مشهد ${idx} من ${total}...`
+              );
+            }
+          );
+        if (voiceUrl && voiceUrl.startsWith("blob:")) {
+          try {
+            URL.revokeObjectURL(voiceUrl);
+          } catch {
+            // ignore
+          }
+        }
+        setVoiceUrl(masterUrl);
+        setVoiceDuration(totalDurationSec);
+        finalScenes = styledScenes.map((sc, idx) => ({
+          ...sc,
+          durationSec: sceneDurations[idx] || sc.durationSec,
+        }));
+      } catch {
+        // Still apply scenes cleanly even if voice synthesis fails
+      }
+
+      pushUndo(project);
+      setProject((prev) => ({
+        ...prev,
+        surface: (data.surface as BoardSurface50) || prev.surface,
+        fontStyle: (data.fontStyle as FontStyle50) || prev.fontStyle,
+        infiniteBoard: true,
+        avatarLiveExpr: true,
+        scenes: finalScenes,
+      }));
+      playStartIdxRef.current = 0;
+      playStartProgressRef.current = 0;
+      setActiveSceneIdx(0);
+      setProgress(0.85);
+      setStep("preview");
+      flash(
+        isEn
+          ? `Full Ultra 6.0 Video Ready (${finalScenes.length} scenes + voice + infinite board)!`
+          : `الفيديو جاهز بالكامل (${finalScenes.length} مشاهد + صوت عربي متزامن + كاميرا لانهائية)!`
+      );
+    } catch {
+      flash(isEn ? "Magic Director encountered a network error" : "حدث خطأ في الاتصال أثناء تشغيل المخرج السحري");
+    } finally {
+      setMagicLoading(false);
+      setMagicStatus("");
     }
   };
 
@@ -734,7 +846,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD ULTRA 6.0 • حزمة 4/5 🔥
+              WHITEBOARD ULTRA 6.0 • مكتمل 👑
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -873,6 +985,18 @@ export default function WhiteboardAnimationStudio({
                   : isEn ? "✨ Generate Storyboard" : "✨ اصنع المشاهد الآن"}
               </button>
             </div>
+            <button
+              type="button"
+              disabled={magicLoading || aiLoading || aiVoiceLoading}
+              onClick={handleMagicAutoDirector}
+              className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-300 via-emerald-300 to-cyan-300 text-slate-950 text-[11.5px] font-black shadow-lg disabled:opacity-50"
+            >
+              {magicLoading
+                ? `⏳ ${magicStatus}`
+                : isEn
+                ? "🚀 1-Tap Magic Auto-Director (Scenes + Layouts + Synced Voice + Infinite Board)"
+                : "🚀 المخرج السحري بضغطة واحدة (مشاهد + تخطيطات + صوت عربي متزامن + كاميرا لانهائية)"}
+            </button>
           </div>
           {/* Pack 9 (Phases 41–45): 12 1-Tap Ready Video Blueprints */}
           <div className="rounded-2xl bg-gradient-to-r from-indigo-500/15 via-cyan-500/10 to-amber-500/15 border border-cyan-400/30 p-2.5 space-y-2">

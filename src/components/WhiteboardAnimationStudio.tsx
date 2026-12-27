@@ -733,7 +733,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD ULTRA 6.0 • حزمة 2/5 🔥
+              WHITEBOARD ULTRA 6.0 • حزمة 3/5 🔥
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -1572,6 +1572,23 @@ export default function WhiteboardAnimationStudio({
               {project.studioLighting !== false
                 ? isEn ? "☑ Studio Board Lighting ON" : "☑ إضاءة استوديو السبورة مفعلة"
                 : isEn ? "☐ Flat Lighting" : "☐ إضاءة مسطحة"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setProject((p) => ({ ...p, infiniteBoard: !p.infiniteBoard }))}
+              className={`w-full py-2 px-2.5 rounded-xl text-[10.5px] font-black border transition ${
+                project.infiniteBoard
+                  ? "bg-gradient-to-r from-cyan-400/30 to-amber-400/25 border-cyan-300 text-white"
+                  : "bg-black/45 border-white/15 text-white/75"
+              }`}
+            >
+              {project.infiniteBoard
+                ? isEn
+                  ? "☑ 🌐 Infinite VideoScribe Camera + Finale Zoom-Out ON"
+                  : "☑ 🌐 كاميرا السبورة اللانهائية + Zoom Out ختامي (مفعل)"
+                : isEn
+                ? "☐ 🌐 Enable Infinite VideoScribe Panning & Finale Zoom-Out"
+                : "☐ 🌐 تفعيل كاميرا السبورة اللانهائية (سحب VideoScribe + Zoom Out ختامي)"}
             </button>
             <button
               type="button"

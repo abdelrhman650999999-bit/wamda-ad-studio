@@ -17,6 +17,10 @@ import {
 } from "./whiteboardComposer50";
 import { drawAvatarLiveExpressions50 } from "./whiteboardAvatarLive50";
 import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
+import {
+  computeInfiniteCamState60,
+  drawInfiniteBoardFinale60,
+} from "./whiteboardInfiniteCamera60";
 
 export type AspectMode50 = "9:16" | "16:9";
 export type BoardSurface50 = "whiteboard" | "chalkboard" | "blueprint" | "kraft";
@@ -64,6 +68,7 @@ export interface WbProject50 {
   highlightColor?: HighlightColor50;
   showProgressBar?: boolean;
   avatarLiveExpr?: boolean;
+  infiniteBoard?: boolean;
   brandTag: string;
   scenes: WbScene50[];
 }
@@ -441,14 +446,19 @@ export function renderWhiteboardFrame50(
 
   ctx.strokeStyle = surf.grid;
   ctx.lineWidth = 1;
+  const infCam = project.infiniteBoard
+    ? computeInfiniteCamState60(sceneIdx, project.scenes.length, rawProgress, w, h)
+    : null;
   const step = Math.round(w / 14);
-  for (let x = step; x < w; x += step) {
+  const gxOff = infCam ? ((infCam.gridShiftX % step) + step) % step : 0;
+  const gyOff = infCam ? ((infCam.gridShiftY % step) + step) % step : 0;
+  for (let x = gxOff; x < w; x += step) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, h);
     ctx.stroke();
   }
-  for (let y = step; y < h; y += step) {
+  for (let y = gyOff; y < h; y += step) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
@@ -468,9 +478,15 @@ export function renderWhiteboardFrame50(
   else if (camMode === "pan_left") camTx = (0.5 - camP) * w * 0.06;
   else if (camMode === "pan_right") camTx = (camP - 0.5) * w * 0.06;
 
+  // Infinite Board VideoScribe Pan-In Offset
+  if (infCam) {
+    camTx += infCam.panOffsetX;
+    camTy += infCam.panOffsetY;
+  }
+
   // Slide pan exit offset
   const transP = rawProgress > 0.88 ? (rawProgress - 0.88) / 0.12 : 0;
-  if (transMode === "slide_pan" && transP > 0) {
+  if (!infCam && transMode === "slide_pan" && transP > 0) {
     camTx -= easeInOutCubic(transP) * w;
   }
 
@@ -737,7 +753,7 @@ export function renderWhiteboardFrame50(
   ctx.restore();
 
   // Phase 22: Realistic Felt Whiteboard Eraser Wipe Transition
-  if (transMode === "eraser_wipe" && transP > 0) {
+  if (!infCam && transMode === "eraser_wipe" && transP > 0) {
     const ep = easeInOutCubic(transP);
     const wipeX = ep * (w + 160) - 80;
     ctx.fillStyle = surf.bg;
@@ -756,11 +772,33 @@ export function renderWhiteboardFrame50(
     ctx.fillStyle = "#f59e0b";
     ctx.fillRect(-16, -55, 16, 110);
     ctx.restore();
-  } else if (transMode === "fade_clean" && transP > 0) {
+  } else if (!infCam && transMode === "fade_clean" && transP > 0) {
     ctx.fillStyle = surf.bg;
     ctx.globalAlpha = easeInOutCubic(transP);
     ctx.fillRect(0, 0, w, h);
     ctx.globalAlpha = 1;
+  }
+
+  // Whiteboard ULTRA 6.0 (Pack 3/5): Finale Full-Board Zoom-Out Overview
+  if (infCam && infCam.finaleZoomBlend > 0.01) {
+    const fFont =
+      project.fontStyle === "amiri"
+        ? "Amiri, serif"
+        : project.fontStyle === "system"
+        ? "system-ui, sans-serif"
+        : "Cairo, sans-serif";
+    drawInfiniteBoardFinale60(
+      ctx,
+      w,
+      h,
+      project,
+      infCam.finaleZoomBlend,
+      surf.bg,
+      surf.grid,
+      inkColor,
+      surf.ink,
+      fFont
+    );
   }
 
   // Phase 24: Subtle Studio Overhead Lighting Vignette

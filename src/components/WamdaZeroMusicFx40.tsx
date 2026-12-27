@@ -1,4 +1,5 @@
 "use client";
+import WamdaVideoRepurpose40 from "./WamdaVideoRepurpose40";
 
 import React, { useState } from "react";
 import type { TimedCaption, MontageRatioKey, CaptionStyleKey } from "./CinemaMontageStudio";
@@ -191,7 +192,7 @@ export default function WamdaZeroMusicFx40({
       >
         <div>
           <p className="text-[11px] font-black text-amber-200">
-            🎬 محرك المونتاج بدون موسيقى 4.0 (المراحل 21–25)
+            🎬 محرك المونتاج بدون موسيقى 4.0 (المراحل 21–30 — المسار الثالث 100%)
           </p>
           <p className="text-[10px] text-white/60">
             مؤثرات سينمائية نقية (0% موسيقى) • كابشن حركي • قص الصمت • B-Roll
@@ -353,6 +354,12 @@ export default function WamdaZeroMusicFx40({
               )}
             </div>
           )}
+
+          <WamdaVideoRepurpose40
+            isEn={isEn}
+            totalDuration={totalDuration}
+            onNotify={onNotify}
+          />
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 "use client";
+import WamdaSessionRecovery40 from "../components/WamdaSessionRecovery40";
 import WamdaMonetizePro30 from "../components/WamdaMonetizePro30";
 import MultiBrandKitBar30 from "../components/MultiBrandKitBar30";
 import WamdaCloudVaultSheet30 from "../components/WamdaCloudVaultSheet30";
@@ -5068,6 +5069,20 @@ ${tags}`;
       )}
 
       {/* TAB 1: MAIN AD STUDIO */}
+      <WamdaSessionRecovery40
+        isEn={isEn}
+        productName={productName}
+        offer={offer}
+        productLink={productLink}
+        activeTab={tab}
+        onRestore={(snap) => {
+          setProductName(snap.productName);
+          if (snap.offer) setOffer(snap.offer);
+          if (snap.productLink) setProductLink(snap.productLink);
+          flashUiToast(isEn ? "Session restored!" : "تمت استعادة آخر جلسة بنجاح ⚡");
+        }}
+      />
+
       {tab === "studio" && (
         <section className="max-w-xl mx-auto p-4 space-y-5">
           <MultiBrandKitBar30

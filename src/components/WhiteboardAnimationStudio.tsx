@@ -22,6 +22,8 @@ import {
   INK_PRESETS_50,
   InkPreset50,
   StrokeWidth50,
+  CameraMode50,
+  TransitionMode50,
   WbProject50,
   WbScene50,
   renderWhiteboardFrame50,
@@ -275,7 +277,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 4/13
+              WHITEBOARD PRO 5.0 • حزمة 5/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -652,6 +654,73 @@ export default function WhiteboardAnimationStudio({
                   : isEn ? "☐ Clean Straight Lines" : "☐ خطوط هندسية مستقيمة"}
               </button>
             </div>
+          </div>
+
+          {/* Pack 5: Cinematic Camera Motion, Eraser Wipe & Studio Lighting */}
+          <div className="space-y-2 rounded-2xl bg-white/[0.03] border border-white/10 p-2.5">
+            <div className="text-[10.5px] font-black text-amber-200">
+              {isEn ? "Camera Motion & Scene Transition:" : "حركة الكاميرا والانتقال بين المشاهد:"}
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
+              {(
+                [
+                  ["zoom_in", isEn ? "🔍 Zoom In" : "🔍 تقريب"],
+                  ["zoom_out", isEn ? "🔎 Zoom Out" : "🔎 تبعيد"],
+                  ["pan_left", isEn ? "⬅️ Pan Left" : "⬅️ سحب يسار"],
+                  ["pan_right", isEn ? "➡️ Pan Right" : "➡️ سحب يمين"],
+                  ["static", isEn ? "📌 Static" : "📌 ثابت"],
+                ] as [CameraMode50, string][]
+              ).map(([cId, lbl]) => (
+                <button
+                  key={cId}
+                  type="button"
+                  onClick={() => setProject((p) => ({ ...p, cameraMode: cId }))}
+                  className={`py-1.5 px-1 rounded-lg text-[10px] font-black border ${
+                    (project.cameraMode || "zoom_in") === cId
+                      ? "bg-amber-400 text-slate-950 border-amber-300"
+                      : "bg-black/45 text-white/80 border-white/15"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
+              {(
+                [
+                  ["eraser_wipe", isEn ? "🧽 Eraser Wipe" : "🧽 مسح بالبشورة"],
+                  ["slide_pan", isEn ? "🎞️ Slide Pan" : "🎞️ انزلاق كاميرا"],
+                  ["fade_clean", isEn ? "✨ Clean Fade" : "✨ تلاشي ناعم"],
+                  ["none", isEn ? "⚡ Cut" : "⚡ قطع مباشر"],
+                ] as [TransitionMode50, string][]
+              ).map(([tId, lbl]) => (
+                <button
+                  key={tId}
+                  type="button"
+                  onClick={() => setProject((p) => ({ ...p, transitionMode: tId }))}
+                  className={`py-1.5 px-1.5 rounded-lg text-[10px] font-black border ${
+                    (project.transitionMode || "eraser_wipe") === tId
+                      ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                      : "bg-black/45 text-white/80 border-white/15"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setProject((p) => ({ ...p, studioLighting: p.studioLighting === false }))}
+              className={`w-full py-1.5 rounded-lg text-[10.5px] font-black border ${
+                project.studioLighting !== false
+                  ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-100"
+                  : "bg-black/45 border-white/15 text-white/70"
+              }`}
+            >
+              {project.studioLighting !== false
+                ? isEn ? "☑ Studio Board Lighting ON" : "☑ إضاءة استوديو السبورة مفعلة"
+                : isEn ? "☐ Flat Lighting" : "☐ إضاءة مسطحة"}
+            </button>
           </div>
 
           <input

@@ -15,6 +15,8 @@ export type HandStyle50 = "marker_hand" | "pen_only" | "chalk_hand" | "none";
 export type DoodleId50 = ExtendedDoodleId50;
 export type InkPreset50 = "auto" | "blue" | "emerald" | "crimson" | "gold" | "obsidian";
 export type StrokeWidth50 = "thin" | "medium" | "bold";
+export type CameraMode50 = "static" | "zoom_in" | "zoom_out" | "pan_left" | "pan_right";
+export type TransitionMode50 = "eraser_wipe" | "slide_pan" | "fade_clean" | "none";
 
 export interface WbScene50 {
   id: string;
@@ -35,6 +37,9 @@ export interface WbProject50 {
   inkPreset?: InkPreset50;
   strokeWidth?: StrokeWidth50;
   sketchWobble?: boolean;
+  cameraMode?: CameraMode50;
+  transitionMode?: TransitionMode50;
+  studioLighting?: boolean;
   brandTag: string;
   scenes: WbScene50[];
 }
@@ -109,6 +114,9 @@ export const DEFAULT_WB_PROJECT_50: WbProject50 = {
   inkPreset: "auto",
   strokeWidth: "medium",
   sketchWobble: true,
+  cameraMode: "zoom_in",
+  transitionMode: "eraser_wipe",
+  studioLighting: true,
   brandTag: "@WamdaStudio",
   scenes: [
     {
@@ -405,6 +413,28 @@ export function renderWhiteboardFrame50(
 
   if (!scene) return;
 
+  const camMode: CameraMode50 = project.cameraMode || "zoom_in";
+  const transMode: TransitionMode50 = project.transitionMode || "eraser_wipe";
+  const camP = easeInOutCubic(Math.min(1, rawProgress / 0.88));
+  let camScale = 1;
+  let camTx = 0;
+  let camTy = 0;
+  if (camMode === "zoom_in") camScale = 0.96 + 0.08 * camP;
+  else if (camMode === "zoom_out") camScale = 1.06 - 0.08 * camP;
+  else if (camMode === "pan_left") camTx = (0.5 - camP) * w * 0.06;
+  else if (camMode === "pan_right") camTx = (camP - 0.5) * w * 0.06;
+
+  // Slide pan exit offset
+  const transP = rawProgress > 0.88 ? (rawProgress - 0.88) / 0.12 : 0;
+  if (transMode === "slide_pan" && transP > 0) {
+    camTx -= easeInOutCubic(transP) * w;
+  }
+
+  ctx.save();
+  ctx.translate(w / 2 + camTx, h / 2 + camTy);
+  ctx.scale(camScale, camScale);
+  ctx.translate(-w / 2, -h / 2);
+
   const isPortrait = h > w;
   const doodleCx = isPortrait ? w / 2 : w * 0.25;
   const doodleCy = isPortrait ? h * 0.26 : h * 0.48;
@@ -562,5 +592,42 @@ export function renderWhiteboardFrame50(
   // 5. Realistic Hand Cursor
   if (penTip && rawProgress < 0.9) {
     drawHandCursor(ctx, penTip[0], penTip[1], project.handStyle, inkColor);
+  }
+  ctx.restore();
+
+  // Phase 22: Realistic Felt Whiteboard Eraser Wipe Transition
+  if (transMode === "eraser_wipe" && transP > 0) {
+    const ep = easeInOutCubic(transP);
+    const wipeX = ep * (w + 160) - 80;
+    ctx.fillStyle = surf.bg;
+    ctx.fillRect(0, 0, Math.max(0, wipeX), h);
+    // Draw physical felt eraser sweeping across
+    const ey = h * (0.25 + 0.45 * Math.sin(ep * Math.PI * 2));
+    ctx.save();
+    ctx.translate(wipeX, ey);
+    ctx.rotate(-0.12);
+    ctx.shadowColor = "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.roundRect(-22, -65, 44, 130, 10);
+    ctx.fill();
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillRect(-16, -55, 16, 110);
+    ctx.restore();
+  } else if (transMode === "fade_clean" && transP > 0) {
+    ctx.fillStyle = surf.bg;
+    ctx.globalAlpha = easeInOutCubic(transP);
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+  }
+
+  // Phase 24: Subtle Studio Overhead Lighting Vignette
+  if (project.studioLighting !== false) {
+    const vig = ctx.createRadialGradient(w / 2, h * 0.42, w * 0.2, w / 2, h / 2, Math.max(w, h) * 0.72);
+    vig.addColorStop(0, "rgba(255,255,255,0.04)");
+    vig.addColorStop(1, "rgba(0,0,0,0.16)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
   }
 }

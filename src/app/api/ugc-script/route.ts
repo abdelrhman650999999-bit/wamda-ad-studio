@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     const dialectText = DIALECT_MAP[String(dialect || "egyptian")] || DIALECT_MAP.egyptian;
     const genAI = getRotatingGeminiAI();
     const model = genAI.getGenerativeModel({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       generationConfig: { responseMimeType: "application/json" },
     });
 

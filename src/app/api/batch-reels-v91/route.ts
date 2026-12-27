@@ -46,7 +46,7 @@ ${outroLine ? `4. اختم كل ريل بجملة قريبة من: "${outroLine}
 }`;
 
     const { text } = await callGeminiWithFallback({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       prompt,
       generationConfig: { temperature: 0.75, responseMimeType: "application/json" },
     });

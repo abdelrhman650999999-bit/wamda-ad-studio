@@ -10,7 +10,7 @@ export const maxDuration = 45;
 //   Tier 1: Live 2026 Gemini Native Image Models (gemini-2.5-flash-image,
 //           gemini-3.1-flash-lite-image, gemini-3.1-flash-image)
 //   Tier 2: Pollinations.ai Free Server-Proxied AI Illustration (up to 1280x720)
-//   Tier 3: Gemini AI Vector SVG Art (gemini-2.5-flash + gemini-2.5-flash)
+//   Tier 3: Gemini AI Vector SVG Art (gemini-3.5-flash-lite + gemini-3.8-flash)
 //           with strict XML sanitization & explicit width/height for Canvas
 //   Tier 4: Openverse Creative Commons Visuals + Guaranteed Bespoke Vector Art
 // ============================================================================
@@ -291,9 +291,9 @@ export async function POST(req: NextRequest) {
     // TIER 1: Live 2026 Gemini Native Image Generation (Multi-Key Failover)
     // ========================================================================
     const imgModels = [
-      "gemini-3.1-flash-image", "gemini-2.5-flash-image",
-      "gemini-3.1-flash-lite-image",
       "gemini-3.1-flash-image",
+      "gemini-3.1-flash-lite-image",
+      "gemini-2.5-flash-image",
     ];
     for (let k = 0; k < Math.min(2, keys.length); k++) {
       for (let m = 0; m < imgModels.length; m++) {
@@ -364,7 +364,7 @@ export async function POST(req: NextRequest) {
       svgPrompt = `Return ONLY raw valid <svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">...</svg> (no markdown fences, ZERO <text> tags). Draw a rich 4K Apple Keynote flat-vector cinematic illustration with linear/radial gradients and glowing geometric shapes on dark navy #0b1120 backdrop depicting: ${concept.visual}.`;
     }
 
-    const svgModels = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
+    const svgModels = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"];
     for (let k = 0; k < keys.length; k++) {
       for (let m = 0; m < svgModels.length; m++) {
         try {

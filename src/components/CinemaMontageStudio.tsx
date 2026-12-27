@@ -3004,7 +3004,7 @@ export default function CinemaMontageStudio({
               )}
 
               {fxSubTab === "mg" && (
-              {/* V97 CINEMA MOTION GRAPHICS & VIRAL ENGINE PRO — 10 JAW-DROPPING MODULES */}
+              /* V97 CINEMA MOTION GRAPHICS & VIRAL ENGINE PRO — 10 JAW-DROPPING MODULES */
               <div className="rounded-2xl bg-gradient-to-br from-violet-950/65 via-slate-950/90 to-rose-950/60 border border-violet-400/50 p-3 space-y-3 shadow-xl">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="text-[11px] font-black text-violet-200">
@@ -3193,7 +3193,7 @@ export default function CinemaMontageStudio({
               )}
 
               {fxSubTab === "pro" && (
-              {/* V96 ULTIMATE MASTER PRO — KEYFRAMES, SPEED RAMP, CHROMA KEY, FOCAL CROP, SPOTLIGHT/BLUR/CALLOUT, SRT KARAOKE */}
+              /* V96 ULTIMATE MASTER PRO — KEYFRAMES, SPEED RAMP, CHROMA KEY, FOCAL CROP, SPOTLIGHT/BLUR/CALLOUT, SRT KARAOKE */
               <div className="rounded-2xl bg-gradient-to-br from-emerald-950/60 via-slate-950/90 to-sky-950/60 border border-emerald-400/45 p-3 space-y-3 shadow-xl">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="text-[11px] font-black text-emerald-300">

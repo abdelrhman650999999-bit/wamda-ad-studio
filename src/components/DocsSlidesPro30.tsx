@@ -1,4 +1,5 @@
 "use client";
+import WamdaDocsStudy40 from "./WamdaDocsStudy40";
 import React from "react";
 import { triggerHaptic } from "./WamdaDesignSystem30";
 
@@ -125,6 +126,7 @@ export default function DocsSlidesPro30({
           );
         })}
       </div>
+          <WamdaDocsStudy40 isEn={isEn} />
     </div>
   );
 }

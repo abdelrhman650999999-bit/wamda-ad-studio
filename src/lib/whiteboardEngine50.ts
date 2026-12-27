@@ -16,6 +16,7 @@ import {
   scaleNormalizedPaths50,
 } from "./whiteboardComposer50";
 import { drawAvatarLiveExpressions50 } from "./whiteboardAvatarLive50";
+import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
 
 export type AspectMode50 = "9:16" | "16:9";
 export type BoardSurface50 = "whiteboard" | "chalkboard" | "blueprint" | "kraft";
@@ -579,20 +580,17 @@ export function renderWhiteboardFrame50(
       sketchImgCache.set(scene.sketchDataUrl, simg);
     }
     if (simg.complete && simg.naturalWidth > 0) {
-      const box = doodleR * 2.15;
-      const ratio = Math.min(box / simg.naturalWidth, box / simg.naturalHeight);
-      const dw = simg.naturalWidth * ratio;
-      const dh = simg.naturalHeight * ratio;
-      const sx = doodleCx - dw / 2;
-      const sy = doodleCy - dh / 2;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(sx, sy, dw, dh * drawPhase);
-      ctx.clip();
-      ctx.drawImage(simg, sx, sy, dw, dh);
-      ctx.restore();
-      if (drawPhase < 1) {
-        penTip = [sx + dw * (0.2 + 0.6 * ((drawPhase * 6) % 1)), sy + dh * drawPhase];
+      const tip = drawIllustrationRevealUltra60(
+        ctx,
+        simg,
+        doodleCx,
+        doodleCy,
+        doodleR,
+        drawPhase,
+        project.surface
+      );
+      if (tip && drawPhase < 1) {
+        penTip = tip;
       }
     }
   }
@@ -734,7 +732,7 @@ export function renderWhiteboardFrame50(
 
   // 5. Realistic Hand Cursor
   if (penTip && rawProgress < 0.9) {
-    drawHandCursor(ctx, penTip[0], penTip[1], project.handStyle, inkColor);
+    drawHandUltra60(ctx, penTip[0], penTip[1], project.handStyle, inkColor, Math.min(w, h), rawProgress);
   }
   ctx.restore();
 

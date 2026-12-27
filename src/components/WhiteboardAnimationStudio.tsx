@@ -100,6 +100,7 @@ export default function WhiteboardAnimationStudio({
   const [aiLoading, setAiLoading] = useState(false);
   const [sketchPrompt, setSketchPrompt] = useState("");
   const [sketchLoading, setSketchLoading] = useState(false);
+  const [artLoading, setArtLoading] = useState(false);
 
   const pushUndo = (snapshot: WbProject50) => {
     setUndoStack((prev) => [...prev.slice(-9), snapshot]);
@@ -297,6 +298,57 @@ export default function WhiteboardAnimationStudio({
       flash(isEn ? "Network error generating sketch" : "حدث خطأ أثناء توليد السكتش");
     } finally {
       setSketchLoading(false);
+    }
+  };
+
+  // Whiteboard ULTRA 6.0 (Pack 1/5): Studio-Grade VideoScribe AI Line-Art Illustration Generator
+  const handleGenerateStudioLineArt = async (customPrompt?: string) => {
+    const q = (customPrompt ?? sketchPrompt).trim();
+    if (!q || artLoading) {
+      if (!q) flash(isEn ? "Type what to illustrate first!" : "اكتب وصف الرسمة الاحترافية الأول!");
+      return;
+    }
+    if (customPrompt) setSketchPrompt(customPrompt);
+    setArtLoading(true);
+    try {
+      const res = await fetch("/api/whiteboard-art", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: q }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.ok && data?.dataUrl) {
+        if (data.needsSketchFilter) {
+          const img = new Image();
+          img.onload = () => {
+            const converted = convertImageToSketchDataUrl50(img);
+            updateScene({
+              sketchDataUrl: converted || data.dataUrl,
+              customSketchPaths: undefined,
+              chartMode: "none",
+              diagramMode: "none",
+              avatarPose: "none",
+            });
+            flash(isEn ? "Studio Line-Art ready on board!" : "تم تجهيز الرسمة الاحترافية على السبورة!");
+          };
+          img.src = data.dataUrl;
+        } else {
+          updateScene({
+            sketchDataUrl: data.dataUrl,
+            customSketchPaths: undefined,
+            chartMode: "none",
+            diagramMode: "none",
+            avatarPose: "none",
+          });
+          flash(isEn ? "VideoScribe AI Line-Art generated!" : "تم توليد رسمة VideoScribe احترافية بالذكاء الاصطناعي!");
+        }
+      } else {
+        flash(isEn ? "Could not generate line-art right now" : "تعذر توليد الرسمة حالياً، جرب مرة أخرى");
+      }
+    } catch {
+      flash(isEn ? "Network error generating illustration" : "حدث خطأ في الاتصال أثناء توليد الرسمة");
+    } finally {
+      setArtLoading(false);
     }
   };
 
@@ -616,7 +668,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • مكتمل 65/65 🏆
+              WHITEBOARD ULTRA 6.0 • حزمة 1/5 🔥
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -1021,12 +1073,41 @@ export default function WhiteboardAnimationStudio({
               />
               <button
                 type="button"
+                disabled={artLoading}
+                onClick={() => handleGenerateStudioLineArt()}
+                className="shrink-0 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-300 to-cyan-300 text-slate-950 text-[10.5px] font-black disabled:opacity-50"
+              >
+                {artLoading ? "⏳" : isEn ? "🎨 AI Pro Art" : "🎨 رسمة PRO"}
+              </button>
+              <button
+                type="button"
                 disabled={sketchLoading}
                 onClick={handleGenerateCustomSketch}
-                className="shrink-0 px-2.5 py-1.5 rounded-xl bg-violet-400 text-slate-950 text-[10.5px] font-black disabled:opacity-50"
+                className="shrink-0 px-2 py-1.5 rounded-xl bg-violet-400/25 border border-violet-300/50 text-violet-100 text-[10px] font-black disabled:opacity-50"
               >
-                {sketchLoading ? "⏳" : isEn ? "✨ Sketch" : "✨ ارسم"}
+                {sketchLoading ? "⏳" : isEn ? "⚡ Fast" : "⚡ سريع"}
               </button>
+            </div>
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+              {(
+                [
+                  ["Arab entrepreneur explaining idea", "👔 رائد أعمال"],
+                  ["Luxury glass perfume bottle", "🧴 زجاجة عطر"],
+                  ["Beautiful Islamic mosque dome", "🕌 مسجد"],
+                  ["Student studying with laptop and books", "📚 طالب يذاكر"],
+                  ["Coffee cup with steam on desk", "☕ فنجان قهوة"],
+                ] as [string, string][]
+              ).map(([enPrompt, arLbl]) => (
+                <button
+                  key={enPrompt}
+                  type="button"
+                  disabled={artLoading}
+                  onClick={() => handleGenerateStudioLineArt(enPrompt)}
+                  className="shrink-0 px-2 py-0.5 rounded-lg bg-black/50 hover:bg-amber-400/20 border border-white/15 text-[9.5px] font-bold text-amber-100 disabled:opacity-40"
+                >
+                  {isEn ? enPrompt.split(" ").slice(0, 2).join(" ") : arLbl}
+                </button>
+              ))}
             </div>
             {currentScene.customSketchPaths && currentScene.customSketchPaths.length > 0 && (
               <div className="flex items-center justify-between rounded-lg bg-violet-500/20 border border-violet-400/40 px-2.5 py-1 text-[10px] text-violet-100 font-bold">

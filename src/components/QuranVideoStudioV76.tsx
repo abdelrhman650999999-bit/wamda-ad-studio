@@ -1,4 +1,5 @@
 "use client";
+import QuranProCurator30 from "./QuranProCurator30";
 import React, { useState, useEffect, useRef } from "react";
 import {
   SURAH_LIST_V76,
@@ -1261,8 +1262,8 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           <span>🛡️</span>
           <span>
             {isEn
-              ? "V86 SPOKEN BASMALAH PRO • Real Qari Basmalah Voice • Separated Basmalah • 24 BGs • 100+ Qaris"
-              : "إصدار V86 نطق وفصل البسملة • تلاوة البسملة بصوت القارئ • رحابة الحرم • 24 خلفية • +100 قارئ • بدون موسيقى"}
+              ? "QURAN 3.0 PRO • Spoken Basmalah • 24 Cinema BGs • 100+ Qaris • Zero Music"
+              : "QURAN 3.0 PRO • نطق وفصل البسملة • رحابة الحرم • 24 خلفية • +100 قارئ • بدون موسيقى 100%"}
           </span>
         </div>
         <h2 className="text-base font-black text-white flex items-center gap-2">
@@ -1272,6 +1273,21 @@ export default function QuranVideoStudioV76({ isEn, channelHandle }: Props) {
           </span>
         </h2>
       </div>
+
+      <QuranProCurator30
+        isEn={isEn}
+        activeSurahNum={surahNum}
+        activeSurahName={activeSurahMeta.name}
+        fromAyah={fromAyah}
+        toAyah={toAyah}
+        onSelectPack={(pk) => {
+          setStudioMode("ayah_sync");
+          setSurahNum(pk.surah);
+          setFromAyah(pk.from);
+          setToAyah(pk.to);
+          fetchVerifiedVerses("ayah_sync", pk.surah, pk.from, pk.to, ayahReciter);
+        }}
+      />
 
       {/* Mode Switcher: Top 100+ Qaris (Full Surah / Clip) vs Exact Ayah-by-Ayah */}
       <div className="grid grid-cols-2 gap-2">

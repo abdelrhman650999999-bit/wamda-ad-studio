@@ -1,4 +1,5 @@
 "use client";
+import { MotionQuickPresets30 } from "./MotionDirectorPro30";
 import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import {
   WORLD_CHANNEL_PRESETS_V65,
@@ -13,7 +14,6 @@ import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 import { loadBrandKitV71 } from "../lib/brandKitV71";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import {
-import { MotionQuickPresets30 } from "./MotionDirectorPro30";
   CharacterType,
   CharacterPose,
   PhotoDisplayMode,

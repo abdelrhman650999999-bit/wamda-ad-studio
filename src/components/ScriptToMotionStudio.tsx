@@ -1,4 +1,5 @@
 "use client";
+import { ScriptToMotionToolkit30 } from "./MotionDirectorPro30";
 import React, { useState, useRef, useEffect } from "react";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import { remuxFragmentedMp4ToStandard } from "../lib/fmp4ToStandardMp4";
@@ -72,7 +73,6 @@ import {
   drawParallaxDepthLayerV75,
 } from "../lib/worldClassAnimTitanV75";
 import {
-import { ScriptToMotionToolkit30 } from "./MotionDirectorPro30";
   WORLD_CHANNEL_PRESETS_V65,
   drawWorldClassAtmosphereV65,
   drawLiveStatWidgetV65,

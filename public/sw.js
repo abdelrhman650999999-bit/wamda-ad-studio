@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-3.0-phase9-youtube";
+const CACHE_NAME = "wamda-3.0-phase10-quran";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

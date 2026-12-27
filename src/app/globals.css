@@ -124,3 +124,23 @@ body {
   background: rgba(255, 255, 255, 0.18);
   border-radius: 999px;
 }
+
+
+/* === V101 OMNIVERSE SURFACE HARMONIZER (ALL 13 SUB-STUDIOS + 5 TABS) === */
+main section {
+  animation: wamdaFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes wamdaFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+input, textarea, select {
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+input:focus, textarea:focus, select:focus {
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.12);
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}

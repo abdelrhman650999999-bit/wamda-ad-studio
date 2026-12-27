@@ -4,6 +4,13 @@ import dynamic from "next/dynamic";
 import QuickStartHubV58 from "../components/QuickStartHubV58";
 import WamdaProSuiteV100 from "../components/WamdaProSuiteV100";
 import {
+  ProLabCommandBarV101,
+  CompetitorCrackerProV101,
+  CampaignVaultProV101,
+  PricingConversionHeaderV101,
+  PricingTrustFooterV101,
+} from "../components/WamdaOmniverseModulesV101";
+import {
   WamdaBrandLogo,
   IconSparkles,
   IconLayers,
@@ -20,6 +27,9 @@ import {
   IconCube3D,
   IconPalette,
   IconPortrait,
+  IconBookOpen,
+  IconPresentation,
+  IconMegaphone,
 } from "../components/WamdaIcons";
 
 const StudioLazyFallback = () => (
@@ -4713,112 +4723,19 @@ ${tags}`;
         </div>
       </header>
 
-      {/* TAB 4: AGENCY ANALYTICS DASHBOARD + CAMPAIGN VAULT (V16 TITAN) */}
-      {tab === "vault" && (() => {
-        const avgScore = vault.length
-          ? Math.round(
-              vault.reduce((acc, c) => acc + (c.result?.variants?.[0]?.score || 94), 0) /
-                vault.length
-            )
-          : 0;
-        const hoursSaved = (vault.length * 2.5).toFixed(1);
-        const filteredVault = vault.filter((item) => {
-          const matchesPlat = vaultPlatFilter === "ALL" || item.platform === vaultPlatFilter;
-          const q = vaultQuery.trim().toLowerCase();
-          const matchesQ =
-            !q ||
-            item.productName.toLowerCase().includes(q) ||
-            item.offer.toLowerCase().includes(q);
-          return matchesPlat && matchesQ;
-        });
-        return (
-        <section className="max-w-xl mx-auto p-4 space-y-4">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-2xl bg-purple-950/40 border border-purple-500/30 p-3 text-center">
-              <p className="text-[10px] text-white/60">إجمالي الحملات</p>
-              <p className="text-xl font-extrabold text-purple-300 mt-0.5">{vault.length}</p>
-            </div>
-            <div className="rounded-2xl bg-emerald-950/40 border border-emerald-500/30 p-3 text-center">
-              <p className="text-[10px] text-white/60">متوسط القوة</p>
-              <p className="text-xl font-extrabold text-emerald-300 mt-0.5">
-                {avgScore ? `${avgScore}%` : "—"}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-amber-950/40 border border-amber-500/30 p-3 text-center">
-              <p className="text-[10px] text-white/60">ساعات موفّرة</p>
-              <p className="text-xl font-extrabold text-amber-300 mt-0.5">{hoursSaved} س</p>
-            </div>
-          </div>
-
-          <div className="flex gap-2">
-            <input
-              value={vaultQuery}
-              onChange={(e) => setVaultQuery(e.target.value)}
-              placeholder="🔍 ابحث باسم المنتج أو العرض..."
-              className="flex-1 min-w-0 rounded-xl bg-white/5 border border-white/15 px-3 py-2 text-xs outline-none"
-            />
-            <select
-              value={vaultPlatFilter}
-              onChange={(e) => setVaultPlatFilter(e.target.value)}
-              className="rounded-xl bg-black/60 border border-white/15 px-2.5 py-2 text-xs"
-            >
-              <option value="ALL">كل المنصات</option>
-              <option value="TikTok">TikTok</option>
-              <option value="Instagram Reels">Instagram</option>
-              <option value="Facebook">Facebook</option>
-              <option value="YouTube Shorts">YouTube</option>
-            </select>
-          </div>
-
-          <h2 className="font-bold text-sm text-white/80">
-            📚 خزنة حملاتك ({filteredVault.length})
-          </h2>
-          {filteredVault.length === 0 ? (
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-6 text-center space-y-2">
-              <p className="text-sm text-white/70">لسه مفيش حملات محفوظة.</p>
-              <button
-                onClick={() => setTab("studio")}
-                className="px-4 py-2 rounded-xl bg-purple-600 text-xs font-bold"
-              >
-                ⚡ أنشئ أول حملة دلوقتي
-              </button>
-            </div>
-          ) : (
-            filteredVault.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-bold text-sm text-purple-300 truncate">
-                    {item.productName}
-                  </h3>
-                  <span className="text-[10px] text-white/50 shrink-0">{item.createdAt}</span>
-                </div>
-                {item.offer && <p className="text-xs text-white/75">{item.offer}</p>}
-                <p className="text-xs text-white/60 line-clamp-2">
-                  {item.result?.variants?.[0]?.title}
-                </p>
-                <div className="flex gap-2 pt-1">
-                  <button
-                    onClick={() => loadFromVault(item)}
-                    className="flex-1 py-2 rounded-xl bg-purple-600 text-xs font-bold"
-                  >
-                    📂 فتح في الاستوديو
-                  </button>
-                  <button
-                    onClick={() => deleteFromVault(item.id)}
-                    className="px-3.5 py-2 rounded-xl bg-rose-600/20 text-rose-300 border border-rose-500/30 text-xs font-bold"
-                  >
-                    حذف
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </section>
-        );
-      })()}
+      {/* TAB 4: V101 OMNIVERSE CAMPAIGN VAULT & AGENCY DASHBOARD */}
+      {tab === "vault" && (
+        <CampaignVaultProV101
+          vault={vault}
+          vaultQuery={vaultQuery}
+          setVaultQuery={setVaultQuery}
+          vaultPlatFilter={vaultPlatFilter}
+          setVaultPlatFilter={setVaultPlatFilter}
+          loadFromVault={loadFromVault}
+          deleteFromVault={deleteFromVault}
+          onCreateFirst={() => setTab("studio")}
+        />
+      )}
 
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
@@ -4858,6 +4775,9 @@ ${tags}`;
                 { id: "titan", ar: "أدوات خارقة", en: "4-in-1 Pro", Icon: IconBolt },
                 { id: "portrait", ar: "صور فخمة", en: "Portrait", Icon: IconPortrait },
                 { id: "product", ar: "منتجات 3D", en: "3D Studio", Icon: IconCube3D },
+                { id: "productad", ar: "ريلز منتج", en: "Product Reel", Icon: IconMegaphone },
+                { id: "quran", ar: "القرآن الكريم", en: "Quran Studio", Icon: IconBookOpen },
+                { id: "docssuite", ar: "عروض ومذكرات", en: "Docs & Slides", Icon: IconPresentation },
               ].map((st) => {
                 const active = photoStudioTab === st.id;
                 const IconComp = st.Icon;
@@ -4879,6 +4799,8 @@ ${tags}`;
               })}
             </div>
           </div>
+
+          <ProLabCommandBarV101 activeTab={photoStudioTab} isEn={isEn} />
 
           <QuickStartHubV58
             isEn={isEn}
@@ -5113,119 +5035,28 @@ ${tags}`;
         </section>
       )}
 
-      {/* TAB 3: COMPETITOR AD CRACKER */}
+      {/* TAB 3: V101 OMNIVERSE COMPETITOR AD CRACKER PRO */}
       {tab === "cracker" && (
-        <section className="max-w-xl mx-auto p-4 space-y-4">
-          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3.5">
-            <h2 className="font-bold text-base">🕵️ كاشف إعلانات المنافسين</h2>
-            <p className="text-xs text-white/65">
-              ارفع سكرين شوت لأي إعلان منافس ناجح، والذكاء الاصطناعي هيفكك سر نجاحه ويكتبلك إعلان مضاد أقوى منه!
-            </p>
-
-            <label className="block w-full text-center py-3 rounded-xl border border-dashed border-cyan-400/60 bg-cyan-500/10 text-xs font-bold cursor-pointer">
-              {compPreview
-                ? "✅ تم رفع سكرين شوت المنافس (اضغط للتغيير)"
-                : "📤 ارفع سكرين شوت إعلان المنافس"}
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleCompUpload}
-                className="hidden"
-              />
-            </label>
-
-            {compPreview && (
-              <img
-                src={compPreview}
-                alt="Competitor Ad"
-                className="w-full max-h-60 object-contain rounded-xl border border-white/15 bg-black/50"
-              />
-            )}
-
-            <input
-              value={compProduct}
-              onChange={(e) => setCompProduct(e.target.value)}
-              placeholder="اسم منتجك أو تطبيقك"
-              className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-xs outline-none"
-            />
-            <input
-              value={compOffer}
-              onChange={(e) => setCompOffer(e.target.value)}
-              placeholder="عرضك الخاص (مثال: خصم 50%)"
-              className="w-full rounded-xl bg-black/40 border border-white/15 px-3.5 py-2.5 text-xs outline-none"
-            />
-
-            {crackErr && <p className="text-xs text-rose-400">⚠️ {crackErr}</p>}
-
-            <button
-              onClick={crackCompetitor}
-              disabled={cracking}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-extrabold text-sm disabled:opacity-50"
-            >
-              {cracking
-                ? "🔍 جاري تفكيك إعلان المنافس..."
-                : "🔥 فكّك إعلان المنافس واكتب إعلان أقوى"}
-            </button>
-          </div>
-
-          {compReport && (
-            <div className="rounded-2xl bg-gradient-to-b from-cyan-950/40 to-black border border-cyan-500/30 p-4 space-y-3.5">
-              <div>
-                <p className="text-xs text-cyan-300 font-bold">
-                  🎯 الهوك اللي شدّ العين عند المنافس:
-                </p>
-                <p className="text-sm font-bold mt-1">{compReport.competitorHook}</p>
-              </div>
-              <div>
-                <p className="text-xs text-emerald-300 font-bold">💡 ليه إعلانه نجح:</p>
-                <ul className="list-disc pr-5 text-xs text-white/85 space-y-1 mt-1">
-                  {(compReport.whyItWorks || []).map((w, i) => (
-                    <li key={i}>{w}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <p className="text-xs text-rose-300 font-bold">
-                  ⚠️ نقاط ضعفه اللي هنضرب فيها:
-                </p>
-                <ul className="list-disc pr-5 text-xs text-white/85 space-y-1 mt-1">
-                  {(compReport.weaknesses || []).map((w, i) => (
-                    <li key={i}>{w}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="rounded-xl bg-white/5 border border-purple-400/40 p-3.5 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-purple-300">
-                    🚀 إعلانك المضاد الأقوى
-                  </span>
-                  <span className="text-xs font-bold text-emerald-400">
-                    قوة {compReport.counterAd?.score || 96}%
-                  </span>
-                </div>
-                <h3 className="font-bold text-base">{compReport.counterAd?.title}</h3>
-                <p className="text-xs text-white/85 leading-relaxed">
-                  {compReport.counterAd?.body}
-                </p>
-                <p className="text-xs text-amber-300 font-bold">
-                  🎬 هوك أول 3 ثواني: {compReport.counterAd?.videoHook}
-                </p>
-                <button
-                  onClick={applyCounterAdToStudio}
-                  className="w-full mt-2 py-2.5 rounded-xl bg-purple-600 font-bold text-xs"
-                >
-                  ⚡ انقله للاستوديو واعمل منه فيديو وبوستر فوراً
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
+        <CompetitorCrackerProV101
+          compPreview={compPreview}
+          compProduct={compProduct}
+          setCompProduct={setCompProduct}
+          compOffer={compOffer}
+          setCompOffer={setCompOffer}
+          crackErr={crackErr}
+          cracking={cracking}
+          handleCompUpload={handleCompUpload}
+          crackCompetitor={crackCompetitor}
+          compReport={compReport}
+          applyCounterAdToStudio={applyCounterAdToStudio}
+        />
       )}
 
       {/* TAB 5: PRICING + CHECKOUT + SECRET ADMIN PANEL */}
       {tab === "pricing" && (
         <section className="max-w-xl mx-auto p-4 space-y-4">
-          <div className="flex items-center justify-between bg-white/5 rounded-2xl p-3 border border-white/10">
+          <PricingConversionHeaderV101 currency={currency} />
+          <div className="flex items-center justify-between bg-white/[0.03] rounded-2xl p-3 border border-white/[0.09]">
             <span className="text-xs font-bold">العملة:</span>
             <div className="flex gap-1.5">
               <button
@@ -5309,18 +5140,32 @@ ${tags}`;
                 </button>
               </div>
               <div className="space-y-2 text-xs bg-black/40 p-3 rounded-xl border border-white/10">
-                <p>
-                  🏦 <b>إنستاباي (InstaPay):</b>{" "}
-                  <span dir="ltr" className="text-cyan-300 font-bold">
-                    {ownerInstaPay}
-                  </span>
-                </p>
-                <p>
-                  📱 <b>فودافون كاش:</b>{" "}
-                  <span dir="ltr" className="text-amber-300 font-bold">
-                    {ownerVodafone}
-                  </span>
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p>
+                    <b>إنستاباي (InstaPay):</b>{" "}
+                    <span dir="ltr" className="text-cyan-300 font-bold">{ownerInstaPay}</span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigator.clipboard?.writeText(ownerInstaPay)}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-[10px] font-bold shrink-0"
+                  >
+                    نسخ
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <p>
+                    <b>فودافون كاش:</b>{" "}
+                    <span dir="ltr" className="text-amber-300 font-bold">{ownerVodafone}</span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigator.clipboard?.writeText(ownerVodafone)}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-200 text-[10px] font-bold shrink-0"
+                  >
+                    نسخ
+                  </button>
+                </div>
                 <p className="text-white/65">
                   بعد التحويل، اضغط على زر واتساب تحت لإرسال صورة التحويل واستلام كود التفعيل خلال دقائق.
                 </p>
@@ -5350,8 +5195,10 @@ ${tags}`;
             </div>
           )}
 
-          <div className="rounded-2xl bg-indigo-950/40 border border-indigo-500/30 p-5 space-y-3">
-            <p className="font-bold text-sm">🔒 لديك كود تفعيل Pro؟</p>
+          <PricingTrustFooterV101 />
+
+          <div className="rounded-3xl bg-white/[0.03] border border-indigo-400/30 p-5 space-y-3">
+            <p className="font-black text-sm text-white">لديك كود تفعيل Pro؟</p>
             <div className="flex gap-2">
               <input
                 value={promoCode}

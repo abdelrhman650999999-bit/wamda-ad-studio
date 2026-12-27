@@ -21,6 +21,10 @@ import {
   computeInfiniteCamState60,
   drawInfiniteBoardFinale60,
 } from "./whiteboardInfiniteCamera60";
+import {
+  SceneLayoutMode60,
+  drawSpecialSceneLayout60,
+} from "./whiteboardLayoutsUltra60";
 
 export type AspectMode50 = "9:16" | "16:9";
 export type BoardSurface50 = "whiteboard" | "chalkboard" | "blueprint" | "kraft";
@@ -50,6 +54,8 @@ export interface WbScene50 {
   diagramLabels?: string;
   customSketchPaths?: NormalizedStroke50[];
   customSketchLabel?: string;
+  layoutMode?: SceneLayoutMode60;
+  ctaText?: string;
   durationSec: number;
 }
 
@@ -495,10 +501,56 @@ export function renderWhiteboardFrame50(
   ctx.scale(camScale, camScale);
   ctx.translate(-w / 2, -h / 2);
 
+  const layoutMode: SceneLayoutMode60 = scene.layoutMode || "classic";
+  const isSpecialLayout =
+    layoutMode === "checklist" || layoutMode === "two_col" || layoutMode === "cta_card";
+
+  if (isSpecialLayout) {
+    const lFont =
+      project.fontStyle === "amiri"
+        ? "Amiri, serif"
+        : project.fontStyle === "system"
+        ? "system-ui, sans-serif"
+        : "Cairo, sans-serif";
+    const spTip = drawSpecialSceneLayout60(
+      ctx,
+      layoutMode,
+      w,
+      h,
+      scene.title,
+      scene.subtitle,
+      scene.ctaText,
+      project.brandTag,
+      rawProgress,
+      inkColor,
+      surf.ink,
+      surf.bg,
+      lFont
+    );
+    if (spTip && rawProgress < 0.9) {
+      drawHandUltra60(ctx, spTip[0], spTip[1], project.handStyle, inkColor, Math.min(w, h), rawProgress);
+    }
+    ctx.restore();
+    if (infCam && infCam.finaleZoomBlend > 0.01) {
+      drawInfiniteBoardFinale60(
+        ctx, w, h, project, infCam.finaleZoomBlend, surf.bg, surf.grid, inkColor, surf.ink, lFont
+      );
+    }
+    if (project.showProgressBar !== false && project.scenes.length > 0) {
+      const overallP = (sceneIdx + Math.min(1, rawProgress)) / project.scenes.length;
+      ctx.fillStyle = "rgba(148,163,184,0.22)";
+      ctx.fillRect(0, h - 8, w, 8);
+      ctx.fillStyle = inkColor;
+      ctx.fillRect(0, h - 8, w * overallP, 8);
+    }
+    return;
+  }
+
   const isPortrait = h > w;
-  const doodleCx = isPortrait ? w / 2 : w * 0.25;
-  const doodleCy = isPortrait ? h * 0.26 : h * 0.48;
-  const doodleR = Math.min(w, h) * 0.165;
+  const isFullVisual = layoutMode === "full_visual";
+  const doodleCx = isFullVisual ? w / 2 : isPortrait ? w / 2 : w * 0.25;
+  const doodleCy = isFullVisual ? h * 0.4 : isPortrait ? h * 0.26 : h * 0.48;
+  const doodleR = Math.min(w, h) * (isFullVisual ? 0.27 : 0.165);
 
   // 2. Smooth Eased Progressive Vector Doodle (0.00 -> 0.46)
   const drawPhase = easeInOutCubic(Math.min(1, rawProgress / 0.46));
@@ -613,9 +665,9 @@ export function renderWhiteboardFrame50(
 
   // 3. Progressive Title + Decorative Hand-Drawn Underline Flourish (0.40 -> 0.84)
   const textPhase = Math.max(0, Math.min(1, (rawProgress - 0.4) / 0.42));
-  const textAreaX = isPortrait ? w / 2 : w * 0.67;
-  const textMaxW = isPortrait ? w * 0.84 : w * 0.54;
-  let textY = isPortrait ? h * 0.5 : h * 0.34;
+  const textAreaX = isFullVisual ? w / 2 : isPortrait ? w / 2 : w * 0.67;
+  const textMaxW = isFullVisual ? w * 0.88 : isPortrait ? w * 0.84 : w * 0.54;
+  let textY = isFullVisual ? h * 0.76 : isPortrait ? h * 0.5 : h * 0.34;
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

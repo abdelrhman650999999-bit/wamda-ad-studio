@@ -13,6 +13,7 @@ import {
 } from "../lib/whiteboardAssets50";
 import { ChartMode50 } from "../lib/whiteboardCharts50";
 import { NormalizedStroke50, SceneDiagramMode50 } from "../lib/whiteboardComposer50";
+import { SCENE_LAYOUTS_60, SceneLayoutMode60 } from "../lib/whiteboardLayoutsUltra60";
 import {
   computeTimelineSegments50,
   duplicateScene50,
@@ -733,7 +734,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD ULTRA 6.0 • حزمة 3/5 🔥
+              WHITEBOARD ULTRA 6.0 • حزمة 4/5 🔥
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -1003,6 +1004,48 @@ export default function WhiteboardAnimationStudio({
             >
               {confirmReset ? (isEn ? "Tap again to reset!" : "اضغط للتأكيد!") : isEn ? "🔄 Reset" : "🔄 إعادة ضبط"}
             </button>
+          </div>
+
+          {/* Whiteboard ULTRA 6.0 (Pack 4/5): 4 Pro Scene Layouts */}
+          <div className="space-y-1.5 rounded-2xl bg-white/[0.03] border border-white/10 p-2">
+            <div className="text-[10px] font-black text-amber-200">
+              📐 {isEn ? "Scene Layout Style:" : "تخطيط المشهد (اختار شكل العرض):"}
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
+              {SCENE_LAYOUTS_60.map((lm) => (
+                <button
+                  key={lm.id}
+                  type="button"
+                  onClick={() => updateScene({ layoutMode: lm.id as SceneLayoutMode60 })}
+                  className={`py-1.5 px-1 rounded-lg text-[10px] font-black border ${
+                    (currentScene.layoutMode || "classic") === lm.id
+                      ? "bg-amber-400 text-slate-950 border-amber-300"
+                      : "bg-black/45 text-white/80 border-white/15"
+                  }`}
+                >
+                  {isEn ? lm.en : lm.ar}
+                </button>
+              ))}
+            </div>
+            {currentScene.layoutMode === "cta_card" && (
+              <input
+                value={currentScene.ctaText || ""}
+                onChange={(e) => updateScene({ ctaText: e.target.value })}
+                placeholder={isEn ? "CTA Button Text (e.g. WhatsApp Now / Subscribe)" : "نص زر الكارت الختامي (مثلاً: تواصل واتساب الآن / اشترك في القناة)"}
+                className="w-full rounded-lg bg-black/55 border border-amber-400/35 px-2.5 py-1.5 text-[11px] text-amber-200 font-bold"
+              />
+            )}
+            {(currentScene.layoutMode === "checklist" || currentScene.layoutMode === "two_col") && (
+              <p className="text-[9.5px] text-white/60">
+                {currentScene.layoutMode === "checklist"
+                  ? isEn
+                    ? "Tip: Separate checklist items in the subtitle box using | or new lines."
+                    : "ملاحظة: افصل النقاط في السطر التوضيحي بعلامة | أو سطر جديد (مثلاً: سرعة | جودة | توفير)."
+                  : isEn
+                  ? "Tip: Write Before | After separated by | in the subtitle box."
+                  : "ملاحظة: اكتب النص الأول | النص الثاني مفصولين بعلامة | في السطر التوضيحي."}
+              </p>
+            )}
           </div>
 
           <input

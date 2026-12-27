@@ -1,4 +1,5 @@
 "use client";
+import TitanCampaignPro30 from "./TitanCampaignPro30";
 import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
 
@@ -1314,7 +1315,7 @@ export default function TitanPowerSuite({
       <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.05] border border-fuchsia-400/35 p-4 shadow-2xl space-y-3">
         <div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-fuchsia-500/20 text-fuchsia-200 border border-fuchsia-400/35 mb-1">
-            ⚡ V34 TITAN SUPER-SUITE (4 في 1)
+            ⚡ TITAN SUPER-SUITE 3.0 PRO (4 في 1)
           </span>
           <h2 className="text-lg font-black text-white">
             {isEn ? "4 Game-Changing AI Superpowers" : "أقوى 4 ميزات خارقة في مكان واحد"}
@@ -1325,6 +1326,18 @@ export default function TitanPowerSuite({
               : "كابشن تلقائي بالمصري + بودكاست بشخصيتين + كاروسيل وأغلفة يوتيوب + مصنع حملة بضغطة واحدة — بدون موسيقى."}
           </p>
         </div>
+
+        <TitanCampaignPro30
+          isEn={isEn}
+          activeMode={mode}
+          onSwitchMode={(m) => setMode(m)}
+          onLoadPodcastPreset={(data) => {
+            setPodTopic(data.topic);
+            setPodOffer(data.offer);
+            setHostName(data.host);
+            setGuestName(data.guest);
+          }}
+        />
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           {(

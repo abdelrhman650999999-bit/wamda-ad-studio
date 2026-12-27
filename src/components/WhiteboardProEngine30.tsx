@@ -1,4 +1,5 @@
 "use client";
+import WamdaWhiteboardHyper40 from "./WamdaWhiteboardHyper40";
 import React, { useState, useMemo } from "react";
 import { triggerHaptic } from "./WamdaDesignSystem30";
 
@@ -218,6 +219,12 @@ export default function WhiteboardProEngine30({
           {notice}
         </div>
       )}
+
+      <WamdaWhiteboardHyper40
+        isEn={isEn}
+        scriptText={scriptText}
+        onUpdateScript={onUpdateScript}
+      />
     </div>
   );
 }

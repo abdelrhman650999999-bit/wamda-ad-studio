@@ -15,6 +15,10 @@ export type CameraMotionKey =
   | "panLeft"
   | "panRight"
   | "handheld"
+  | "shakeBeat"
+  | "tiltDutch"
+  | "zoomSpinIn"
+  | "kenBurnsPro"
   | "none";
 
 export type CaptionAnimKey =
@@ -62,6 +66,10 @@ export const CAMERA_MOTION_OPTIONS: Array<{
   { id: "panLeft", ar: "تحريك يسار + زووم", en: "Dolly Left", icon: "⬅️" },
   { id: "panRight", ar: "تحريك يمين + زووم", en: "Dolly Right", icon: "➡️" },
   { id: "handheld", ar: "كاميرا سينما حية", en: "Handheld Live", icon: "📹" },
+  { id: "shakeBeat", ar: "اهتزاز صدمة درامي", en: "Impact Shake", icon: "💥" },
+  { id: "tiltDutch", ar: "إمالة سينمائية Dutch", en: "Dutch Tilt", icon: "📐" },
+  { id: "zoomSpinIn", ar: "زووم + دوران ناعم", en: "Swirl Zoom", icon: "🌀" },
+  { id: "kenBurnsPro", ar: "كين بيرنز قطري PRO", en: "Ken Burns PRO", icon: "🎞️" },
   { id: "none", ar: "ثابت", en: "Static", icon: "⏹️" },
 ];
 
@@ -161,6 +169,19 @@ export function computeCameraMotionTransform(
   const tx = Math.sin(p * Math.PI * 4.2) * W * 0.012;
   const ty = Math.cos(p * Math.PI * 3.1) * H * 0.012;
   const rotRad = Math.sin(p * Math.PI * 2.5) * 0.012;
+    if (motion === "shakeBeat") {
+    const decay = Math.max(0.15, 1 - p * 1.4);
+    return { scale: 1.12, tx: Math.sin(p * 65) * W * 0.022 * decay, ty: Math.cos(p * 52) * H * 0.018 * decay, rotRad: Math.sin(p * 48) * 0.025 * decay };
+  }
+  if (motion === "tiltDutch") {
+    return { scale: 1.14 + 0.08 * eased, tx: 0, ty: 0, rotRad: -0.07 + 0.14 * eased };
+  }
+  if (motion === "zoomSpinIn") {
+    return { scale: 1.04 + 0.24 * eased, tx: 0, ty: 0, rotRad: (1 - eased) * 0.16 };
+  }
+  if (motion === "kenBurnsPro") {
+    return { scale: 1.08 + 0.22 * eased, tx: (eased - 0.5) * W * 0.09, ty: (0.5 - eased) * H * 0.07, rotRad: 0 };
+  }
   return { scale: 1.07 + Math.sin(p * Math.PI * 2) * 0.02, tx, ty, rotRad };
 }
 

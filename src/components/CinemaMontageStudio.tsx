@@ -32,6 +32,12 @@ import {
   transitionToSfxKindV70,
 } from "../lib/montageSfxV70";
 import {
+  WaveformStyleV94,
+  WAVEFORM_OPTIONS_V94,
+  drawAudioWaveformV94,
+  drawIntroOutroCardsV94,
+} from "../lib/montageV94UltraEngine";
+import {
   PipOverlayV72,
   extractVideoThumbnailV72,
   splitScriptToTimedCaptionsV72,
@@ -58,7 +64,11 @@ export type MontageTransKey =
   | "whip"
   | "flash"
   | "lightLeak"
-  | "shutter";
+  | "shutter"
+  | "glitchCut"
+  | "splitCurtain"
+  | "irisCircle"
+  | "burnWhite";
 
 export type CaptionStyleKey = "hormozi" | "gold" | "neon" | "lowerThird" | "glass" | "fire";
 type DockTabKey = "edit" | "pip" | "text" | "color" | "audio" | "export";
@@ -102,6 +112,10 @@ const TRANSITIONS: Array<{ id: MontageTransKey; icon: string; ar: string; en: st
   { id: "flash", icon: "⚡", ar: "فلاش أبيض", en: "Flash" },
   { id: "lightLeak", icon: "☀️", ar: "إضاءة سينما", en: "Light Leak" },
   { id: "shutter", icon: "📸", ar: "شاتر كاميرا", en: "Shutter" },
+  { id: "glitchCut", icon: "🌈", ar: "جليتش RGB", en: "Glitch RGB" },
+  { id: "splitCurtain", icon: "🎭", ar: "ستارة سينما", en: "Split Curtain" },
+  { id: "irisCircle", icon: "⭕", ar: "دائرة سينما", en: "Iris Wipe" },
+  { id: "burnWhite", icon: "🔥", ar: "احتراق ضوئي", en: "Film Burn" },
   { id: "dissolve", icon: "🌫️", ar: "تلاشي ناعم", en: "Dissolve" },
 ];
 
@@ -195,6 +209,9 @@ export default function CinemaMontageStudio({
   const [sfxEnabled, setSfxEnabled] = useState(true);
   const [customSfxMarkers, setCustomSfxMarkers] = useState<Array<{ id: string; timeSec: number; kind: SfxKindV70 }>>([]);
   const [voiceFxPreset, setVoiceFxPreset] = useState<VoiceFxPresetV93>("radioDeep");
+  const [waveformStyle, setWaveformStyle] = useState<WaveformStyleV94>("none");
+  const [introHookTitle, setIntroHookTitle] = useState<string>("");
+  const [outroCardEnabled, setOutroCardEnabled] = useState<boolean>(false);
   // V73: True Auto-Captions, Silence Remover & Studio Mic Enhancer
   const [autoCaptionLoading, setAutoCaptionLoading] = useState(false);
   const [silenceRemoving, setSilenceRemoving] = useState(false);
@@ -585,6 +602,28 @@ export default function CinemaMontageStudio({
           ctx.fillStyle = `rgba(0,0,0,${peak * 0.95})`;
           ctx.fillRect(0, 0, W, H * 0.5 * peak);
           ctx.fillRect(0, H - H * 0.5 * peak, W, H * 0.5 * peak);
+        } else if (tr === "glitchCut") {
+          ctx.fillStyle = `rgba(0,229,255,${peak * 0.45})`;
+          ctx.fillRect(peak * 18, 0, W, H);
+          ctx.fillStyle = `rgba(255,0,90,${peak * 0.45})`;
+          ctx.fillRect(-peak * 18, 0, W, H);
+        } else if (tr === "splitCurtain") {
+          ctx.fillStyle = "#040816";
+          ctx.fillRect(0, 0, W * 0.5 * peak, H);
+          ctx.fillRect(W - W * 0.5 * peak, 0, W * 0.5 * peak, H);
+        } else if (tr === "irisCircle") {
+          ctx.fillStyle = `rgba(0,0,0,${peak * 0.92})`;
+          ctx.beginPath();
+          ctx.rect(0, 0, W, H);
+          ctx.arc(W / 2, H / 2, Math.max(8, Math.hypot(W, H) * 0.55 * (1 - peak)), 0, Math.PI * 2, true);
+          ctx.fill("evenodd");
+        } else if (tr === "burnWhite") {
+          const g = ctx.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, Math.max(W, H) * 0.75);
+          g.addColorStop(0, `rgba(255,255,255,${peak * 0.96})`);
+          g.addColorStop(0.6, `rgba(251,146,60,${peak * 0.72})`);
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
         }
       }
     } else {
@@ -665,6 +704,10 @@ export default function CinemaMontageStudio({
         });
       }
     }
+
+    // V94 Live Audio Waveform Visualizer + Animated Opening Intro & Closing Outro Cards
+    drawAudioWaveformV94(ctx, W, H, t, waveformStyle, barOffset);
+    drawIntroOutroCardsV94(ctx, W, H, t, tot, introHookTitle, outroCardEnabled, watermarkText);
 
     ctx.restore();
   };
@@ -2339,6 +2382,48 @@ export default function CinemaMontageStudio({
                       {vf.icon} {isEn ? vf.en : vf.ar}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* V94 After-Effects Cinema Panel (Live Audio Waveform + Intro/Outro Cards) */}
+              <div className="rounded-2xl bg-fuchsia-950/45 border border-fuchsia-400/35 p-2.5 space-y-2">
+                <div className="text-[11px] font-black text-fuchsia-200">
+                  🌊 {isEn ? "V94 Live Audio Waveform + Intro/Outro Cards" : "موجة الصوت الحية + مقدمة وخاتمة سينمائية V94"}
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                  {WAVEFORM_OPTIONS_V94.map((wf) => (
+                    <button
+                      key={wf.id}
+                      type="button"
+                      onClick={() => setWaveformStyle(wf.id)}
+                      className={`py-1.5 px-1.5 rounded-xl text-[10px] font-black border ${
+                        waveformStyle === wf.id
+                          ? "bg-fuchsia-400 text-slate-950 border-fuchsia-300"
+                          : "bg-white/5 border-white/10 text-white/80"
+                      }`}
+                    >
+                      {wf.icon} {isEn ? wf.en : wf.ar}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <input
+                    value={introHookTitle}
+                    onChange={(e) => setIntroHookTitle(e.target.value)}
+                    placeholder={isEn ? "Optional 2s Opening Hook Title..." : "عنوان مقدمة سينمائية متحركة (أول ثانيتين — اختياري)"}
+                    className="rounded-xl bg-black/40 border border-white/15 px-2.5 py-1.5 text-[11px] text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setOutroCardEnabled((v) => !v)}
+                    className={`rounded-xl px-3 py-1.5 text-[11px] font-black border ${
+                      outroCardEnabled
+                        ? "bg-amber-400 text-slate-950 border-amber-300"
+                        : "bg-white/5 border-white/15 text-white/80"
+                    }`}
+                  >
+                    {outroCardEnabled ? "✅ خاتمة «تابع القناة» مفعّلة (آخر 2ث)" : "➕ تفعيل خاتمة سينمائية متحركة (Outro)"}
+                  </button>
                 </div>
               </div>
 

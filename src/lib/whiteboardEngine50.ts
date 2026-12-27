@@ -9,6 +9,12 @@ import {
   getExtraDoodlePaths50,
 } from "./whiteboardAssets50";
 import { ChartMode50, drawAnimatedChart50 } from "./whiteboardCharts50";
+import {
+  NormalizedStroke50,
+  SceneDiagramMode50,
+  drawComposedDiagram50,
+  scaleNormalizedPaths50,
+} from "./whiteboardComposer50";
 
 export type AspectMode50 = "9:16" | "16:9";
 export type BoardSurface50 = "whiteboard" | "chalkboard" | "blueprint" | "kraft";
@@ -34,6 +40,10 @@ export interface WbScene50 {
   badgeText?: string;
   chartMode?: ChartMode50;
   chartData?: string;
+  diagramMode?: SceneDiagramMode50;
+  diagramLabels?: string;
+  customSketchPaths?: NormalizedStroke50[];
+  customSketchLabel?: string;
   durationSec: number;
 }
 
@@ -458,10 +468,14 @@ export function renderWhiteboardFrame50(
   // 2. Smooth Eased Progressive Vector Doodle (0.00 -> 0.46)
   const drawPhase = easeInOutCubic(Math.min(1, rawProgress / 0.46));
   const useChart = Boolean(scene.chartMode && scene.chartMode !== "none");
-  const useSketch = !useChart && Boolean(scene.sketchDataUrl);
-  const useAvatar = !useSketch && scene.avatarPose && scene.avatarPose !== "none";
-  const paths = useChart || useSketch
+  const useDiagram = !useChart && Boolean(scene.diagramMode && scene.diagramMode !== "none");
+  const useCustomVec = !useChart && !useDiagram && Array.isArray(scene.customSketchPaths) && scene.customSketchPaths.length > 0;
+  const useSketch = !useChart && !useDiagram && !useCustomVec && Boolean(scene.sketchDataUrl);
+  const useAvatar = !useChart && !useDiagram && !useCustomVec && !useSketch && scene.avatarPose && scene.avatarPose !== "none";
+  const paths = useChart || useDiagram || useSketch
     ? []
+    : useCustomVec
+    ? scaleNormalizedPaths50(scene.customSketchPaths!, doodleCx, doodleCy, doodleR)
     : useAvatar
     ? getAvatarPaths50(scene.avatarPose as AvatarPose50, doodleCx, doodleCy, doodleR)
     : getDoodlePaths(scene.doodle, doodleCx, doodleCy, doodleR);
@@ -500,6 +514,28 @@ export function renderWhiteboardFrame50(
       cFont
     );
     if (cTip && drawPhase < 1) penTip = cTip;
+  }
+
+  if (useDiagram && scene.diagramMode) {
+    const dFont =
+      project.fontStyle === "amiri"
+        ? "Amiri, serif"
+        : project.fontStyle === "system"
+        ? "system-ui, sans-serif"
+        : "Cairo, sans-serif";
+    const dTip = drawComposedDiagram50(
+      ctx,
+      scene.diagramMode,
+      scene.diagramLabels,
+      doodleCx,
+      doodleCy,
+      doodleR,
+      drawPhase,
+      inkColor,
+      surf.ink,
+      dFont
+    );
+    if (dTip && drawPhase < 1) penTip = dTip;
   }
 
   if (useSketch && scene.sketchDataUrl) {

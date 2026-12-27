@@ -12,6 +12,7 @@ import {
   convertImageToSketchDataUrl50,
 } from "../lib/whiteboardAssets50";
 import { ChartMode50 } from "../lib/whiteboardCharts50";
+import { NormalizedStroke50, SceneDiagramMode50 } from "../lib/whiteboardComposer50";
 import {
   computeTimelineSegments50,
   duplicateScene50,
@@ -95,6 +96,8 @@ export default function WhiteboardAnimationStudio({
   const [aiTone, setAiTone] = useState<"ad" | "edu" | "story" | "islamic">("ad");
   const [aiSceneCount, setAiSceneCount] = useState<number>(5);
   const [aiLoading, setAiLoading] = useState(false);
+  const [sketchPrompt, setSketchPrompt] = useState("");
+  const [sketchLoading, setSketchLoading] = useState(false);
 
   const pushUndo = (snapshot: WbProject50) => {
     setUndoStack((prev) => [...prev.slice(-9), snapshot]);
@@ -257,6 +260,41 @@ export default function WhiteboardAnimationStudio({
       flash(isEn ? "Network error while generating storyboard" : "حدث خطأ في الاتصال أثناء توليد السيناريو");
     } finally {
       setAiLoading(false);
+    }
+  };
+
+  // Pack 12 (Phases 56–60): AI Custom Vector Sketch Generator
+  const handleGenerateCustomSketch = async () => {
+    const q = sketchPrompt.trim();
+    if (!q || sketchLoading) {
+      if (!q) flash(isEn ? "Type an object to sketch first!" : "اكتب اسم العنصر اللي عايز ترسمه الأول!");
+      return;
+    }
+    setSketchLoading(true);
+    try {
+      const res = await fetch("/api/whiteboard-sketch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: q, lang: isEn ? "en" : "ar" }),
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data?.strokes) && data.strokes.length > 0) {
+        updateScene({
+          customSketchPaths: data.strokes as NormalizedStroke50[],
+          customSketchLabel: q,
+          chartMode: "none",
+          diagramMode: "none",
+          sketchDataUrl: "",
+          avatarPose: "none",
+        });
+        flash(isEn ? `Custom hand-drawn sketch ready: ${q}` : `تم رسم سكتش مخصص باليد لـ: ${q}!`);
+      } else {
+        flash(isEn ? "Could not generate sketch" : "تعذر رسم السكتش حالياً");
+      }
+    } catch {
+      flash(isEn ? "Network error generating sketch" : "حدث خطأ أثناء توليد السكتش");
+    } finally {
+      setSketchLoading(false);
     }
   };
 
@@ -550,7 +588,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 11/13
+              WHITEBOARD PRO 5.0 • حزمة 12/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -939,6 +977,86 @@ export default function WhiteboardAnimationStudio({
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Pack 12 (Phases 56–60): AI Custom Hand-Drawn Sketch & Multi-Object Arrow Composer */}
+          <div className="space-y-2 rounded-2xl bg-gradient-to-r from-violet-500/12 via-cyan-500/10 to-emerald-500/10 border border-violet-400/30 p-2.5">
+            <div className="text-[10.5px] font-black text-violet-200">
+              🎨 {isEn ? "AI Custom Vector Sketch & Multi-Object Arrows:" : "رسم أي عنصر مخصص بالذكاء الاصطناعي + مخطط أسهم:"}
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                value={sketchPrompt}
+                onChange={(e) => setSketchPrompt(e.target.value)}
+                placeholder={isEn ? "Sketch anything (e.g. coffee cup, perfume, laptop)..." : "ارسم أي حاجة (مثلاً: فنجان قهوة / زجاجة عطر / لابتوب)..."}
+                className="flex-1 rounded-xl bg-black/55 border border-white/15 px-2.5 py-1.5 text-[11px] text-white"
+              />
+              <button
+                type="button"
+                disabled={sketchLoading}
+                onClick={handleGenerateCustomSketch}
+                className="shrink-0 px-2.5 py-1.5 rounded-xl bg-violet-400 text-slate-950 text-[10.5px] font-black disabled:opacity-50"
+              >
+                {sketchLoading ? "⏳" : isEn ? "✨ Sketch" : "✨ ارسم"}
+              </button>
+            </div>
+            {currentScene.customSketchPaths && currentScene.customSketchPaths.length > 0 && (
+              <div className="flex items-center justify-between rounded-lg bg-violet-500/20 border border-violet-400/40 px-2.5 py-1 text-[10px] text-violet-100 font-bold">
+                <span>
+                  ✓ {isEn ? `AI Sketch: ${currentScene.customSketchLabel || "Custom"}` : `سكتش مخصص مفعل: ${currentScene.customSketchLabel || "رسم يدوي"}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => updateScene({ customSketchPaths: undefined, customSketchLabel: "" })}
+                  className="text-rose-300 font-black"
+                >
+                  {isEn ? "Clear" : "إزالة"}
+                </button>
+              </div>
+            )}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
+              {(
+                [
+                  ["none", isEn ? "No Diagram" : "بدون مخطط"],
+                  ["flow_arrow", isEn ? "➡️ A → B Flow" : "➡️ سهم تدفق"],
+                  ["vs_split", isEn ? "⚡ VS Split" : "⚡ مقارنة VS"],
+                  ["mind_hub", isEn ? "🕸️ Mind Map" : "🕸️ خريطة ذهنية"],
+                ] as [SceneDiagramMode50, string][]
+              ).map(([dm, lbl]) => (
+                <button
+                  key={dm}
+                  type="button"
+                  onClick={() =>
+                    updateScene({
+                      diagramMode: dm,
+                      chartMode: dm === "none" ? currentScene.chartMode : "none",
+                      diagramLabels:
+                        currentScene.diagramLabels ||
+                        (dm === "mind_hub"
+                          ? isEn ? "Idea, Speed, Quality, Growth" : "الفكرة, سرعة, جودة, نتيجة"
+                          : dm === "vs_split"
+                          ? isEn ? "Old Way, Smart Way" : "الطريقة القديمة, الحل الذكي"
+                          : isEn ? "Start, Result" : "البداية, النتيجة"),
+                    })
+                  }
+                  className={`py-1.5 px-1 rounded-lg text-[10px] font-black border ${
+                    (currentScene.diagramMode || "none") === dm
+                      ? "bg-violet-400 text-slate-950 border-violet-300"
+                      : "bg-black/45 text-white/80 border-white/15"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            {currentScene.diagramMode && currentScene.diagramMode !== "none" && (
+              <input
+                value={currentScene.diagramLabels || ""}
+                onChange={(e) => updateScene({ diagramLabels: e.target.value })}
+                placeholder={isEn ? "Labels separated by comma: A, B, C" : "الكلمات مفصولة بفاصلة: الفكرة, سرعة, جودة, نتيجة"}
+                className="w-full rounded-lg bg-black/55 border border-white/15 px-2.5 py-1.5 text-[11px] text-violet-200"
+              />
+            )}
           </div>
 
           {/* Pack 7: Animated Infographic Charts & Timelines */}

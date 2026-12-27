@@ -1,4 +1,5 @@
 "use client";
+import MultiBrandKitBar30 from "../components/MultiBrandKitBar30";
 import WamdaCloudVaultSheet30 from "../components/WamdaCloudVaultSheet30";
 import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
@@ -5067,6 +5068,18 @@ ${tags}`;
       {/* TAB 1: MAIN AD STUDIO */}
       {tab === "studio" && (
         <section className="max-w-xl mx-auto p-4 space-y-5">
+          <MultiBrandKitBar30
+            isEn={isEn}
+            currentName={productName}
+            currentOffer={offer}
+            currentLink={productLink}
+            onSelectKit={(kit) => {
+              setProductName(kit.name);
+              setOffer(kit.offer);
+              if (kit.link) setProductLink(kit.link);
+            }}
+            onToast={(msg) => flashUiToast(msg)}
+          />
           <WamdaProSuiteV100
             isEn={isEn}
             isPro={isPro}

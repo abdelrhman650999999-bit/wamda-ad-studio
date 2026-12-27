@@ -1,11 +1,15 @@
 {
   "id": "/",
-  "name": "ومضة ستوديو PRO — استوديو الإعلانات والمونتاج وصناعة المحتوى",
+  "name": "ومضة ستوديو 3.0 PRO — استوديو الإعلانات والمونتاج وصناعة المحتوى",
   "short_name": "ومضة ستوديو",
-  "description": "منصة صناعة الإعلانات الاحترافية، المونتاج السينمائي، فيديوهات القرآن الكريم، وأدوات النمو والمبيعات — بدون موسيقى.",
+  "description": "منصة صناعة الإعلانات الاحترافية، المونتاج السينمائي، فيديوهات القرآن الكريم، وأدوات النمو — بدون موسيقى.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
   "dir": "rtl",
   "lang": "ar",
@@ -15,6 +19,56 @@
     "business",
     "productivity",
     "utilities"
+  ],
+  "shortcuts": [
+    {
+      "name": "استوديو الإعلانات 3.0",
+      "short_name": "الاستوديو",
+      "url": "/?tab=studio",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "مختبر الفيديو والمونتاج",
+      "short_name": "الفيديو",
+      "url": "/?tab=prolab",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "رادار المنافسين",
+      "short_name": "المنافسين",
+      "url": "/?tab=spy",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "الباقات وتفعيل فودافون كاش",
+      "short_name": "الباقات",
+      "url": "/?tab=pricing",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ],
   "icons": [
     {

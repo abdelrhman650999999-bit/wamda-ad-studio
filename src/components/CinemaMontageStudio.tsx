@@ -68,6 +68,15 @@ import {
   clearMontageDraftV96,
 } from "../lib/montageUltimateMasterV96";
 import {
+  MotionGraphicsBundleV97,
+  DEFAULT_V97_BUNDLE,
+  SPLIT_SCREEN_OPTIONS_V97,
+  captureRawSnapshotV97,
+  drawBeforeAfterWipeOverlayV97,
+  drawDualSplitScreenV97,
+  drawMotionGraphicsV97,
+} from "../lib/montageMotionGraphicsV97";
+import {
   PipOverlayV72,
   extractVideoThumbnailV72,
   splitScriptToTimedCaptionsV72,
@@ -257,6 +266,23 @@ export default function CinemaMontageStudio({
   const [karaokeColorV96, setKaraokeColorV96] = useState<string>("#facc15");
   const [draftSavedAtV96, setDraftSavedAtV96] = useState<string>("");
   const [hasSavedDraftV96, setHasSavedDraftV96] = useState<boolean>(false);
+  // V97 Cinema Motion Graphics & Viral Engine State
+  const [v97, setV97] = useState<MotionGraphicsBundleV97>(DEFAULT_V97_BUNDLE);
+
+  const handleExportCoverPngV97 = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    try {
+      const dataUrl = canvas.toDataURL("image/png", 1.0);
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `wamda-reel-cover-hd-${Date.now()}.png`;
+      a.click();
+      setStatusMsg(isEn ? "🖼️ Exported HD Reel Cover PNG!" : "🖼️ تم حفظ غلاف الريل بجودة HD بنجاح!");
+    } catch {
+      setStatusMsg(isEn ? "Could not export cover" : "تعذر حفظ صورة الغلاف");
+    }
+  };
 
 
   const applyAiAutoDirectorV95 = (preset: AutoDirectorPresetV95) => {
@@ -864,6 +890,13 @@ export default function CinemaMontageStudio({
       }
     }
 
+    // V97: If Before/After Wipe or Original-Compare is active, capture raw ungraded frame first
+    if (v97.splitMode === "beforeAfterWipe" || v97.compareOriginal) {
+      ctx.filter = "none";
+      drawSingleClip(ctx, W, H, clip, localP, 1, 0, 1);
+      captureRawSnapshotV97(ctx.canvas, W, H);
+    }
+
     // Apply Color Grading Filter
     ctx.filter = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%)`;
 
@@ -928,7 +961,20 @@ export default function CinemaMontageStudio({
         }
       }
     } else {
-      drawSingleClip(ctx, W, H, clip, localP, 1, 0, 1);
+      if (v97.splitMode === "topBottom" || v97.splitMode === "leftRight") {
+        const mA = clip.kind === "video" ? videoMapRef.current.get(clip.id) : imageMapRef.current.get(clip.id);
+        const nextC = clipList[(cIdx + 1) % clipList.length];
+        const mB = nextC
+          ? nextC.kind === "video"
+            ? videoMapRef.current.get(nextC.id)
+            : imageMapRef.current.get(nextC.id)
+          : mA;
+        if (!drawDualSplitScreenV97(ctx, W, H, v97.splitMode, mA, mB)) {
+          drawSingleClip(ctx, W, H, clip, localP, 1, 0, 1);
+        }
+      } else {
+        drawSingleClip(ctx, W, H, clip, localP, 1, 0, 1);
+      }
     }
 
     ctx.filter = "none";
@@ -939,6 +985,8 @@ export default function CinemaMontageStudio({
     // Hollywood Color Wash LUT + Live VFX
     drawLutColorWashV69(ctx, W, H, v69Lut);
     drawMontageVfxOverlay(ctx, W, H, t, vfxOverlay);
+    // V97 Before/After Wipe & Original-vs-Graded Compare
+    drawBeforeAfterWipeOverlayV97(ctx, W, H, t, v97.splitMode, v97.compareOriginal);
 
     // Cinema Vignette
     if (vignette > 0) {
@@ -1036,6 +1084,8 @@ export default function CinemaMontageStudio({
     drawAudioWaveformV94(ctx, W, H, t, waveformStyle, barOffset);
     drawBroadcastGraphicsV95(ctx, W, H, t, barOffset, speakerNameV95, speakerRoleV95, tickerTextV95);
     drawIntroOutroCardsV94(ctx, W, H, t, tot, introHookTitle, outroCardEnabled, watermarkText);
+    // V97 Motion Graphics & Viral Engine + Preview-Only Safe-Zone Guide
+    drawMotionGraphicsV97(ctx, W, H, t, tot, barOffset, v97, isExportPass);
 
     ctx.restore();
   };
@@ -2048,6 +2098,39 @@ export default function CinemaMontageStudio({
                     📂 {isEn ? "Restore" : "استرجاع"}
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setV97((x) => ({ ...x, safeZone: !x.safeZone }))}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                    v97.safeZone
+                      ? "bg-rose-500 text-white border-rose-300"
+                      : "bg-white/10 border-white/15 text-white/85"
+                  }`}
+                  title="دليل المنطقة الآمنة لتيك توك وريلز (مخفي عند التصدير)"
+                >
+                  📱 {isEn ? "Safe" : "أمان ريلز"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setV97((x) => ({ ...x, compareOriginal: !x.compareOriginal }))}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                    v97.compareOriginal
+                      ? "bg-amber-400 text-slate-950 border-amber-200"
+                      : "bg-white/10 border-white/15 text-white/85"
+                  }`}
+                  title="مقارنة الأصل قبل وبعد التعديل"
+                >
+                  👁️ {isEn ? "Compare" : "قبل/بعد"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportCoverPngV97}
+                  disabled={clips.length === 0}
+                  className="px-2 py-1 rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/45 text-[10px] font-black text-fuchsia-200 disabled:opacity-30"
+                  title="حفظ صورة غلاف الريل HD"
+                >
+                  🖼️ {isEn ? "Cover" : "غلاف HD"}
+                </button>
                 <span className="text-[10px] font-mono text-amber-300 bg-black/60 px-2 py-1 rounded-lg border border-white/10">
                   {fmtTime(playheadSec)} / {fmtTime(totalDuration)}
                 </span>
@@ -2745,6 +2828,192 @@ export default function CinemaMontageStudio({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* V97 CINEMA MOTION GRAPHICS & VIRAL ENGINE PRO — 10 JAW-DROPPING MODULES */}
+              <div className="rounded-2xl bg-gradient-to-br from-violet-950/65 via-slate-950/90 to-rose-950/60 border border-violet-400/50 p-3 space-y-3 shadow-xl">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-[11px] font-black text-violet-200">
+                    💎 {isEn ? "V97 Cinema Motion Graphics & Viral Engine" : "استوديو الموشن جرافيك والريلز الفايرال V97 (10 أدوات مبهرة — بدون موسيقى)"}
+                  </div>
+                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-violet-400/25 text-violet-100 font-black">
+                    V97 VIRAL PRO
+                  </span>
+                </div>
+
+                {/* 1. Split-Screen & Before/After Wipe */}
+                <div className="space-y-1">
+                  <div className="text-[10px] font-black text-amber-200">
+                    ✨ {isEn ? "Before/After Wipe & Dual Split-Screen" : "ستارة «قبل وبعد» وتقسيم الشاشة (Split-Screen)"}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
+                    {SPLIT_SCREEN_OPTIONS_V97.map((sp) => (
+                      <button
+                        key={sp.id}
+                        type="button"
+                        onClick={() => setV97((x) => ({ ...x, splitMode: sp.id }))}
+                        className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                          v97.splitMode === sp.id
+                            ? "bg-amber-400 text-slate-950 border-amber-300"
+                            : "bg-white/5 border-white/10 text-white/80"
+                        }`}
+                      >
+                        {sp.icon} {isEn ? sp.en : sp.ar}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 2. Quick Toggles Grid for all Motion Graphics Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setV97((x) => ({ ...x, chat: { ...x.chat, enabled: !x.chat.enabled } }))}
+                    className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                      v97.chat.enabled ? "bg-emerald-400 text-slate-950 border-emerald-300" : "bg-white/5 border-white/10 text-white/80"
+                    }`}
+                  >
+                    💬 شات واتساب متحرك
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setV97((x) => ({
+                        ...x,
+                        counter: {
+                          ...x.counter,
+                          mode: x.counter.mode === "none" ? "stats" : x.counter.mode === "stats" ? "countdown" : "none",
+                        },
+                      }))
+                    }
+                    className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                      v97.counter.mode !== "none" ? "bg-rose-400 text-slate-950 border-rose-300" : "bg-white/5 border-white/10 text-white/80"
+                    }`}
+                  >
+                    {v97.counter.mode === "stats" ? "🔢 عداد أرقام شغال" : v97.counter.mode === "countdown" ? "⏳ عد تنازلي شغال" : "⏳ عداد أرقام/تنازلي"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setV97((x) => ({
+                        ...x,
+                        promo: {
+                          ...x.promo,
+                          mode: x.promo.mode === "none" ? "priceSlash" : x.promo.mode === "priceSlash" ? "ratingStars" : "none",
+                        },
+                      }))
+                    }
+                    className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                      v97.promo.mode !== "none" ? "bg-amber-400 text-slate-950 border-amber-300" : "bg-white/5 border-white/10 text-white/80"
+                    }`}
+                  >
+                    {v97.promo.mode === "priceSlash" ? "🏷️ سعر مشطوب شغال" : v97.promo.mode === "ratingStars" ? "⭐ 5 نجوم شغال" : "🏷️ سعر مشطوب / نجوم"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setV97((x) => ({ ...x, socialAlert: { ...x.socialAlert, enabled: !x.socialAlert.enabled } }))}
+                    className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                      v97.socialAlert.enabled ? "bg-sky-400 text-slate-950 border-sky-300" : "bg-white/5 border-white/10 text-white/80"
+                    }`}
+                  >
+                    🔔 إشعار طلبات حية
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setV97((x) => ({ ...x, quote: { ...x.quote, enabled: !x.quote.enabled } }))}
+                    className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                      v97.quote.enabled ? "bg-yellow-300 text-slate-950 border-yellow-200" : "bg-white/5 border-white/10 text-white/80"
+                    }`}
+                  >
+                    📜 كارت حكمة/آية 3D
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setV97((x) => ({ ...x, poll: { ...x.poll, enabled: !x.poll.enabled } }))}
+                    className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                      v97.poll.enabled ? "bg-purple-400 text-slate-950 border-purple-300" : "bg-white/5 border-white/10 text-white/80"
+                    }`}
+                  >
+                    📊 تصويت تفاعلي حي
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setV97((x) => ({ ...x, chapters: { ...x.chapters, enabled: !x.chapters.enabled } }))}
+                    className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                      v97.chapters.enabled ? "bg-cyan-400 text-slate-950 border-cyan-300" : "bg-white/5 border-white/10 text-white/80"
+                    }`}
+                  >
+                    🎬 شريط الفصول
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setV97(DEFAULT_V97_BUNDLE)}
+                    className="py-1.5 px-2 rounded-xl text-[9px] font-black border bg-white/5 border-white/15 text-rose-200"
+                  >
+                    🧹 إخفاء الكل
+                  </button>
+                </div>
+
+                {/* Dynamic Editors for Active V97 Cards */}
+                {v97.chat.enabled && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-black/35 p-2 rounded-xl">
+                    <input value={v97.chat.incomingMsg} onChange={(e) => setV97((x) => ({ ...x, chat: { ...x.chat, incomingMsg: e.target.value } }))} placeholder="رسالة العميل الأولى" className="rounded-lg bg-slate-900 border border-white/15 px-2 py-1 text-[10px] text-white" />
+                    <input value={v97.chat.replyMsg} onChange={(e) => setV97((x) => ({ ...x, chat: { ...x.chat, replyMsg: e.target.value } }))} placeholder="الرد المتحرك (أخضر واتساب)" className="rounded-lg bg-slate-900 border border-emerald-400/30 px-2 py-1 text-[10px] text-white" />
+                  </div>
+                )}
+
+                {v97.counter.mode !== "none" && (
+                  <div className="grid grid-cols-3 gap-1.5 bg-black/35 p-2 rounded-xl">
+                    {v97.counter.mode === "stats" ? (
+                      <input type="number" value={v97.counter.targetNumber} onChange={(e) => setV97((x) => ({ ...x, counter: { ...x.counter, targetNumber: Number(e.target.value) || 0 } }))} placeholder="الرقم المستهدف" className="rounded-lg bg-slate-900 border border-white/15 px-2 py-1 text-[10px] text-white" />
+                    ) : (
+                      <input type="number" value={v97.counter.countdownStartSec} onChange={(e) => setV97((x) => ({ ...x, counter: { ...x.counter, countdownStartSec: Number(e.target.value) || 30 } }))} placeholder="ثواني العد التنازلي" className="rounded-lg bg-slate-900 border border-white/15 px-2 py-1 text-[10px] text-white" />
+                    )}
+                    <input value={v97.counter.label} onChange={(e) => setV97((x) => ({ ...x, counter: { ...x.counter, label: e.target.value } }))} placeholder="الوصف أسفل العداد" className="col-span-2 rounded-lg bg-slate-900 border border-white/15 px-2 py-1 text-[10px] text-white" />
+                  </div>
+                )}
+
+                {v97.promo.mode === "priceSlash" && (
+                  <div className="grid grid-cols-3 gap-1.5 bg-black/35 p-2 rounded-xl">
+                    <input value={v97.promo.oldPrice} onChange={(e) => setV97((x) => ({ ...x, promo: { ...x.promo, oldPrice: e.target.value } }))} placeholder="السعر القديم" className="rounded-lg bg-slate-900 border border-rose-400/30 px-2 py-1 text-[10px] text-white" />
+                    <input value={v97.promo.newPrice} onChange={(e) => setV97((x) => ({ ...x, promo: { ...x.promo, newPrice: e.target.value } }))} placeholder="السعر الجديد" className="rounded-lg bg-slate-900 border border-amber-400/40 px-2 py-1 text-[10px] text-white" />
+                    <input value={v97.promo.discountTag} onChange={(e) => setV97((x) => ({ ...x, promo: { ...x.promo, discountTag: e.target.value } }))} placeholder="شارة الخصم" className="rounded-lg bg-slate-900 border border-white/15 px-2 py-1 text-[10px] text-white" />
+                  </div>
+                )}
+
+                {v97.promo.mode === "ratingStars" && (
+                  <div className="bg-black/35 p-2 rounded-xl">
+                    <input value={v97.promo.ratingText} onChange={(e) => setV97((x) => ({ ...x, promo: { ...x.promo, ratingText: e.target.value } }))} placeholder="نص كارت التقييم (مثال: تقييم 4.9/5 من 2000 عميل)" className="w-full rounded-lg bg-slate-900 border border-amber-400/30 px-2 py-1 text-[10px] text-white" />
+                  </div>
+                )}
+
+                {v97.socialAlert.enabled && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-black/35 p-2 rounded-xl">
+                    <input value={v97.socialAlert.title} onChange={(e) => setV97((x) => ({ ...x, socialAlert: { ...x.socialAlert, title: e.target.value } }))} placeholder="عنوان الإشعار الحي" className="rounded-lg bg-slate-900 border border-sky-400/30 px-2 py-1 text-[10px] text-white" />
+                    <input value={v97.socialAlert.subtitle} onChange={(e) => setV97((x) => ({ ...x, socialAlert: { ...x.socialAlert, subtitle: e.target.value } }))} placeholder="التفاصيل" className="rounded-lg bg-slate-900 border border-white/15 px-2 py-1 text-[10px] text-white" />
+                  </div>
+                )}
+
+                {v97.quote.enabled && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-black/35 p-2 rounded-xl">
+                    <input value={v97.quote.text} onChange={(e) => setV97((x) => ({ ...x, quote: { ...x.quote, text: e.target.value } }))} placeholder="نص الحكمة / الآية / المعلومة" className="sm:col-span-2 rounded-lg bg-slate-900 border border-amber-400/30 px-2 py-1 text-[10px] text-white" />
+                    <input value={v97.quote.author} onChange={(e) => setV97((x) => ({ ...x, quote: { ...x.quote, author: e.target.value } }))} placeholder="القائل / المصدر" className="rounded-lg bg-slate-900 border border-white/15 px-2 py-1 text-[10px] text-white" />
+                  </div>
+                )}
+
+                {v97.poll.enabled && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-black/35 p-2 rounded-xl">
+                    <input value={v97.poll.question} onChange={(e) => setV97((x) => ({ ...x, poll: { ...x.poll, question: e.target.value } }))} placeholder="سؤال التصويت" className="rounded-lg bg-slate-900 border border-purple-400/30 px-2 py-1 text-[10px] text-white" />
+                    <input value={v97.poll.optionA} onChange={(e) => setV97((x) => ({ ...x, poll: { ...x.poll, optionA: e.target.value } }))} placeholder="الخيار الأول" className="rounded-lg bg-slate-900 border border-white/15 px-2 py-1 text-[10px] text-white" />
+                    <input value={v97.poll.optionB} onChange={(e) => setV97((x) => ({ ...x, poll: { ...x.poll, optionB: e.target.value } }))} placeholder="الخيار الثاني" className="rounded-lg bg-slate-900 border border-white/15 px-2 py-1 text-[10px] text-white" />
+                  </div>
+                )}
+
+                {v97.chapters.enabled && (
+                  <div className="bg-black/35 p-2 rounded-xl">
+                    <input value={v97.chapters.titles} onChange={(e) => setV97((x) => ({ ...x, chapters: { ...x.chapters, titles: e.target.value } }))} placeholder="أسماء الفصول مفصولة بفاصلة (مثال: المقدمة, السر الحقيقي, النتيجة)" className="w-full rounded-lg bg-slate-900 border border-cyan-400/30 px-2 py-1 text-[10px] text-white" />
+                  </div>
+                )}
               </div>
 
               {/* V96 ULTIMATE MASTER PRO — KEYFRAMES, SPEED RAMP, CHROMA KEY, FOCAL CROP, SPOTLIGHT/BLUR/CALLOUT, SRT KARAOKE */}

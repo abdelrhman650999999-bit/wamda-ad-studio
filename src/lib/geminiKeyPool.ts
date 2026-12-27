@@ -8,9 +8,10 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 let rrIndex = 0;
 
 const VERIFIED_FAST_CHAIN = [
-  "gemini-2.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
   "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
+  "gemini-2.5-flash",
 ];
 
 function resolveModelChain(requestedModel?: string): string[] {
@@ -28,7 +29,8 @@ function resolveModelChain(requestedModel?: string): string[] {
   }
   // Automatically upgrade legacy or invalid flash-lite aliases to verified production chain
   if (
-    lower === "gemini-3.5-flash-lite" ||
+    lower === "gemini-2.5-flash" ||
+    lower === "gemini-2.0-flash" ||
     lower === "gemini-1.5-flash" ||
     lower === "gemini-1.5-flash-latest" ||
     lower === "gemini-1.5-pro" ||

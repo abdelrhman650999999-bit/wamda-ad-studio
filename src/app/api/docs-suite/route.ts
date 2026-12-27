@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Missing GEMINI_API_KEY" }, { status: 500 });
     }
 
-    const models = ["gemini-2.5-flash", "gemini-2.5-flash"];
+    const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"];
 
     // ------------------------------------------------------------------------
     // MODE A: OCR Book Page Photo via Gemini Vision

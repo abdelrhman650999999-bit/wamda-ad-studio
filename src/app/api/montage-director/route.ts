@@ -2,7 +2,7 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from "next/server";
 import { getRotatingGeminiAI, pickGeminiApiKey } from "@/lib/geminiKeyPool";
 
-const FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"];
 
 function buildLocalSmartFallback(topic: string, dur: number, clipCount: number, isEn: boolean) {
   const count = Math.max(3, Math.min(6, Math.round(dur / 3.2)));

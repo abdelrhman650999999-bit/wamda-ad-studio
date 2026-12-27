@@ -348,7 +348,7 @@ async function fetchGeminiHumanWav(
 
   const geminiVoice = resolveGeminiVoiceName(wamdaVoice);
   const directedPrompt = buildHumanDirectorPrompt(cleanText, style);
-  const models = ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"];
+  const models = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"];
 
   for (let k = 0; k < keys.length; k++) {
     const apiKey = keys[k];

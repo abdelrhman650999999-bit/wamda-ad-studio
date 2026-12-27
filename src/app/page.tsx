@@ -1,4 +1,5 @@
 "use client";
+import WamdaPowerBar40 from "../components/WamdaPowerBar40";
 import WamdaSessionRecovery40 from "../components/WamdaSessionRecovery40";
 import WamdaMonetizePro30 from "../components/WamdaMonetizePro30";
 import MultiBrandKitBar30 from "../components/MultiBrandKitBar30";
@@ -5069,6 +5070,13 @@ ${tags}`;
       )}
 
       {/* TAB 1: MAIN AD STUDIO */}
+      <WamdaPowerBar40
+        isEn={isEn}
+        activeTab={tab}
+        onSwitchTab={(nextTab) => setTab(nextTab as typeof tab)}
+        onToast={(msg) => flashUiToast(msg)}
+      />
+
       <WamdaSessionRecovery40
         isEn={isEn}
         productName={productName}

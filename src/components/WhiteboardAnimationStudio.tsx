@@ -75,6 +75,7 @@ import {
   compressImageForOcr,
 } from "../lib/megaPdfReaderV60";
 import {
+import WhiteboardProEngine30 from "./WhiteboardProEngine30";
   BoardLayoutKey,
   BOARD_LAYOUT_CYCLE,
   drawUltraStudioAtmosphere,
@@ -1616,7 +1617,7 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/20 text-amber-200 border border-amber-400/40 mb-1">
-              🖍️ V63 ULTRA PDF-TO-ANIMATION STUDIO PRO
+              🖍️ WHITEBOARD 3.0 PRO • رسم باليد + PDF
             </span>
             <h2 className="text-lg font-black text-white">
               {isEn ? "Script → Hand-Drawn Whiteboard Video" : "حوّل أي اسكربت لفيديو أنيميشن بورد بالرسم اليدوي"}
@@ -1632,6 +1633,19 @@ export default function WhiteboardAnimationStudio({ isEn, adLang }: Props) {
             <input type="file" accept=".txt,text/plain" onChange={handleTxtUpload} className="hidden" />
           </label>
         </div>
+
+        <WhiteboardProEngine30
+          isEn={isEn}
+          scriptText={scriptText}
+          boardKey={boardKey}
+          ratio={ratio}
+          onApplyStarter={(st) => {
+            setBoardKey(st.board);
+            setRatio(st.ratio);
+            setScriptText(isEn ? st.scriptEn : st.scriptAr);
+          }}
+          onUpdateScript={(next) => setScriptText(next)}
+        />
 
         {/* V63 DIRECT PDF LESSON / BOOK PHOTO -> ULTRA ANIMATION */}
         <div className="rounded-2xl bg-black/40 border border-amber-400/40 p-3 space-y-2">

@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-3.0-phase6-motion";
+const CACHE_NAME = "wamda-3.0-phase7-whiteboard";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

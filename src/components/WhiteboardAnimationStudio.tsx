@@ -24,6 +24,9 @@ import {
   StrokeWidth50,
   CameraMode50,
   TransitionMode50,
+  FontStyle50,
+  TextAnim50,
+  HighlightColor50,
   WbProject50,
   WbScene50,
   renderWhiteboardFrame50,
@@ -277,7 +280,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 5/13
+              WHITEBOARD PRO 5.0 • حزمة 6/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -389,6 +392,12 @@ export default function WhiteboardAnimationStudio({
               onChange={(e) => updateScene({ highlightWord: e.target.value })}
               placeholder={isEn ? "Word to highlight (optional)" : "كلمة للتظليل بالهايلايتر (اختياري)"}
               className="rounded-xl bg-black/55 border border-white/15 px-3 py-2 text-xs text-amber-200"
+            />
+            <input
+              value={currentScene.badgeText || ""}
+              onChange={(e) => updateScene({ badgeText: e.target.value })}
+              placeholder={isEn ? "Top badge (e.g. Step 1)" : "شارة أعلى العنوان (مثلاً: خطوة 1)"}
+              className="rounded-xl bg-black/55 border border-white/15 px-3 py-2 text-xs text-cyan-200"
             />
             <label className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-2 text-xs text-white/85 flex items-center justify-between">
               <span>{isEn ? "Duration (sec):" : "مدة المشهد (ثواني):"}</span>
@@ -721,6 +730,86 @@ export default function WhiteboardAnimationStudio({
                 ? isEn ? "☑ Studio Board Lighting ON" : "☑ إضاءة استوديو السبورة مفعلة"
                 : isEn ? "☐ Flat Lighting" : "☐ إضاءة مسطحة"}
             </button>
+          </div>
+
+          {/* Pack 6: Arabic Kinetic Typography, Font, Highlighter & Progress Bar */}
+          <div className="space-y-2 rounded-2xl bg-white/[0.03] border border-white/10 p-2.5">
+            <div className="text-[10.5px] font-black text-emerald-200">
+              {isEn ? "Arabic Font, Text Motion & Highlighter:" : "الخط العربي وحركة النص ولون الهايلايتر:"}
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {(
+                [
+                  ["cairo", isEn ? "Cairo Bold" : "خط القاهرة"],
+                  ["amiri", isEn ? "Amiri Serif" : "خط أميري"],
+                  ["system", isEn ? "Clean Sans" : "خط عصري"],
+                ] as [FontStyle50, string][]
+              ).map(([fId, lbl]) => (
+                <button
+                  key={fId}
+                  type="button"
+                  onClick={() => setProject((p) => ({ ...p, fontStyle: fId }))}
+                  className={`py-1.5 rounded-lg text-[10px] font-black border ${
+                    (project.fontStyle || "cairo") === fId
+                      ? "bg-emerald-400 text-slate-950 border-emerald-300"
+                      : "bg-black/45 text-white/80 border-white/15"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {(
+                [
+                  ["word_pop", isEn ? "⚡ Word Pop" : "⚡ كلمة بكلمة"],
+                  ["typewriter", isEn ? "✍️ Typewriter" : "✍️ آلة كاتبة"],
+                  ["slide_up", isEn ? "⬆️ Clean Line" : "⬆️ ظهور ناعم"],
+                ] as [TextAnim50, string][]
+              ).map(([aId, lbl]) => (
+                <button
+                  key={aId}
+                  type="button"
+                  onClick={() => setProject((p) => ({ ...p, textAnim: aId }))}
+                  className={`py-1.5 rounded-lg text-[10px] font-black border ${
+                    (project.textAnim || "word_pop") === aId
+                      ? "bg-amber-400 text-slate-950 border-amber-300"
+                      : "bg-black/45 text-white/80 border-white/15"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <div className="flex gap-1">
+                {(["yellow", "green", "pink", "cyan"] as HighlightColor50[]).map((hc) => (
+                  <button
+                    key={hc}
+                    type="button"
+                    onClick={() => setProject((p) => ({ ...p, highlightColor: hc }))}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                      (project.highlightColor || "yellow") === hc
+                        ? "bg-white text-slate-950 border-white"
+                        : "bg-black/45 text-white/75 border-white/15"
+                    }`}
+                  >
+                    {hc}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setProject((p) => ({ ...p, showProgressBar: p.showProgressBar === false }))}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-black border ${
+                  project.showProgressBar !== false
+                    ? "bg-cyan-500/25 border-cyan-400 text-cyan-100"
+                    : "bg-black/45 border-white/15 text-white/65"
+                }`}
+              >
+                {project.showProgressBar !== false ? (isEn ? "☑ Progress Bar" : "☑ شريط التقدم") : isEn ? "☐ No Bar" : "☐ بدون شريط"}
+              </button>
+            </div>
           </div>
 
           <input

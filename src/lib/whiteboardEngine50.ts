@@ -17,6 +17,9 @@ export type InkPreset50 = "auto" | "blue" | "emerald" | "crimson" | "gold" | "ob
 export type StrokeWidth50 = "thin" | "medium" | "bold";
 export type CameraMode50 = "static" | "zoom_in" | "zoom_out" | "pan_left" | "pan_right";
 export type TransitionMode50 = "eraser_wipe" | "slide_pan" | "fade_clean" | "none";
+export type FontStyle50 = "cairo" | "amiri" | "system";
+export type TextAnim50 = "typewriter" | "word_pop" | "slide_up";
+export type HighlightColor50 = "yellow" | "green" | "pink" | "cyan";
 
 export interface WbScene50 {
   id: string;
@@ -27,6 +30,7 @@ export interface WbScene50 {
   avatarPose?: AvatarPose50;
   callout?: CalloutStyle50;
   sketchDataUrl?: string;
+  badgeText?: string;
   durationSec: number;
 }
 
@@ -40,6 +44,10 @@ export interface WbProject50 {
   cameraMode?: CameraMode50;
   transitionMode?: TransitionMode50;
   studioLighting?: boolean;
+  fontStyle?: FontStyle50;
+  textAnim?: TextAnim50;
+  highlightColor?: HighlightColor50;
+  showProgressBar?: boolean;
   brandTag: string;
   scenes: WbScene50[];
 }
@@ -117,6 +125,10 @@ export const DEFAULT_WB_PROJECT_50: WbProject50 = {
   cameraMode: "zoom_in",
   transitionMode: "eraser_wipe",
   studioLighting: true,
+  fontStyle: "cairo",
+  textAnim: "word_pop",
+  highlightColor: "yellow",
+  showProgressBar: true,
   brandTag: "@WamdaStudio",
   scenes: [
     {
@@ -499,8 +511,37 @@ export function renderWhiteboardFrame50(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
+  const fontFamily =
+    project.fontStyle === "amiri"
+      ? "Amiri, serif"
+      : project.fontStyle === "system"
+      ? "system-ui, sans-serif"
+      : "Cairo, sans-serif";
+  const textAnim: TextAnim50 = project.textAnim || "word_pop";
+  const hlMap: Record<HighlightColor50, string> = {
+    yellow: "rgba(250,204,21,0.48)",
+    green: "rgba(52,211,153,0.38)",
+    pink: "rgba(244,114,182,0.40)",
+    cyan: "rgba(56,189,248,0.40)",
+  };
+  const activeHighlight = project.highlightColor ? hlMap[project.highlightColor] : surf.highlight;
+
   const titleFont = Math.round(Math.min(w, h) * 0.066);
-  ctx.font = `900 ${titleFont}px Cairo, sans-serif`;
+  // Phase 30: Optional Scene Badge Pill
+  if (scene.badgeText && scene.badgeText.trim() && textPhase > 0.05) {
+    const bf = Math.round(Math.min(w, h) * 0.032);
+    ctx.font = `800 ${bf}px ${fontFamily}`;
+    const bw = ctx.measureText(scene.badgeText.trim()).width + 28;
+    const bh = bf * 1.7;
+    const by = textY - titleFont * 1.15;
+    ctx.fillStyle = inkColor;
+    ctx.beginPath();
+    ctx.roundRect(textAreaX - bw / 2, by - bh / 2, bw, bh, 999);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(scene.badgeText.trim(), textAreaX, by + 1);
+  }
+  ctx.font = `900 ${titleFont}px ${fontFamily}`;
   const titleLines = wrapLines(ctx, scene.title, textMaxW);
   const visibleTitleChars = Math.ceil(scene.title.length * Math.min(1, textPhase * 1.35));
 
@@ -516,7 +557,7 @@ export function renderWhiteboardFrame50(
     if (scene.callout === "bubble") {
       ctx.roundRect(cxBox, cyBox, cw, ch, 26);
     } else if (scene.callout === "ribbon") {
-      ctx.fillStyle = surf.highlight;
+      ctx.fillStyle = activeHighlight;
       ctx.fillRect(cxBox, cyBox, cw, ch);
       ctx.rect(cxBox, cyBox, cw, ch);
     } else {
@@ -529,13 +570,20 @@ export function renderWhiteboardFrame50(
   let charCursor = 0;
   for (const line of titleLines) {
     const take = Math.max(0, Math.min(line.length, visibleTitleChars - charCursor));
-    const shown = line.slice(0, take);
+    let shown = line.slice(0, take);
+    if (textAnim === "word_pop") {
+      const lWords = line.split(" ");
+      const countW = Math.ceil(lWords.length * Math.min(1, textPhase * 1.35));
+      shown = lWords.slice(0, countW).join(" ");
+    } else if (textAnim === "slide_up") {
+      shown = textPhase > 0.1 ? line : "";
+    }
     charCursor += line.length + 1;
 
     if (shown) {
       if (scene.highlightWord.trim() && shown.includes(scene.highlightWord.trim())) {
         const mw = ctx.measureText(shown).width;
-        ctx.fillStyle = surf.highlight;
+        ctx.fillStyle = activeHighlight;
         ctx.fillRect(textAreaX - mw / 2 - 6, textY - titleFont * 0.44, mw + 12, titleFont * 0.88);
       }
       ctx.fillStyle = surf.ink;
@@ -567,7 +615,7 @@ export function renderWhiteboardFrame50(
   if (subPhase > 0 && scene.subtitle.trim()) {
     textY += 16;
     const subFont = Math.round(Math.min(w, h) * 0.04);
-    ctx.font = `600 ${subFont}px Cairo, sans-serif`;
+    ctx.font = `600 ${subFont}px ${fontFamily}`;
     ctx.fillStyle = surf.ink;
     ctx.globalAlpha = 0.85 * subPhase;
     const subLines = wrapLines(ctx, scene.subtitle, textMaxW);
@@ -629,5 +677,14 @@ export function renderWhiteboardFrame50(
     vig.addColorStop(1, "rgba(0,0,0,0.16)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, w, h);
+  }
+
+  // Phase 29: Sleek Bottom Video Progress Bar
+  if (project.showProgressBar !== false && project.scenes.length > 0) {
+    const overallP = (sceneIdx + Math.min(1, rawProgress)) / project.scenes.length;
+    ctx.fillStyle = "rgba(148,163,184,0.22)";
+    ctx.fillRect(0, h - 8, w, 8);
+    ctx.fillStyle = inkColor;
+    ctx.fillRect(0, h - 8, w * overallP, 8);
   }
 }

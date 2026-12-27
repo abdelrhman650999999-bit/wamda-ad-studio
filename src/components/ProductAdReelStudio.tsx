@@ -10,6 +10,7 @@ import {
 } from "../lib/audioSyncEngine";
 import { drawViralFreeWatermarkV58 } from "../lib/viralWatermarkV58";
 import { drawStudioVignette } from "../lib/cinemaVisualFx";
+import { ProductReelPresets30 } from "./CommercialPhotoPro30";
 
 type AdThemeKey = "luxuryGold" | "neonBrand" | "appleClean";
 
@@ -499,7 +500,7 @@ export default function ProductAdReelStudio({ isEn, adLang }: Props) {
         <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-black text-white">
-              {isEn ? "🛍️ 1-Tap Product Ad Reel (B2B Pro)" : "🛍️ صانع إعلانات الريلز للتجار والبراندات PRO"}
+              {isEn ? "🛍️ 1-Tap Product Ad Reel (B2B Pro)" : "🛍️ صانع إعلانات الريلز للتجار والبراندات 3.0 PRO"}
             </h3>
             <p className="text-[10px] text-emerald-200/80">
               {isEn
@@ -515,6 +516,26 @@ export default function ProductAdReelStudio({ isEn, adLang }: Props) {
             {ratio}
           </button>
         </div>
+
+        <ProductReelPresets30
+          isEn={isEn}
+          brandName={brandName}
+          productTitle={productTitle}
+          oldPrice={oldPrice}
+          newPrice={newPrice}
+          discountBadge={discountBadge}
+          whatsappCta={whatsappCta}
+          onApplyKit={(k) => {
+            setBrandName(k.brandName);
+            setProductTitle(k.productTitle);
+            setOldPrice(k.oldPrice);
+            setNewPrice(k.newPrice);
+            setDiscountBadge(k.discountBadge);
+            setFeaturesText(k.featuresText);
+            setWhatsappCta(k.whatsappCta);
+            setVoiceScript(k.voiceScript);
+          }}
+        />
 
         {/* Live 60fps Commercial Preview */}
         <div className="relative rounded-2xl overflow-hidden bg-black border border-white/15 flex justify-center">

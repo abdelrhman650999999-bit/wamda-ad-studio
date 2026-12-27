@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { PortraitProLooksBar30 } from "./CommercialPhotoPro30";
 
 type PresetId =
   | "dubaiGold"
@@ -770,7 +771,7 @@ export default function LuxuryPortraitStudio({
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="font-black text-base text-amber-200">
-            {isEn ? "استوديو الصور الفخمة الملكي V103 PRO" : "استوديو الصور الشخصية الملكي V103 PRO"}
+            {isEn ? "Luxury Portrait Studio 3.0 PRO" : "استوديو الصور الشخصية الملكي 3.0 PRO"}
           </h2>
           <p className="text-[11px] text-white/65">
             {isEn
@@ -799,6 +800,32 @@ export default function LuxuryPortraitStudio({
 
       {imgEl && (
         <>
+          <PortraitProLooksBar30
+            isEn={isEn}
+            onApplyLook={(lk) => {
+              setBrightness(lk.brightness);
+              setContrast(lk.contrast);
+              setSaturation(lk.saturation);
+              setWarmth(lk.warmth);
+              setSkinGlow(lk.skinGlow);
+              setClarity(lk.clarity);
+              setBokeh(lk.bokeh);
+              setVignette(lk.vignette);
+              setFilmGrain(lk.filmGrain);
+            }}
+            onReset={() => {
+              setBrightness(106);
+              setContrast(116);
+              setSaturation(114);
+              setWarmth(16);
+              setSkinGlow(28);
+              setClarity(32);
+              setBokeh(26);
+              setVignette(36);
+              setFilmGrain(false);
+            }}
+          />
+
           {/* Live High-Res Canvas Stage */}
           <div className="space-y-2">
             <div className="relative rounded-2xl overflow-hidden border border-amber-400/35 bg-black/75 shadow-2xl flex items-center justify-center">

@@ -83,6 +83,8 @@ export default function WhiteboardAnimationStudio({
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const mediaRecRef = useRef<MediaRecorder | null>(null);
   const lastTickRef = useRef(0);
+  const playStartIdxRef = useRef(0);
+  const playStartProgressRef = useRef(0);
   const [undoStack, setUndoStack] = useState<WbProject50[]>([]);
   const [confirmReset, setConfirmReset] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -340,21 +342,33 @@ export default function WhiteboardAnimationStudio({
     }
   };
 
-  // Phase 4: Real-time 60fps Canvas Preview Engine
+  // Phase 4 (Fixed): Static Frame Render Effect when Paused or Scrubbed
   useEffect(() => {
+    if (isPlaying) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    try {
+      renderWhiteboardFrame50(ctx, canvas.width, canvas.height, project, safeIdx, progress);
+    } catch {
+      // keep preview resilient
+    }
+  }, [isPlaying, project, safeIdx, progress, step]);
+
+  // Phase 4 (Fixed): Uninterrupted 60fps Playback Loop (never restarts on setProgress!)
+  useEffect(() => {
+    if (!isPlaying) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    if (!isPlaying) {
-      renderWhiteboardFrame50(ctx, canvas.width, canvas.height, project, safeIdx, progress);
-      return;
-    }
-
     let running = true;
-    let curIdx = safeIdx;
-    let sceneStart = performance.now();
+    let curIdx = Math.max(0, Math.min(playStartIdxRef.current, project.scenes.length - 1));
+    const initDurMs = Math.max(1500, (project.scenes[curIdx]?.durationSec || 4) * 1000);
+    let sceneStart = performance.now() - Math.max(0, Math.min(0.95, playStartProgressRef.current)) * initDurMs;
+    let lastUiSync = 0;
 
     const loop = (now: number) => {
       if (!running) return;
@@ -365,9 +379,19 @@ export default function WhiteboardAnimationStudio({
       }
       const durMs = Math.max(1500, (sc.durationSec || 4) * 1000);
       const p = Math.min(1, (now - sceneStart) / durMs);
-      setProgress(p);
-      renderWhiteboardFrame50(ctx, canvas.width, canvas.height, project, curIdx, p);
-      if (penSfxOn && p < 0.85 && now - lastTickRef.current > 180) {
+
+      try {
+        renderWhiteboardFrame50(ctx, canvas.width, canvas.height, project, curIdx, p);
+      } catch {
+        // keep loop alive
+      }
+
+      if (now - lastUiSync > 65 || p >= 1) {
+        lastUiSync = now;
+        setProgress(p);
+      }
+
+      if (penSfxOn && p < 0.85 && now - lastTickRef.current > 210) {
         lastTickRef.current = now;
         playPenScratchTick50(project.surface === "chalkboard");
       }
@@ -375,9 +399,13 @@ export default function WhiteboardAnimationStudio({
       if (p >= 1) {
         if (curIdx + 1 < project.scenes.length) {
           curIdx += 1;
+          playStartIdxRef.current = curIdx;
+          playStartProgressRef.current = 0;
           setActiveSceneIdx(curIdx);
+          setProgress(0);
           sceneStart = now;
         } else {
+          setProgress(1);
           setIsPlaying(false);
           return;
         }
@@ -390,7 +418,7 @@ export default function WhiteboardAnimationStudio({
       running = false;
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isPlaying, project, safeIdx, progress, step]);
+  }, [isPlaying, project, penSfxOn, step]);
 
   // Pack 4: Voiceover Mic Record, Upload & Auto-Sync Duration
   const toggleMicRecord = async () => {
@@ -1563,6 +1591,8 @@ export default function WhiteboardAnimationStudio({
                     voiceAudioRef.current.currentTime = 0;
                   }
                 } else {
+                  playStartIdxRef.current = 0;
+                  playStartProgressRef.current = 0;
                   setActiveSceneIdx(0);
                   setProgress(0);
                   setIsPlaying(true);

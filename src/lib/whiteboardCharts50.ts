@@ -1,6 +1,22 @@
 // Whiteboard PRO 5.0 — Pack 7 Animated Infographic Charts Engine (Phases 31-35)
 // Draws live animated Bar Charts, KPI Progress Rings, Before/After Bars & 3-Step Timelines
 
+function safeRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number | number[]
+) {
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+}
+
+
 export type ChartMode50 = "none" | "bars" | "ring" | "compare" | "steps";
 
 export interface ChartDatum50 {
@@ -129,7 +145,7 @@ export function drawAnimatedChart50(
     const bh = (it.value / 100) * maxBarH * p;
     ctx.fillStyle = mode === "compare" && idx === 0 ? "rgba(148,163,184,0.55)" : inkColor;
     ctx.beginPath();
-    ctx.roundRect(bx, baseY - bh, barW, Math.max(4, bh), [8, 8, 2, 2]);
+    safeRoundRect(ctx, bx, baseY - bh, barW, Math.max(4, bh), [8, 8, 2, 2]);
     ctx.fill();
 
     ctx.fillStyle = textColor;

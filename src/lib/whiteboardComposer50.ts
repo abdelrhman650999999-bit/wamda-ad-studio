@@ -1,6 +1,22 @@
 // Whiteboard PRO 5.0 — Pack 12 (Phases 56–60)
 // AI Custom Vector Sketch Scaler + Procedural Multi-Object Scene Composer (Arrows, VS Split, Mind Hub)
 
+function safeRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number | number[]
+) {
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+}
+
+
 export type SceneDiagramMode50 = "none" | "flow_arrow" | "vs_split" | "mind_hub";
 
 export type NormalizedStroke50 = Array<[number, number]>;
@@ -101,7 +117,7 @@ export function drawComposedDiagram50(
     const p1 = Math.min(1, phase / 0.35);
     ctx.globalAlpha = p1;
     ctx.beginPath();
-    ctx.roundRect(leftX - bw / 2, cy - bh / 2, bw, bh, 14);
+    safeRoundRect(ctx, leftX - bw / 2, cy - bh / 2, bw, bh, 14);
     ctx.stroke();
     ctx.fillText(a.slice(0, 14), leftX, cy);
     tip = [leftX + bw / 2, cy];
@@ -119,7 +135,7 @@ export function drawComposedDiagram50(
       ctx.globalAlpha = p2;
       ctx.fillStyle = "rgba(34,211,238,0.14)";
       ctx.beginPath();
-      ctx.roundRect(rightX - bw / 2, cy - bh / 2, bw, bh, 14);
+      safeRoundRect(ctx, rightX - bw / 2, cy - bh / 2, bw, bh, 14);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = textColor;
@@ -157,14 +173,14 @@ export function drawComposedDiagram50(
       ctx.globalAlpha = pSides;
       ctx.strokeStyle = "#f43f5e";
       ctx.beginPath();
-      ctx.roundRect(leftX - bw / 2, cy - bh / 2, bw, bh, 14);
+      safeRoundRect(ctx, leftX - bw / 2, cy - bh / 2, bw, bh, 14);
       ctx.stroke();
       ctx.fillStyle = textColor;
       ctx.fillText(a.slice(0, 14), leftX, cy);
 
       ctx.strokeStyle = "#10b981";
       ctx.beginPath();
-      ctx.roundRect(rightX - bw / 2, cy - bh / 2, bw, bh, 14);
+      safeRoundRect(ctx, rightX - bw / 2, cy - bh / 2, bw, bh, 14);
       ctx.stroke();
       ctx.fillText(b.slice(0, 14), rightX, cy);
       tip = [rightX + bw / 2, cy];

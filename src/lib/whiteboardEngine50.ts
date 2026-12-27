@@ -344,6 +344,22 @@ function getDoodlePaths(doodle: DoodleId50, cx: number, cy: number, r: number): 
 }
 
 // Phase 7: Realistic Angled Hand + Chisel Marker / Chalk Stick
+
+function safeRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number | number[]
+) {
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+}
+
 function drawHandCursor(ctx: CanvasRenderingContext2D, x: number, y: number, style: HandStyle50, accent: string) {
   if (style === "none") return;
   ctx.save();
@@ -368,7 +384,7 @@ function drawHandCursor(ctx: CanvasRenderingContext2D, x: number, y: number, sty
   // Marker barrel
   ctx.fillStyle = style === "chalk_hand" ? "#e2e8f0" : "#1e293b";
   ctx.beginPath();
-  ctx.roundRect(4, 20, 15, 56, 5);
+  safeRoundRect(ctx, 4, 20, 15, 56, 5);
   ctx.fill();
   ctx.fillStyle = accent;
   ctx.fillRect(4, 28, 15, 10);
@@ -385,17 +401,17 @@ function drawHandCursor(ctx: CanvasRenderingContext2D, x: number, y: number, sty
     ctx.stroke();
     // Gripping fingers
     ctx.beginPath();
-    ctx.roundRect(10, 34, 20, 11, 5);
+    safeRoundRect(ctx, 10, 34, 20, 11, 5);
     ctx.fill();
     ctx.stroke();
     ctx.beginPath();
-    ctx.roundRect(12, 46, 22, 11, 5);
+    safeRoundRect(ctx, 12, 46, 22, 11, 5);
     ctx.fill();
     ctx.stroke();
     // Sleeve cuff
     ctx.fillStyle = "#0f172a";
     ctx.beginPath();
-    ctx.roundRect(30, 82, 36, 44, 8);
+    safeRoundRect(ctx, 30, 82, 36, 44, 8);
     ctx.fill();
   }
   ctx.restore();
@@ -615,7 +631,7 @@ export function renderWhiteboardFrame50(
     const by = textY - titleFont * 1.15;
     ctx.fillStyle = inkColor;
     ctx.beginPath();
-    ctx.roundRect(textAreaX - bw / 2, by - bh / 2, bw, bh, 999);
+    safeRoundRect(ctx, textAreaX - bw / 2, by - bh / 2, bw, bh, 999);
     ctx.fill();
     ctx.fillStyle = "#ffffff";
     ctx.fillText(scene.badgeText.trim(), textAreaX, by + 1);
@@ -634,13 +650,13 @@ export function renderWhiteboardFrame50(
     const cyBox = textY - titleFont * 0.72;
     ctx.beginPath();
     if (scene.callout === "bubble") {
-      ctx.roundRect(cxBox, cyBox, cw, ch, 26);
+      safeRoundRect(ctx, cxBox, cyBox, cw, ch, 26);
     } else if (scene.callout === "ribbon") {
       ctx.fillStyle = activeHighlight;
       ctx.fillRect(cxBox, cyBox, cw, ch);
       ctx.rect(cxBox, cyBox, cw, ch);
     } else {
-      ctx.roundRect(cxBox, cyBox, cw, ch, 10);
+      safeRoundRect(ctx, cxBox, cyBox, cw, ch, 10);
     }
     ctx.stroke();
     ctx.restore();
@@ -737,7 +753,7 @@ export function renderWhiteboardFrame50(
     ctx.shadowBlur = 14;
     ctx.fillStyle = "#1e293b";
     ctx.beginPath();
-    ctx.roundRect(-22, -65, 44, 130, 10);
+    safeRoundRect(ctx, -22, -65, 44, 130, 10);
     ctx.fill();
     ctx.fillStyle = "#f59e0b";
     ctx.fillRect(-16, -55, 16, 110);

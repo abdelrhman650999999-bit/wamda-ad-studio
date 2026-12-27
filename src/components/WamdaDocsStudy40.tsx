@@ -1,4 +1,5 @@
 "use client";
+import WamdaBusinessDocs40 from "./WamdaBusinessDocs40";
 import React, { useEffect, useState } from "react";
 
 interface Props {
@@ -407,8 +408,8 @@ export default function WamdaDocsStudy40({ isEn = false }: Props) {
           </span>
           <span className="text-[11px] font-black text-white">
             {isEn
-              ? "Docs, Quiz, MindMap, Flashcards & ATS CV (Phases 61–65)"
-              : "استوديو المستندات والمذاكرة والـ CV (المراحل 61–65)"}
+              ? "Docs, Quiz, MindMap, Flashcards & ATS CV (Phases 61–70 — Track 7 Complete)"
+              : "استوديو المستندات والمذاكرة والـ CV (المراحل 61–70 — المسار السابع 100%)"}
           </span>
         </div>
         <button
@@ -764,6 +765,7 @@ export default function WamdaDocsStudy40({ isEn = false }: Props) {
           )}
         </div>
       )}
+          <WamdaBusinessDocs40 isEn={isEn} />
     </div>
   );
 }

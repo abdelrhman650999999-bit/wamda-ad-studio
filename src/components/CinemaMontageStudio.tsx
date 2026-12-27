@@ -93,6 +93,7 @@ import {
   connectWithVoicePresetV93,
 } from "../lib/audioStudioMasterV73";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
+import HeroFaceSceneStudioV98, { GeneratedHeroSceneV98 } from "./HeroFaceSceneStudioV98";
 
 export type MontageRatioKey = "9:16" | "1:1" | "16:9" | "4:5";
 export type MontageTransKey =
@@ -282,6 +283,43 @@ export default function CinemaMontageStudio({
     } catch {
       setStatusMsg(isEn ? "Could not export cover" : "تعذر حفظ صورة الغلاف");
     }
+  };
+
+  // V98: Inject AI-generated Face-Consistent Hero Scenes directly onto the Montage Timeline!
+  const handleInjectHeroScenesV98 = (heroScenes: GeneratedHeroSceneV98[]) => {
+    if (!heroScenes || heroScenes.length === 0) return;
+    const newClips: MontageClip[] = heroScenes.map((sc, idx) => {
+      const img = new Image();
+      img.src = sc.dataUrl;
+      imageMapRef.current.set(sc.id, img);
+      return {
+        id: sc.id,
+        name: sc.title || `🦸‍♂️ مشهد بطولتك ${idx + 1}`,
+        kind: "image",
+        url: sc.dataUrl,
+        thumbUrl: sc.dataUrl,
+        sourceDuration: 3.2,
+        trimStart: 0,
+        trimEnd: 3.2,
+        speed: 1,
+        volume: 0,
+        muted: true,
+        fitMode: "cover",
+        zoom: 1,
+        flipX: false,
+        rotation: 0,
+        cameraMotion: (sc.cameraMotion as CameraMotionKey) || "kenBurnsPro",
+        transitionOut: (sc.transitionOut as MontageTransKey) || "whip",
+      };
+    });
+    const next = [...clips, ...newClips];
+    commitClips(next);
+    setActiveClipIdx(Math.max(0, clips.length));
+    setStatusMsg(
+      isEn
+        ? `🦸‍♂️ Added ${newClips.length} AI Hero scene(s) to Timeline!`
+        : `🦸‍♂️ تم إضافة ${newClips.length} مشهد ببطولتك للتايم لاين مع حركات الكاميرا والانتقالات!`
+    );
   };
 
 
@@ -2829,6 +2867,13 @@ export default function CinemaMontageStudio({
                   ))}
                 </div>
               </div>
+
+              {/* V98 AI HERO FACE-CONSISTENT SCENE STUDIO — UPLOAD YOUR PHOTO, GENERATE ANY SCENE */}
+              <HeroFaceSceneStudioV98
+                ratio={ratio}
+                isEn={isEn}
+                onInjectScenesToTimeline={handleInjectHeroScenesV98}
+              />
 
               {/* V97 CINEMA MOTION GRAPHICS & VIRAL ENGINE PRO — 10 JAW-DROPPING MODULES */}
               <div className="rounded-2xl bg-gradient-to-br from-violet-950/65 via-slate-950/90 to-rose-950/60 border border-violet-400/50 p-3 space-y-3 shadow-xl">

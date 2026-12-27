@@ -94,6 +94,7 @@ import {
 } from "../lib/audioStudioMasterV73";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 import HeroFaceSceneStudioV98, { GeneratedHeroSceneV98 } from "./HeroFaceSceneStudioV98";
+import ScriptToMovieFactoryV99, { FullMoviePayloadV99 } from "./ScriptToMovieFactoryV99";
 
 export type MontageRatioKey = "9:16" | "1:1" | "16:9" | "4:5";
 export type MontageTransKey =
@@ -319,6 +320,118 @@ export default function CinemaMontageStudio({
       isEn
         ? `🦸‍♂️ Added ${newClips.length} AI Hero scene(s) to Timeline!`
         : `🦸‍♂️ تم إضافة ${newClips.length} مشهد ببطولتك للتايم لاين مع حركات الكاميرا والانتقالات!`
+    );
+  };
+
+  // V99: Load complete 5-to-10+ minute assembled movie directly onto the Montage Timeline!
+  const handleLoadFullMovieToTimelineV99 = (movie: FullMoviePayloadV99) => {
+    if (!movie || !movie.scenes || movie.scenes.length === 0) return;
+
+    const movieClips: MontageClip[] = [];
+    const movieCaptions: TimedCaption[] = [];
+    const movieSfx: Array<{ id: string; timeSec: number; kind: SfxKindV70 }> = [];
+    let cursorSec = 0;
+
+    for (let i = 0; i < movie.scenes.length; i++) {
+      const sc = movie.scenes[i];
+      const img = new Image();
+      img.src = sc.dataUrl;
+      imageMapRef.current.set(sc.id, img);
+
+      const dur = Math.max(8, Number(sc.durationSec) || 13);
+      movieClips.push({
+        id: sc.id,
+        name: `🎬 ${sc.sceneNumber}. ${sc.chapterTitle}`,
+        kind: "image",
+        url: sc.dataUrl,
+        thumbUrl: sc.dataUrl,
+        sourceDuration: dur,
+        trimStart: 0,
+        trimEnd: dur,
+        speed: 1,
+        volume: 0,
+        muted: true,
+        fitMode: "cover",
+        zoom: 1,
+        flipX: false,
+        rotation: 0,
+        cameraMotion: (sc.cameraMotion as CameraMotionKey) || "kenBurnsPro",
+        transitionOut: (sc.transitionOut as MontageTransKey) || "dissolve",
+      });
+
+      // Split scene narration into 2 well-paced on-screen captions across the scene duration
+      const fullTxt = (sc.narration || sc.captionShort || "").trim();
+      if (fullTxt) {
+        const words = fullTxt.split(/\s+/);
+        if (words.length > 10) {
+          const mid = Math.ceil(words.length / 2);
+          const partA = words.slice(0, mid).join(" ");
+          const partB = words.slice(mid).join(" ");
+          movieCaptions.push({
+            id: `mcap-${sc.id}-a`,
+            startSec: Number((cursorSec + 0.3).toFixed(2)),
+            endSec: Number((cursorSec + dur * 0.49).toFixed(2)),
+            text: partA,
+            style: "gold",
+            anim: "fadeRise",
+            posY: "bottom",
+            scale: 0.95,
+          });
+          movieCaptions.push({
+            id: `mcap-${sc.id}-b`,
+            startSec: Number((cursorSec + dur * 0.51).toFixed(2)),
+            endSec: Number((cursorSec + dur - 0.3).toFixed(2)),
+            text: partB,
+            style: "gold",
+            anim: "fadeRise",
+            posY: "bottom",
+            scale: 0.95,
+          });
+        } else {
+          movieCaptions.push({
+            id: `mcap-${sc.id}`,
+            startSec: Number((cursorSec + 0.4).toFixed(2)),
+            endSec: Number((cursorSec + dur - 0.4).toFixed(2)),
+            text: fullTxt,
+            style: "gold",
+            anim: "fadeRise",
+            posY: "bottom",
+            scale: 1,
+          });
+        }
+      }
+
+      // Pin pure cinema SFX cue at each scene entry (ZERO MUSIC!)
+      movieSfx.push({
+        id: `msfx-${sc.id}`,
+        timeSec: Number(cursorSec.toFixed(2)),
+        kind: (sc.sfxCue as SfxKindV70) || "whoosh",
+      });
+
+      cursorSec += dur;
+    }
+
+    commitClips(movieClips);
+    setCaptions(movieCaptions);
+    setCustomSfxMarkers(movieSfx);
+    setActiveClipIdx(0);
+    setPlayheadSec(0);
+    playheadRef.current = 0;
+    setIntroHookTitle(movie.movieTitle || "");
+    setOutroCardEnabled(true);
+    setCinemaBars(true);
+    if (movie.chapters && movie.chapters.length > 0) {
+      setV97((prev) => ({
+        ...prev,
+        chapters: { enabled: true, titles: movie.chapters.join(", ") },
+      }));
+    }
+    const mins = Math.floor(cursorSec / 60);
+    const secs = Math.round(cursorSec % 60);
+    setStatusMsg(
+      isEn
+        ? `🎞️ Loaded full ${mins}:${String(secs).padStart(2, "0")} movie (${movieClips.length} scenes) onto Timeline!`
+        : `🎞️ تم تحميل الفيلم الكامل (${mins}:${String(secs).padStart(2, "0")} دقيقة — ${movieClips.length} مشهد) على التايم لاين وجاهز للتصدير!`
     );
   };
 
@@ -2867,6 +2980,13 @@ export default function CinemaMontageStudio({
                   ))}
                 </div>
               </div>
+
+              {/* V99 5-MINUTE+ SCRIPT-TO-FULL-MOVIE FACTORY — ZERO MUSIC */}
+              <ScriptToMovieFactoryV99
+                ratio={ratio}
+                isEn={isEn}
+                onLoadFullMovieToTimeline={handleLoadFullMovieToTimelineV99}
+              />
 
               {/* V98 AI HERO FACE-CONSISTENT SCENE STUDIO — UPLOAD YOUR PHOTO, GENERATE ANY SCENE */}
               <HeroFaceSceneStudioV98

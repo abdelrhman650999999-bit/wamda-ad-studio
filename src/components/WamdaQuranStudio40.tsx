@@ -1,4 +1,5 @@
 "use client";
+import WamdaDhikrBatch40 from "./WamdaDhikrBatch40";
 
 import React, { useState } from "react";
 
@@ -160,7 +161,7 @@ export default function WamdaQuranStudio40({
       >
         <div>
           <p className="text-[11px] font-black text-emerald-200">
-            🕌 استوديو القرآن والمحتوى الهادف 4.0 (المراحل 41–45)
+            🕌 استوديو القرآن والمحتوى الهادف 4.0 (المراحل 41–50 — المسار الخامس 100%)
           </p>
           <p className="text-[10px] text-white/60">
             آيات مضبوطة بالتشكيل • 6 خلفيات هادئة (صفر موسيقى) • تفسير وترجمة • بطاقات PNG
@@ -293,6 +294,8 @@ export default function WamdaQuranStudio40({
               {toast}
             </div>
           )}
+
+          <WamdaDhikrBatch40 isEn={isEn} />
         </div>
       )}
     </div>

@@ -10,25 +10,17 @@ import {
   deleteSavedProject,
   setPendingStudioScript,
 } from "../lib/brandBrain";
+import {
+  NicheIdeaMatrix30,
+  EpisodeProAnalyticsBar30,
+  EpisodeTeleprompterModal30,
+} from "./EpisodeFactoryPro30";
 
 interface AutoPilotProps {
   isEn: boolean;
   onOpenWhiteboard: () => void;
   onOpenMotion: () => void;
 }
-
-const QUICK_IDEAS_AR = [
-  "ليه بنأجل المذاكرة والشغل حتى وإحنا عارفين إنه مهم؟",
-  "قاعدة الـ 5 دقائق اللي هتنهي الكسل والتسويف نهائيًا",
-  "3 عادات صباحية بتضاعف تركيزك وطاقتك طول اليوم",
-  "إزاي تبطّل تفكير زايد قبل النوم في دقيقتين؟",
-];
-
-const QUICK_IDEAS_EN = [
-  "Why we procrastinate even on things we truly care about",
-  "The 5-minute rule that breaks laziness immediately",
-  "3 simple morning habits that double daily focus",
-];
 
 export default function AutoPilotEpisodeStudio({
   isEn,
@@ -49,6 +41,7 @@ export default function AutoPilotEpisodeStudio({
   const [currentEpisode, setCurrentEpisode] = useState<SavedEpisodeProject | null>(null);
   const [projects, setProjects] = useState<SavedEpisodeProject[]>([]);
   const [showProjects, setShowProjects] = useState(false);
+  const [teleprompterOpen, setTeleprompterOpen] = useState(false);
 
   useEffect(() => {
     setBrand(loadBrandBrain());
@@ -157,7 +150,6 @@ export default function AutoPilotEpisodeStudio({
     }
   };
 
-  const quickIdeas = isEn ? QUICK_IDEAS_EN : QUICK_IDEAS_AR;
 
   return (
     <div className="space-y-3" dir={isEn ? "ltr" : "rtl"}>
@@ -337,19 +329,8 @@ export default function AutoPilotEpisodeStudio({
           className="w-full rounded-2xl bg-black/45 border border-white/15 p-3 text-xs text-white placeholder-white/45 focus:outline-none focus:border-violet-400"
         />
 
-        {/* Quick Viral Idea Chips */}
-        <div className="flex flex-wrap gap-1.5">
-          {quickIdeas.map((q, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => setIdea(q)}
-              className="rounded-full bg-white/10 hover:bg-white/20 border border-white/10 px-2.5 py-1 text-[10px] font-bold text-white/80 truncate max-w-full"
-            >
-              ✨ {q}
-            </button>
-          ))}
-        </div>
+        {/* Phase 5: Niche Idea Matrix 3.0 */}
+        <NicheIdeaMatrix30 isEn={isEn} onPickIdea={(q) => setIdea(q)} />
 
         <button
           type="button"
@@ -376,6 +357,19 @@ export default function AutoPilotEpisodeStudio({
       {/* Generated Episode Package Output */}
       {currentEpisode && (
         <div className="rounded-3xl bg-slate-900/90 border border-white/15 p-3.5 space-y-3 shadow-2xl">
+          <EpisodeProAnalyticsBar30
+            isEn={isEn}
+            episode={currentEpisode}
+            onOpenTeleprompter={() => setTeleprompterOpen(true)}
+            onCopiedAll={() =>
+              setStatusMsg(
+                isEn
+                  ? "✅ Complete episode publish pack copied!"
+                  : "✅ تم نسخ باقة الحلقة الكاملة للحافظة!"
+              )
+            }
+          />
+
           {/* 1-Tap Direct Launch into Video Studios */}
           <div className="grid grid-cols-2 gap-2">
             <button
@@ -499,6 +493,16 @@ export default function AutoPilotEpisodeStudio({
             )}
           </div>
         </div>
+      )}
+
+      {currentEpisode && (
+        <EpisodeTeleprompterModal30
+          open={teleprompterOpen}
+          isEn={isEn}
+          script={currentEpisode.script}
+          title={currentEpisode.titles[0] || currentEpisode.idea}
+          onClose={() => setTeleprompterOpen(false)}
+        />
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 "use client";
+import WamdaGrowthEngine40 from "./WamdaGrowthEngine40";
 
 import React, { useEffect, useState } from "react";
 
@@ -278,6 +279,7 @@ export default function WamdaMonetizePro30({
             : "📋 نسخ رسالة دعوة جاهزة لواتساب وفيسبوك"}
         </button>
       </div>
+          <WamdaGrowthEngine40 vodafoneNumber={cleanVf} whatsappNumber={cleanWa} />
     </div>
   );
 }

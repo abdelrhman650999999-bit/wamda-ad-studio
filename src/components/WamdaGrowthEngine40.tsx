@@ -1,4 +1,5 @@
 "use client";
+import WamdaLaunchFinale40 from "./WamdaLaunchFinale40";
 import React, { useEffect, useState } from "react";
 
 interface Props {
@@ -117,8 +118,8 @@ export default function WamdaGrowthEngine40({
           </span>
           <span className="text-[11px] font-black text-white">
             {isEn
-              ? "Vodafone Cash Tracker, Referral Tiers, 60s Guide & Use Cases (Phases 91–95)"
-              : "متابعة فودافون كاش ومستويات الإحالة وجولة 60 ثانية وحالات الاستخدام (المراحل 91–95)"}
+              ? "Vodafone Cash Tracker, Referral Tiers, 60s Guide & Use Cases (Phases 91–100 — Wamda 4.0 Complete)"
+              : "متابعة فودافون كاش ومستويات الإحالة وجولة 60 ثانية وحالات الاستخدام (المراحل 91–100 — ومضة 4.0 مكتملة 100%)"}
           </span>
         </div>
         <button
@@ -287,6 +288,7 @@ export default function WamdaGrowthEngine40({
           )}
         </div>
       )}
+          <WamdaLaunchFinale40 isEn={isEn} />
     </div>
   );
 }

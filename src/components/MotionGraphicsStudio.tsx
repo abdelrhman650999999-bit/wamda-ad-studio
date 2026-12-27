@@ -13,6 +13,7 @@ import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 import { loadBrandKitV71 } from "../lib/brandKitV71";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import {
+import { MotionQuickPresets30 } from "./MotionDirectorPro30";
   CharacterType,
   CharacterPose,
   PhotoDisplayMode,
@@ -1459,7 +1460,7 @@ export default function MotionGraphicsStudio({
         <div className="flex items-center justify-between gap-2 mb-3">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 mb-1">
-              🎬 V32 MOTION GRAPHICS PRO
+              🎬 MOTION GRAPHICS 3.0 PRO
             </span>
             <h2 className="text-lg font-black text-white">
               {isEn ? "Kinetic Motion Graphics Studio" : "استوديو الموشن جرافيك الاحترافي"}
@@ -1474,6 +1475,19 @@ export default function MotionGraphicsStudio({
             <div className="text-[10px] font-bold text-cyan-300">{scenes.length} {isEn ? "Scenes" : "مشاهد"}</div>
             <div className="text-xs font-black text-white">{totalDuration.toFixed(1)}s</div>
           </div>
+        </div>
+
+        <div className="mb-3">
+          <MotionQuickPresets30
+            isEn={isEn}
+            scenesCount={scenes.length}
+            totalDuration={totalDuration}
+            onSelectPreset={(p) => {
+              setTopic(isEn ? p.topicEn : p.topicAr);
+              setOffer(isEn ? p.offerEn : p.offerAr);
+              setGoal(p.goal);
+            }}
+          />
         </div>
 
         {/* 1-TAP AI MOTION DIRECTOR */}

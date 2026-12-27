@@ -72,6 +72,7 @@ import {
   drawParallaxDepthLayerV75,
 } from "../lib/worldClassAnimTitanV75";
 import {
+import { ScriptToMotionToolkit30 } from "./MotionDirectorPro30";
   WORLD_CHANNEL_PRESETS_V65,
   drawWorldClassAtmosphereV65,
   drawLiveStatWidgetV65,
@@ -1791,7 +1792,7 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-500/20 text-sky-200 border border-sky-400/35 mb-1">
-              🎭 V38 SCRIPT → MOTION GRAPHICS (أشخاص + صور + 2–30 دقيقة)
+              🎭 SCRIPT → MOTION 3.0 PRO (أشخاص + صور + 2–30 دقيقة)
             </span>
             <h2 className="text-lg font-black text-white">
               {isEn ? "YouTube Script-to-Motion Graphics Factory" : "حوّل أي اسكربت لفيديو موشن جرافيك يوتيوب"}
@@ -1807,6 +1808,12 @@ export default function ScriptToMotionStudio({ isEn, adLang }: Props) {
             <input type="file" accept=".txt,text/plain" onChange={handleTxtUpload} className="hidden" />
           </label>
         </div>
+
+        <ScriptToMotionToolkit30
+          isEn={isEn}
+          scriptText={scriptText}
+          onSetScript={(next) => setScriptText(next)}
+        />
 
         {/* Unlimited Script Textarea */}
         <textarea

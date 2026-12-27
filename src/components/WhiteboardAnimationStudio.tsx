@@ -37,6 +37,13 @@ import {
   parseImportedProjectJson50,
 } from "../lib/whiteboardExport50";
 import {
+  ULTRA_VOICES_60,
+  ULTRA_VOICE_STYLES_60,
+  UltraVoiceId60,
+  UltraVoiceStyle60,
+  generateAllScenesAiVoiceUltra60,
+} from "../lib/whiteboardVoiceUltra60";
+import {
   AspectMode50,
   BOARD_SURFACES_50,
   BoardSurface50,
@@ -101,6 +108,10 @@ export default function WhiteboardAnimationStudio({
   const [sketchPrompt, setSketchPrompt] = useState("");
   const [sketchLoading, setSketchLoading] = useState(false);
   const [artLoading, setArtLoading] = useState(false);
+  const [aiVoiceId, setAiVoiceId] = useState<UltraVoiceId60>("Charon");
+  const [aiVoiceStyle, setAiVoiceStyle] = useState<UltraVoiceStyle60>("storyteller");
+  const [aiVoiceLoading, setAiVoiceLoading] = useState(false);
+  const [aiVoiceStatus, setAiVoiceStatus] = useState("");
 
   const pushUndo = (snapshot: WbProject50) => {
     setUndoStack((prev) => [...prev.slice(-9), snapshot]);
@@ -540,6 +551,60 @@ export default function WhiteboardAnimationStudio({
     flash(isEn ? "Scene timings auto-synced to speaking pace!" : "تم ضبط مدة كل مشهد تلقائياً حسب سرعة القراءة!");
   };
 
+  // Whiteboard ULTRA 6.0 (Pack 2/5): 1-Tap Per-Scene AI Arabic/English Voiceover + Exact Sync
+  const handleGenerateAiVoiceover = async () => {
+    if (aiVoiceLoading || project.scenes.length === 0) return;
+    setIsPlaying(false);
+    if (voiceAudioRef.current) {
+      voiceAudioRef.current.pause();
+      voiceAudioRef.current.currentTime = 0;
+    }
+    setAiVoiceLoading(true);
+    setAiVoiceStatus(isEn ? "Generating AI voice..." : "جاري توليد التعليق الصوتي...");
+    try {
+      const { masterUrl, totalDurationSec, sceneDurations } =
+        await generateAllScenesAiVoiceUltra60(
+          project.scenes,
+          aiVoiceId,
+          aiVoiceStyle,
+          (idx, total) => {
+            setAiVoiceStatus(
+              isEn
+                ? `Synthesizing scene ${idx}/${total}...`
+                : `جاري نطق مشهد ${idx} من ${total}...`
+            );
+          }
+        );
+      if (voiceUrl && voiceUrl.startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(voiceUrl);
+        } catch {
+          // ignore
+        }
+      }
+      setVoiceUrl(masterUrl);
+      setVoiceDuration(totalDurationSec);
+      pushUndo(project);
+      setProject((prev) => ({
+        ...prev,
+        scenes: prev.scenes.map((sc, i) => ({
+          ...sc,
+          durationSec: sceneDurations[i] || sc.durationSec,
+        })),
+      }));
+      flash(
+        isEn
+          ? `AI voiceover synced (${totalDurationSec.toFixed(1)}s — zero music)!`
+          : `تم توليد ومزامنة التعليق الصوتي لكل المشاهد (${totalDurationSec.toFixed(1)}ث — صفر موسيقى)!`
+      );
+    } catch {
+      flash(isEn ? "Could not generate AI voiceover" : "تعذر توليد التعليق الصوتي حالياً");
+    } finally {
+      setAiVoiceLoading(false);
+      setAiVoiceStatus("");
+    }
+  };
+
   const handleSketchUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -668,7 +733,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD ULTRA 6.0 • حزمة 1/5 🔥
+              WHITEBOARD ULTRA 6.0 • حزمة 2/5 🔥
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -1288,6 +1353,57 @@ export default function WhiteboardAnimationStudio({
               >
                 {penSfxOn ? (isEn ? "✍️ Pen SFX: ON" : "✍️ صوت القلم: شغال") : isEn ? "✍️ Pen SFX: OFF" : "✍️ صوت القلم: صامت"}
               </button>
+            </div>
+
+            {/* Whiteboard ULTRA 6.0 (Pack 2/5): 1-Tap AI Arabic Voiceover Studio */}
+            <div className="pt-2 border-t border-white/10 space-y-1.5">
+              <div className="text-[10.5px] font-black text-cyan-200">
+                ✨ {isEn ? "1-Tap AI Voiceover for All Scenes (Auto-Synced):" : "توليد تعليق صوتي عربي بالذكاء الاصطناعي لكل المشاهد:"}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
+                {ULTRA_VOICES_60.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setAiVoiceId(v.id)}
+                    className={`py-1 px-1.5 rounded-lg text-[10px] font-black border ${
+                      aiVoiceId === v.id
+                        ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                        : "bg-black/45 text-white/80 border-white/15"
+                    }`}
+                  >
+                    {isEn ? v.en : v.ar}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1 flex-wrap">
+                {ULTRA_VOICE_STYLES_60.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setAiVoiceStyle(st.id)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                      aiVoiceStyle === st.id
+                        ? "bg-amber-400 text-slate-950 border-amber-300"
+                        : "bg-black/45 text-white/75 border-white/15"
+                    }`}
+                  >
+                    {isEn ? st.en : st.ar}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={aiVoiceLoading}
+                  onClick={handleGenerateAiVoiceover}
+                  className="flex-1 min-w-[160px] py-1.5 px-3 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10.5px] font-black disabled:opacity-50"
+                >
+                  {aiVoiceLoading
+                    ? `⏳ ${aiVoiceStatus}`
+                    : isEn
+                    ? "🎙️ Generate Synced AI Voice"
+                    : "🎙️ ولّد الصوت وظامن المشاهد"}
+                </button>
+              </div>
             </div>
           </div>
 

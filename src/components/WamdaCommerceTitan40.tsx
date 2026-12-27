@@ -1,4 +1,5 @@
 "use client";
+import WamdaCampaignEngine40 from "./WamdaCampaignEngine40";
 
 import React, { useState } from "react";
 
@@ -168,7 +169,7 @@ export default function WamdaCommerceTitan40({
                 : "أدوات التجارة والإعلانات 4.0 (12 إطار • لهجات • ردود • هامش • صفحة هبوط)"}
             </p>
             <p className="text-[10px] text-amber-200/75">
-              {isEn ? "Phases 11–15 Hyper-Scale Pack" : "حزمة المراحل 11–15 الاحترافية"}
+              {isEn ? "Phases 11–20 Complete Commerce Pack" : "حزمة المراحل 11–20 الكاملة (المسار الثاني 100%)"}
             </p>
           </div>
         </div>
@@ -359,6 +360,14 @@ export default function WamdaCommerceTitan40({
               </button>
             </div>
           )}
+
+          <WamdaCampaignEngine40
+            isEn={isEn}
+            productName={productName}
+            offer={offer}
+            onApplyOfferHint={onApplyOfferHint}
+            onToast={onToast}
+          />
         </div>
       )}
     </div>

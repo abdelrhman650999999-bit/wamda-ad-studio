@@ -1,4 +1,5 @@
 "use client";
+import WamdaHooksVault40 from "./WamdaHooksVault40";
 import React, { useState } from "react";
 
 interface Props {
@@ -209,8 +210,8 @@ export default function WamdaMarketIntel40({ isEn = false }: Props) {
           </span>
           <span className="text-[11px] font-black text-white">
             {isEn
-              ? "Competitor Analyzer, Matrix, Regional Brief, Radar & CMO Agent (Phases 71–75)"
-              : "ذكاء السوق وتحليل المنافسين ورادار الترند ومساعد CMO (المراحل 71–75)"}
+              ? "Competitor Analyzer, Matrix, Regional Brief, Radar & CMO Agent (Phases 71–80 — Track 8 Complete)"
+              : "ذكاء السوق وتحليل المنافسين ورادار الترند ومساعد CMO (المراحل 71–80 — المسار الثامن 100%)"}
           </span>
         </div>
         <button
@@ -455,6 +456,7 @@ export default function WamdaMarketIntel40({ isEn = false }: Props) {
           )}
         </div>
       )}
+          <WamdaHooksVault40 isEn={isEn} />
     </div>
   );
 }

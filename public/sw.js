@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-pro-v103-master-all";
+const CACHE_NAME = "wamda-2.0-genesis";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

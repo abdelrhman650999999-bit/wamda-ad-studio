@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import QuickStartHubV58 from "../components/QuickStartHubV58";
 import WamdaProSuiteV100 from "../components/WamdaProSuiteV100";
+import WamdaGenesis20 from "../components/WamdaGenesis20";
 import {
   ProLabCommandBarV101,
   CompetitorCrackerProV101,
@@ -604,6 +605,7 @@ export default function Home() {
 
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
+  const [focusMode, setFocusMode] = useState(true);
   const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "whiteboard" | "videocover" | "scriptmotion" | "productad" | "docssuite" | "quran" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("autopilot");
   const [useClassicMotionV88, setUseClassicMotionV88] = useState(false);
   const [socialProofPopups, setSocialProofPopups] = useState(true);
@@ -4803,13 +4805,15 @@ ${tags}`;
 
           <ProLabCommandBarV101 activeTab={photoStudioTab} isEn={isEn} />
 
-          <QuickStartHubV58
-            isEn={isEn}
-            isPro={isPro}
-            activeTab={photoStudioTab}
-            onSelectPath={(t) => setPhotoStudioTab(t)}
-            onOpenPricing={() => setTab("pricing")}
-          />
+          {!focusMode && (
+            <QuickStartHubV58
+              isEn={isEn}
+              isPro={isPro}
+              activeTab={photoStudioTab}
+              onSelectPath={(t) => setPhotoStudioTab(t)}
+              onOpenPricing={() => setTab("pricing")}
+            />
+          )}
 
           {photoStudioTab === "productad" && (
             <StudioErrorBoundary>

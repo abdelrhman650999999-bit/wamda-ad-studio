@@ -270,6 +270,97 @@ export default function CinemaMontageStudio({
   const [hasSavedDraftV96, setHasSavedDraftV96] = useState<boolean>(false);
   // V97 Cinema Motion Graphics & Viral Engine State
   const [v97, setV97] = useState<MotionGraphicsBundleV97>(DEFAULT_V97_BUNDLE);
+  const [quickAiPanelV99, setQuickAiPanelV99] = useState<"none" | "movie" | "hero">("none");
+
+  // V73: True Auto-Captions, Silence Remover & Studio Mic Enhancer
+  const [autoCaptionLoading, setAutoCaptionLoading] = useState(false);
+  const [silenceRemoving, setSilenceRemoving] = useState(false);
+  const [studioVoiceEnhance, setStudioVoiceEnhance] = useState(true);
+  const [voScript, setVoScript] = useState("");
+  const [voVoice, setVoVoice] = useState<"male" | "female">("male");
+  const [voLoading, setVoLoading] = useState(false);
+  const [voEnabled, setVoEnabled] = useState(false);
+  const [voUrl, setVoUrl] = useState<string | null>(null);
+  const [micRecording, setMicRecording] = useState(false);
+
+  // Export State
+  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
+  const [exportedUrl, setExportedUrl] = useState<string | null>(null);
+  const [exportedExt, setExportedExt] = useState<"mp4" | "webm">("mp4");
+  const [statusMsg, setStatusMsg] = useState("");
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+
+  // Media Refs (Video elements, Raw audio buffers for 100% real original audio export, Images, PiPs)
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoMapRef = useRef<Map<string, HTMLVideoElement>>(new Map());
+  const rawVideoBufMapRef = useRef<Map<string, ArrayBuffer>>(new Map());
+  const imageMapRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const pipImgMapRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const logoImgRef = useRef<HTMLImageElement | null>(null);
+  const voBufRef = useRef<ArrayBuffer | null>(null);
+  const voAudioElRef = useRef<HTMLAudioElement | null>(null);
+  const micRecorderRef = useRef<MediaRecorder | null>(null);
+  const micChunksRef = useRef<Blob[]>([]);
+
+  // Smooth Playback & Live SFX Refs
+  const playheadRef = useRef<number>(0);
+  const lastRafRef = useRef<number>(0);
+  const activeVideoKeyRef = useRef<string>("");
+  const previewAudioCtxRef = useRef<AudioContext | null>(null);
+  const lastSfxClipIdxRef = useRef<number>(-1);
+  const lastSfxCapIdRef = useRef<string>("");
+
+  const totalDuration = clips.length > 0 ? getTimelineDuration(clips) : 0;
+  const safeClipIdx = Math.min(activeClipIdx, Math.max(0, clips.length - 1));
+  const activeClip = clips[safeClipIdx] || null;
+  const safeCapIdx = Math.min(activeCapIdx, Math.max(0, captions.length - 1));
+  const activeCap = captions[safeCapIdx] || null;
+  const safePipIdx = Math.min(activePipIdx, Math.max(0, pips.length - 1));
+  const activePip = pips[safePipIdx] || null;
+
+  useEffect(() => {
+    const kit = loadBrandKitV71();
+    if (kit.channelHandle) setWatermarkText(kit.channelHandle);
+  }, []);
+
+  useEffect(() => {
+    if (!logoUrl) {
+      logoImgRef.current = null;
+      return;
+    }
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.src = logoUrl;
+    logoImgRef.current = img;
+  }, [logoUrl]);
+
+  // Push snapshot to Undo stack before mutating clips (and clear Redo stack)
+  const commitClips = (next: MontageClip[]) => {
+    setUndoStack((prev) => [...prev.slice(-15), clips]);
+    setRedoStack([]);
+    setClips(next);
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    setRedoStack((r) => [...r.slice(-15), clips]);
+    setClips(prev);
+    setActiveClipIdx(Math.min(activeClipIdx, Math.max(0, prev.length - 1)));
+    setStatusMsg(isEn ? "↩️ Undone!" : "↩️ تم التراجع عن آخر خطوة");
+  };
+
+  const handleRedo = () => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((r) => r.slice(0, -1));
+    setUndoStack((u) => [...u.slice(-15), clips]);
+    setClips(next);
+    setActiveClipIdx(Math.min(activeClipIdx, Math.max(0, next.length - 1)));
+    setStatusMsg(isEn ? "↪️ Redone!" : "↪️ تم إعادة الخطوة بنجاح");
+  };
 
   const handleExportCoverPngV97 = () => {
     const canvas = canvasRef.current;
@@ -373,7 +464,7 @@ export default function CinemaMontageStudio({
             endSec: Number((cursorSec + dur * 0.49).toFixed(2)),
             text: partA,
             style: "gold",
-            anim: "fadeRise",
+            anim: "slideUp",
             posY: "bottom",
             scale: 0.95,
           });
@@ -383,7 +474,7 @@ export default function CinemaMontageStudio({
             endSec: Number((cursorSec + dur - 0.3).toFixed(2)),
             text: partB,
             style: "gold",
-            anim: "fadeRise",
+            anim: "slideUp",
             posY: "bottom",
             scale: 0.95,
           });
@@ -394,7 +485,7 @@ export default function CinemaMontageStudio({
             endSec: Number((cursorSec + dur - 0.4).toFixed(2)),
             text: fullTxt,
             style: "gold",
-            anim: "fadeRise",
+            anim: "slideUp",
             posY: "bottom",
             scale: 1,
           });
@@ -473,95 +564,7 @@ export default function CinemaMontageStudio({
         : `🧠 المخرج الذكي V95 طبّق «${preset.ar}» بالكامل (كاميرا + انتقالات + ألوان + مؤثرات + صوت تلقائي)!`
     );
   };
-  // V73: True Auto-Captions, Silence Remover & Studio Mic Enhancer
-  const [autoCaptionLoading, setAutoCaptionLoading] = useState(false);
-  const [silenceRemoving, setSilenceRemoving] = useState(false);
-  const [studioVoiceEnhance, setStudioVoiceEnhance] = useState(true);
-  const [voScript, setVoScript] = useState("");
-  const [voVoice, setVoVoice] = useState<"male" | "female">("male");
-  const [voLoading, setVoLoading] = useState(false);
-  const [voEnabled, setVoEnabled] = useState(false);
-  const [voUrl, setVoUrl] = useState<string | null>(null);
-  const [micRecording, setMicRecording] = useState(false);
 
-  // Export State
-  const [exporting, setExporting] = useState(false);
-  const [exportProgress, setExportProgress] = useState(0);
-  const [exportedUrl, setExportedUrl] = useState<string | null>(null);
-  const [exportedExt, setExportedExt] = useState<"mp4" | "webm">("mp4");
-  const [statusMsg, setStatusMsg] = useState("");
-  const [uploadingMedia, setUploadingMedia] = useState(false);
-
-  // Media Refs (Video elements, Raw audio buffers for 100% real original audio export, Images, PiPs)
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const videoMapRef = useRef<Map<string, HTMLVideoElement>>(new Map());
-  const rawVideoBufMapRef = useRef<Map<string, ArrayBuffer>>(new Map());
-  const imageMapRef = useRef<Map<string, HTMLImageElement>>(new Map());
-  const pipImgMapRef = useRef<Map<string, HTMLImageElement>>(new Map());
-  const logoImgRef = useRef<HTMLImageElement | null>(null);
-  const voBufRef = useRef<ArrayBuffer | null>(null);
-  const voAudioElRef = useRef<HTMLAudioElement | null>(null);
-  const micRecorderRef = useRef<MediaRecorder | null>(null);
-  const micChunksRef = useRef<Blob[]>([]);
-
-  // Smooth Playback & Live SFX Refs
-  const playheadRef = useRef<number>(0);
-  const lastRafRef = useRef<number>(0);
-  const activeVideoKeyRef = useRef<string>("");
-  const previewAudioCtxRef = useRef<AudioContext | null>(null);
-  const lastSfxClipIdxRef = useRef<number>(-1);
-  const lastSfxCapIdRef = useRef<string>("");
-
-  const totalDuration = clips.length > 0 ? getTimelineDuration(clips) : 0;
-  const safeClipIdx = Math.min(activeClipIdx, Math.max(0, clips.length - 1));
-  const activeClip = clips[safeClipIdx] || null;
-  const safeCapIdx = Math.min(activeCapIdx, Math.max(0, captions.length - 1));
-  const activeCap = captions[safeCapIdx] || null;
-  const safePipIdx = Math.min(activePipIdx, Math.max(0, pips.length - 1));
-  const activePip = pips[safePipIdx] || null;
-
-  useEffect(() => {
-    const kit = loadBrandKitV71();
-    if (kit.channelHandle) setWatermarkText(kit.channelHandle);
-  }, []);
-
-  useEffect(() => {
-    if (!logoUrl) {
-      logoImgRef.current = null;
-      return;
-    }
-    const img = new window.Image();
-    img.crossOrigin = "anonymous";
-    img.src = logoUrl;
-    logoImgRef.current = img;
-  }, [logoUrl]);
-
-  // Push snapshot to Undo stack before mutating clips (and clear Redo stack)
-  const commitClips = (next: MontageClip[]) => {
-    setUndoStack((prev) => [...prev.slice(-15), clips]);
-    setRedoStack([]);
-    setClips(next);
-  };
-
-  const handleUndo = () => {
-    if (undoStack.length === 0) return;
-    const prev = undoStack[undoStack.length - 1];
-    setUndoStack((s) => s.slice(0, -1));
-    setRedoStack((r) => [...r.slice(-15), clips]);
-    setClips(prev);
-    setActiveClipIdx(Math.min(activeClipIdx, Math.max(0, prev.length - 1)));
-    setStatusMsg(isEn ? "↩️ Undone!" : "↩️ تم التراجع عن آخر خطوة");
-  };
-
-  const handleRedo = () => {
-    if (redoStack.length === 0) return;
-    const next = redoStack[redoStack.length - 1];
-    setRedoStack((r) => r.slice(0, -1));
-    setUndoStack((u) => [...u.slice(-15), clips]);
-    setClips(next);
-    setActiveClipIdx(Math.min(activeClipIdx, Math.max(0, next.length - 1)));
-    setStatusMsg(isEn ? "↪️ Redone!" : "↪️ تم إعادة الخطوة بنجاح");
-  };
 
   // V96: Freeze Frame (Captures current video frame at playhead as a 1.8s dramatic photo clip + shutter SFX)
   const handleFreezeFrameV96 = () => {
@@ -627,7 +630,7 @@ export default function CinemaMontageStudio({
         endSec: p.endSec,
         text: p.text,
         style: "hormozi",
-        anim: "pop",
+        anim: "bouncePop",
         posY: "bottom",
         scale: 1,
       }));
@@ -2286,6 +2289,54 @@ export default function CinemaMontageStudio({
                   {fmtTime(playheadSec)} / {fmtTime(totalDuration)}
                 </span>
               </div>
+            </div>
+
+            {/* V99 & V98 Instant Quick-Launch Bar (Visible Immediately at Top of Montage Studio!) */}
+            <div className="space-y-2 mb-2">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setQuickAiPanelV99((p) => (p === "movie" ? "none" : "movie"))}
+                  className={`py-2 px-2.5 rounded-xl text-[11px] font-black border transition ${
+                    quickAiPanelV99 === "movie"
+                      ? "bg-gradient-to-r from-indigo-500 to-amber-400 text-slate-950 border-amber-300 shadow-lg"
+                      : "bg-indigo-950/70 border-indigo-400/45 text-indigo-100 hover:bg-indigo-900/70"
+                  }`}
+                >
+                  🎞️ مصنع الأفلام (+5 دقائق) V99
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuickAiPanelV99((p) => (p === "hero" ? "none" : "hero"))}
+                  className={`py-2 px-2.5 rounded-xl text-[11px] font-black border transition ${
+                    quickAiPanelV99 === "hero"
+                      ? "bg-gradient-to-r from-rose-500 to-amber-400 text-slate-950 border-amber-300 shadow-lg"
+                      : "bg-rose-950/70 border-rose-400/45 text-rose-100 hover:bg-rose-900/70"
+                  }`}
+                >
+                  🦸‍♂️ استوديو «أنت البطل» V98
+                </button>
+              </div>
+              {quickAiPanelV99 === "movie" && (
+                <ScriptToMovieFactoryV99
+                  ratio={ratio}
+                  isEn={isEn}
+                  onLoadFullMovieToTimeline={(m) => {
+                    handleLoadFullMovieToTimelineV99(m);
+                    setQuickAiPanelV99("none");
+                  }}
+                />
+              )}
+              {quickAiPanelV99 === "hero" && (
+                <HeroFaceSceneStudioV98
+                  ratio={ratio}
+                  isEn={isEn}
+                  onInjectScenesToTimeline={(sc) => {
+                    handleInjectHeroScenesV98(sc);
+                    setQuickAiPanelV99("none");
+                  }}
+                />
+              )}
             </div>
 
             {/* Canvas Monitor */}

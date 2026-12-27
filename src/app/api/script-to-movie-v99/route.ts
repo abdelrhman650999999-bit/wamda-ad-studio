@@ -11,7 +11,7 @@ export const maxDuration = 60;
 // and pure cinema SFX cues (ZERO MUSIC!).
 // ============================================================================
 
-export interface MovieSceneBlueprintV99 {
+interface MovieSceneBlueprintV99 {
   sceneNumber: number;
   chapterTitle: string;
   durationSec: number;

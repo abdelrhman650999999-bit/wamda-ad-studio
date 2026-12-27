@@ -8,6 +8,9 @@ import {
   DOODLES_50,
   DoodleId50,
   HandStyle50,
+  INK_PRESETS_50,
+  InkPreset50,
+  StrokeWidth50,
   WbProject50,
   WbScene50,
   renderWhiteboardFrame50,
@@ -165,7 +168,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 1/13
+              WHITEBOARD PRO 5.0 • حزمة 2/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -371,6 +374,66 @@ export default function WhiteboardAnimationStudio({
                 {label}
               </button>
             ))}
+          </div>
+
+          {/* Pack 2: Ink Color, Stroke Width & Sketch Wobble */}
+          <div className="space-y-2 rounded-2xl bg-white/[0.03] border border-white/10 p-2.5">
+            <div className="text-[10.5px] font-black text-cyan-200">
+              {isEn ? "Ink Color & Stroke Thickness:" : "لون الحبر وسماكة القلم:"}
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
+              {(Object.keys(INK_PRESETS_50) as InkPreset50[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setProject((p) => ({ ...p, inkPreset: k }))}
+                  className={`py-1.5 px-1.5 rounded-lg text-[10px] font-black border ${
+                    (project.inkPreset || "auto") === k
+                      ? "bg-white text-slate-950 border-white"
+                      : "bg-black/45 text-white/80 border-white/15"
+                  }`}
+                >
+                  {isEn ? INK_PRESETS_50[k].en : INK_PRESETS_50[k].ar}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <div className="flex gap-1">
+                {(
+                  [
+                    ["thin", isEn ? "Thin" : "رفيع"],
+                    ["medium", isEn ? "Medium" : "متوسط"],
+                    ["bold", isEn ? "Bold" : "سميك"],
+                  ] as [StrokeWidth50, string][]
+                ).map(([w, lbl]) => (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => setProject((p) => ({ ...p, strokeWidth: w }))}
+                    className={`flex-1 py-1.5 rounded-lg text-[10px] font-black border ${
+                      (project.strokeWidth || "medium") === w
+                        ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                        : "bg-black/45 text-white/80 border-white/15"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setProject((p) => ({ ...p, sketchWobble: p.sketchWobble === false }))}
+                className={`py-1.5 px-2 rounded-lg text-[10px] font-black border ${
+                  project.sketchWobble !== false
+                    ? "bg-emerald-500/25 border-emerald-400 text-emerald-100"
+                    : "bg-black/45 border-white/15 text-white/70"
+                }`}
+              >
+                {project.sketchWobble !== false
+                  ? isEn ? "☑ Natural Sketch Wobble" : "☑ تأثير خط اليد الطبيعي"
+                  : isEn ? "☐ Clean Straight Lines" : "☐ خطوط هندسية مستقيمة"}
+              </button>
+            </div>
           </div>
 
           <input

@@ -1,10 +1,12 @@
-// Whiteboard PRO 5.0 — Clean Modular Engine (Pack 1: Foundation Types, Surfaces & Progressive Renderer)
+// Whiteboard PRO 5.0 — Modular Engine (Pack 2: True Stroke-by-Stroke Vector Doodles, Realistic Hand, Ink & Sketch Wobble)
 // ZERO background music — 100% client-side 60fps Canvas
 
 export type AspectMode50 = "9:16" | "16:9";
 export type BoardSurface50 = "whiteboard" | "chalkboard" | "blueprint" | "kraft";
 export type HandStyle50 = "marker_hand" | "pen_only" | "chalk_hand" | "none";
 export type DoodleId50 = "bulb" | "rocket" | "chart" | "check" | "heart" | "book" | "phone" | "target";
+export type InkPreset50 = "auto" | "blue" | "emerald" | "crimson" | "gold" | "obsidian";
+export type StrokeWidth50 = "thin" | "medium" | "bold";
 
 export interface WbScene50 {
   id: string;
@@ -19,9 +21,21 @@ export interface WbProject50 {
   aspect: AspectMode50;
   surface: BoardSurface50;
   handStyle: HandStyle50;
+  inkPreset?: InkPreset50;
+  strokeWidth?: StrokeWidth50;
+  sketchWobble?: boolean;
   brandTag: string;
   scenes: WbScene50[];
 }
+
+export const INK_PRESETS_50: Record<InkPreset50, { ar: string; en: string; color: string | null }> = {
+  auto: { ar: "تلقائي", en: "Auto", color: null },
+  blue: { ar: "أزرق ماركر", en: "Marker Blue", color: "#2563eb" },
+  emerald: { ar: "أخضر زمردي", en: "Emerald", color: "#10b981" },
+  crimson: { ar: "أحمر بارز", en: "Crimson", color: "#e11d48" },
+  gold: { ar: "ذهبي فاخر", en: "Royal Gold", color: "#d97706" },
+  obsidian: { ar: "أسود حبر", en: "Obsidian Ink", color: "#0f172a" },
+};
 
 export const BOARD_SURFACES_50: Record<
   BoardSurface50,
@@ -80,6 +94,9 @@ export const DEFAULT_WB_PROJECT_50: WbProject50 = {
   aspect: "9:16",
   surface: "whiteboard",
   handStyle: "marker_hand",
+  inkPreset: "auto",
+  strokeWidth: "medium",
+  sketchWobble: true,
   brandTag: "@WamdaStudio",
   scenes: [
     {
@@ -109,6 +126,11 @@ export const DEFAULT_WB_PROJECT_50: WbProject50 = {
   ],
 };
 
+function easeInOutCubic(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
+
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
@@ -126,11 +148,20 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
   return out;
 }
 
-// Progressive vector stroke helper (draws 0..1 of a polyline and returns current pen tip)
+// Deterministic organic wobble so hand-drawn lines feel alive without flickering
+function wobbleOffset(idx: number, seed: number, enabled: boolean): [number, number] {
+  if (!enabled) return [0, 0];
+  const wx = Math.sin(idx * 12.9898 + seed * 78.233) * 1.6;
+  const wy = Math.cos(idx * 4.1414 + seed * 39.112) * 1.6;
+  return [wx, wy];
+}
+
 function drawPolylineProgress(
   ctx: CanvasRenderingContext2D,
   pts: Array<[number, number]>,
-  progress: number
+  progress: number,
+  wobble: boolean,
+  seed: number
 ): [number, number] {
   if (pts.length < 2 || progress <= 0) return pts[0] || [0, 0];
   const segLens: number[] = [];
@@ -141,19 +172,21 @@ function drawPolylineProgress(
     total += d;
   }
   let remain = Math.min(1, progress) * total;
+  const [w0x, w0y] = wobbleOffset(0, seed, wobble);
   ctx.beginPath();
-  ctx.moveTo(pts[0][0], pts[0][1]);
+  ctx.moveTo(pts[0][0] + w0x, pts[0][1] + w0y);
   let tip: [number, number] = pts[0];
   for (let i = 0; i < segLens.length; i++) {
     const len = segLens[i];
+    const [wix, wiy] = wobbleOffset(i + 1, seed, wobble);
     if (remain >= len) {
-      ctx.lineTo(pts[i + 1][0], pts[i + 1][1]);
-      tip = pts[i + 1];
+      ctx.lineTo(pts[i + 1][0] + wix, pts[i + 1][1] + wiy);
+      tip = [pts[i + 1][0] + wix, pts[i + 1][1] + wiy];
       remain -= len;
     } else {
       const f = len > 0 ? remain / len : 0;
-      const nx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f;
-      const ny = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f;
+      const nx = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f + wix * f;
+      const ny = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f + wiy * f;
       ctx.lineTo(nx, ny);
       tip = [nx, ny];
       break;
@@ -163,101 +196,158 @@ function drawPolylineProgress(
   return tip;
 }
 
-function getDoodlePaths(doodle: DoodleId50, cx: number, cy: number, r: number): Array<Array<[number, number]>> {
-  if (doodle === "chart") {
-    return [
-      [
-        [cx - r, cy + r * 0.7],
-        [cx + r, cy + r * 0.7],
-      ],
-      [
-        [cx - r * 0.85, cy + r * 0.6],
-        [cx - r * 0.3, cy + r * 0.1],
-        [cx + r * 0.15, cy + r * 0.3],
-        [cx + r * 0.85, cy - r * 0.7],
-      ],
-      [
-        [cx + r * 0.55, cy - r * 0.7],
-        [cx + r * 0.85, cy - r * 0.7],
-        [cx + r * 0.85, cy - r * 0.4],
-      ],
-    ];
+function sampleCircle(cx: number, cy: number, radius: number, steps = 24, startAng = -Math.PI / 2, sweep = Math.PI * 2): Array<[number, number]> {
+  const pts: Array<[number, number]> = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = startAng + (sweep * i) / steps;
+    pts.push([cx + Math.cos(a) * radius, cy + Math.sin(a) * radius]);
   }
-  if (doodle === "check") {
+  return pts;
+}
+
+// Phase 6: Unique hand-crafted multi-stroke vector paths for EVERY doodle!
+function getDoodlePaths(doodle: DoodleId50, cx: number, cy: number, r: number): Array<Array<[number, number]>> {
+  if (doodle === "bulb") {
+    const glass = sampleCircle(cx, cy - r * 0.15, r * 0.52, 20, Math.PI * 0.72, Math.PI * 1.56);
+    glass.push([cx + r * 0.24, cy + r * 0.45], [cx - r * 0.24, cy + r * 0.45], glass[0]);
     return [
-      [
-        [cx - r * 0.8, cy + r * 0.05],
-        [cx - r * 0.2, cy + r * 0.65],
-        [cx + r * 0.85, cy - r * 0.65],
-      ],
+      glass,
+      [[cx - r * 0.22, cy + r * 0.6], [cx + r * 0.22, cy + r * 0.6]],
+      [[cx - r * 0.16, cy + r * 0.74], [cx + r * 0.16, cy + r * 0.74]],
+      [[cx, cy - r * 0.98], [cx, cy - r * 0.78]],
+      [[cx - r * 0.76, cy - r * 0.6], [cx - r * 0.6, cy - r * 0.46]],
+      [[cx + r * 0.76, cy - r * 0.6], [cx + r * 0.6, cy - r * 0.46]],
     ];
   }
   if (doodle === "rocket") {
     return [
       [
         [cx, cy - r],
-        [cx + r * 0.45, cy - r * 0.2],
-        [cx + r * 0.45, cy + r * 0.55],
-        [cx - r * 0.45, cy + r * 0.55],
-        [cx - r * 0.45, cy - r * 0.2],
+        [cx + r * 0.42, cy - r * 0.25],
+        [cx + r * 0.42, cy + r * 0.48],
+        [cx - r * 0.42, cy + r * 0.48],
+        [cx - r * 0.42, cy - r * 0.25],
         [cx, cy - r],
       ],
-      [
-        [cx - r * 0.45, cy + r * 0.2],
-        [cx - r * 0.85, cy + r * 0.75],
-        [cx - r * 0.45, cy + r * 0.55],
-      ],
-      [
-        [cx + r * 0.45, cy + r * 0.2],
-        [cx + r * 0.85, cy + r * 0.75],
-        [cx + r * 0.45, cy + r * 0.55],
-      ],
+      sampleCircle(cx, cy - r * 0.1, r * 0.18, 16),
+      [[cx - r * 0.42, cy + r * 0.15], [cx - r * 0.8, cy + r * 0.68], [cx - r * 0.42, cy + r * 0.48]],
+      [[cx + r * 0.42, cy + r * 0.15], [cx + r * 0.8, cy + r * 0.68], [cx + r * 0.42, cy + r * 0.48]],
+      [[cx - r * 0.18, cy + r * 0.56], [cx, cy + r * 0.96], [cx + r * 0.18, cy + r * 0.56]],
     ];
   }
-  // Default clean iconic circle + inner symbol (bulb/target/book/phone/heart)
-  const circle: Array<[number, number]> = [];
-  for (let i = 0; i <= 24; i++) {
-    const a = (Math.PI * 2 * i) / 24 - Math.PI / 2;
-    circle.push([cx + Math.cos(a) * r * 0.75, cy + Math.sin(a) * r * 0.75]);
+  if (doodle === "chart") {
+    return [
+      [[cx - r * 0.9, cy - r * 0.75], [cx - r * 0.9, cy + r * 0.75], [cx + r * 0.95, cy + r * 0.75]],
+      [[cx - r * 0.65, cy + r * 0.75], [cx - r * 0.65, cy + r * 0.25], [cx - r * 0.35, cy + r * 0.25], [cx - r * 0.35, cy + r * 0.75]],
+      [[cx - r * 0.15, cy + r * 0.75], [cx - r * 0.15, cy - r * 0.1], [cx + r * 0.15, cy - r * 0.1], [cx + r * 0.15, cy + r * 0.75]],
+      [[cx + r * 0.35, cy + r * 0.75], [cx + r * 0.35, cy - r * 0.52], [cx + r * 0.65, cy - r * 0.52], [cx + r * 0.65, cy + r * 0.75]],
+      [[cx - r * 0.7, cy + r * 0.05], [cx, cy - r * 0.32], [cx + r * 0.75, cy - r * 0.78]],
+    ];
   }
-  return [
-    circle,
-    [
-      [cx - r * 0.3, cy],
-      [cx, cy + r * 0.3],
-      [cx + r * 0.38, cy - r * 0.32],
-    ],
-  ];
+  if (doodle === "check") {
+    return [
+      sampleCircle(cx, cy, r * 0.82, 24),
+      [[cx - r * 0.42, cy + r * 0.04], [cx - r * 0.08, cy + r * 0.38], [cx + r * 0.46, cy - r * 0.34]],
+    ];
+  }
+  if (doodle === "book") {
+    return [
+      [[cx, cy - r * 0.52], [cx - r * 0.82, cy - r * 0.64], [cx - r * 0.82, cy + r * 0.56], [cx, cy + r * 0.68], [cx, cy - r * 0.52]],
+      [[cx, cy - r * 0.52], [cx + r * 0.82, cy - r * 0.64], [cx + r * 0.82, cy + r * 0.56], [cx, cy + r * 0.68]],
+      [[cx - r * 0.62, cy - r * 0.22], [cx - r * 0.18, cy - r * 0.16]],
+      [[cx - r * 0.62, cy + r * 0.08], [cx - r * 0.18, cy + r * 0.14]],
+      [[cx + r * 0.18, cy - r * 0.16], [cx + r * 0.62, cy - r * 0.22]],
+      [[cx + r * 0.18, cy + r * 0.14], [cx + r * 0.62, cy + r * 0.08]],
+    ];
+  }
+  if (doodle === "phone") {
+    return [
+      [
+        [cx - r * 0.48, cy - r * 0.85],
+        [cx + r * 0.48, cy - r * 0.85],
+        [cx + r * 0.48, cy + r * 0.85],
+        [cx - r * 0.48, cy + r * 0.85],
+        [cx - r * 0.48, cy - r * 0.85],
+      ],
+      [[cx - r * 0.36, cy - r * 0.58], [cx + r * 0.36, cy - r * 0.58], [cx + r * 0.36, cy + r * 0.52], [cx - r * 0.36, cy + r * 0.52], [cx - r * 0.36, cy - r * 0.58]],
+      [[cx - r * 0.12, cy + r * 0.68], [cx + r * 0.12, cy + r * 0.68]],
+    ];
+  }
+  if (doodle === "target") {
+    return [
+      sampleCircle(cx, cy, r * 0.82, 24),
+      sampleCircle(cx, cy, r * 0.48, 20),
+      sampleCircle(cx, cy, r * 0.16, 14),
+      [[cx + r * 0.88, cy - r * 0.88], [cx + r * 0.08, cy - r * 0.08]],
+      [[cx + r * 0.88, cy - r * 0.88], [cx + r * 0.58, cy - r * 0.88]],
+      [[cx + r * 0.88, cy - r * 0.88], [cx + r * 0.88, cy - r * 0.58]],
+    ];
+  }
+  // heart
+  const heartPts: Array<[number, number]> = [];
+  for (let i = 0; i <= 32; i++) {
+    const t = (Math.PI * 2 * i) / 32;
+    const hx = 16 * Math.pow(Math.sin(t), 3);
+    const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+    heartPts.push([cx + (hx / 18) * r * 0.9, cy + (hy / 18) * r * 0.9]);
+  }
+  return [heartPts];
 }
 
+// Phase 7: Realistic Angled Hand + Chisel Marker / Chalk Stick
 function drawHandCursor(ctx: CanvasRenderingContext2D, x: number, y: number, style: HandStyle50, accent: string) {
   if (style === "none") return;
   ctx.save();
   ctx.translate(x, y);
-  // Pen / Marker tip
-  ctx.fillStyle = style === "chalk_hand" ? "#f8fafc" : accent;
+  ctx.rotate(-0.18);
+
+  // Soft drop shadow for realistic depth
+  ctx.shadowColor = "rgba(0,0,0,0.28)";
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetX = 4;
+  ctx.shadowOffsetY = 6;
+
+  // Nib / Tip
+  ctx.fillStyle = style === "chalk_hand" ? "#ffffff" : accent;
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(14, 24);
-  ctx.lineTo(4, 28);
+  ctx.lineTo(10, 22);
+  ctx.lineTo(2, 25);
   ctx.closePath();
   ctx.fill();
 
-  // Marker body
+  // Marker barrel
   ctx.fillStyle = style === "chalk_hand" ? "#e2e8f0" : "#1e293b";
   ctx.beginPath();
-  ctx.roundRect(6, 22, 16, 48, 5);
+  ctx.roundRect(4, 20, 15, 56, 5);
   ctx.fill();
+  ctx.fillStyle = accent;
+  ctx.fillRect(4, 28, 15, 10);
 
   if (style !== "pen_only") {
-    // Stylized clean hand gripping marker
+    // Thumb + Index + Palm
     ctx.fillStyle = "#f1c27d";
-    ctx.strokeStyle = "#b45309";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#92400e";
+    ctx.lineWidth = 1.8;
+    // Palm
     ctx.beginPath();
-    ctx.ellipse(24, 52, 20, 26, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(30, 62, 22, 28, -0.35, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    // Gripping fingers
+    ctx.beginPath();
+    ctx.roundRect(10, 34, 20, 11, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(12, 46, 22, 11, 5);
+    ctx.fill();
+    ctx.stroke();
+    // Sleeve cuff
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.roundRect(30, 82, 36, 44, 8);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -268,12 +358,16 @@ export function renderWhiteboardFrame50(
   h: number,
   project: WbProject50,
   sceneIdx: number,
-  sceneProgress: number // 0..1
+  rawProgress: number
 ) {
   const surf = BOARD_SURFACES_50[project.surface];
   const scene = project.scenes[sceneIdx];
+  const inkColor =
+    (project.inkPreset && INK_PRESETS_50[project.inkPreset]?.color) || surf.accent;
+  const strokeMult = project.strokeWidth === "thin" ? 0.72 : project.strokeWidth === "bold" ? 1.38 : 1;
+  const wobble = project.sketchWobble !== false;
 
-  // 1. Board background + subtle grid
+  // 1. Board surface + subtle architectural grid
   ctx.fillStyle = surf.bg;
   ctx.fillRect(0, 0, w, h);
 
@@ -297,14 +391,14 @@ export function renderWhiteboardFrame50(
 
   const isPortrait = h > w;
   const doodleCx = isPortrait ? w / 2 : w * 0.25;
-  const doodleCy = isPortrait ? h * 0.27 : h * 0.48;
-  const doodleR = Math.min(w, h) * 0.16;
+  const doodleCy = isPortrait ? h * 0.26 : h * 0.48;
+  const doodleR = Math.min(w, h) * 0.165;
 
-  // 2. Progressive Vector Doodle (0.00 -> 0.45 of scene)
-  const drawPhase = Math.min(1, sceneProgress / 0.45);
+  // 2. Smooth Eased Progressive Vector Doodle (0.00 -> 0.46)
+  const drawPhase = easeInOutCubic(Math.min(1, rawProgress / 0.46));
   const paths = getDoodlePaths(scene.doodle, doodleCx, doodleCy, doodleR);
-  ctx.strokeStyle = surf.accent;
-  ctx.lineWidth = Math.max(4, Math.round(w * 0.009));
+  ctx.strokeStyle = inkColor;
+  ctx.lineWidth = Math.max(3, Math.round(w * 0.0085 * strokeMult));
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
@@ -313,13 +407,13 @@ export function renderWhiteboardFrame50(
   for (let i = 0; i < paths.length; i++) {
     const localP = Math.max(0, Math.min(1, (drawPhase - i * perPath) / perPath));
     if (localP > 0) {
-      const tip = drawPolylineProgress(ctx, paths[i], localP);
+      const tip = drawPolylineProgress(ctx, paths[i], localP, wobble, i + sceneIdx * 7);
       if (localP < 1) penTip = tip;
     }
   }
 
-  // 3. Progressive Arabic/English Title & Subtitle (0.40 -> 0.85 of scene)
-  const textPhase = Math.max(0, Math.min(1, (sceneProgress - 0.38) / 0.45));
+  // 3. Progressive Title + Decorative Hand-Drawn Underline Flourish (0.40 -> 0.84)
+  const textPhase = Math.max(0, Math.min(1, (rawProgress - 0.4) / 0.42));
   const textAreaX = isPortrait ? w / 2 : w * 0.67;
   const textMaxW = isPortrait ? w * 0.84 : w * 0.54;
   let textY = isPortrait ? h * 0.5 : h * 0.34;
@@ -327,10 +421,10 @@ export function renderWhiteboardFrame50(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  const titleFont = Math.round(Math.min(w, h) * 0.068);
+  const titleFont = Math.round(Math.min(w, h) * 0.066);
   ctx.font = `900 ${titleFont}px Cairo, sans-serif`;
   const titleLines = wrapLines(ctx, scene.title, textMaxW);
-  const visibleTitleChars = Math.ceil(scene.title.length * Math.min(1, textPhase * 1.4));
+  const visibleTitleChars = Math.ceil(scene.title.length * Math.min(1, textPhase * 1.35));
 
   let charCursor = 0;
   for (const line of titleLines) {
@@ -339,11 +433,10 @@ export function renderWhiteboardFrame50(
     charCursor += line.length + 1;
 
     if (shown) {
-      // Optional highlighter behind highlightWord once revealed
       if (scene.highlightWord.trim() && shown.includes(scene.highlightWord.trim())) {
         const mw = ctx.measureText(shown).width;
         ctx.fillStyle = surf.highlight;
-        ctx.fillRect(textAreaX - mw / 2 - 6, textY - titleFont * 0.45, mw + 12, titleFont * 0.9);
+        ctx.fillRect(textAreaX - mw / 2 - 6, textY - titleFont * 0.44, mw + 12, titleFont * 0.88);
       }
       ctx.fillStyle = surf.ink;
       ctx.fillText(shown, textAreaX, textY);
@@ -351,26 +444,41 @@ export function renderWhiteboardFrame50(
         penTip = [textAreaX, textY + 6];
       }
     }
-    textY += titleFont * 1.42;
+    textY += titleFont * 1.4;
+  }
+
+  // Phase 10: Hand-drawn underline flourish under title
+  const flourishP = Math.max(0, Math.min(1, (rawProgress - 0.72) / 0.14));
+  if (flourishP > 0) {
+    ctx.strokeStyle = inkColor;
+    ctx.lineWidth = Math.max(3, Math.round(w * 0.006 * strokeMult));
+    const flW = Math.min(textMaxW * 0.45, 160);
+    const flPts: Array<[number, number]> = [
+      [textAreaX - flW, textY - 8],
+      [textAreaX, textY - 4],
+      [textAreaX + flW, textY - 10],
+    ];
+    const tip = drawPolylineProgress(ctx, flPts, flourishP, wobble, 99);
+    if (flourishP < 1) penTip = tip;
   }
 
   // Subtitle
-  const subPhase = Math.max(0, Math.min(1, (sceneProgress - 0.58) / 0.32));
+  const subPhase = Math.max(0, Math.min(1, (rawProgress - 0.62) / 0.28));
   if (subPhase > 0 && scene.subtitle.trim()) {
-    textY += 10;
+    textY += 16;
     const subFont = Math.round(Math.min(w, h) * 0.04);
     ctx.font = `600 ${subFont}px Cairo, sans-serif`;
     ctx.fillStyle = surf.ink;
-    ctx.globalAlpha = 0.82 * subPhase;
+    ctx.globalAlpha = 0.85 * subPhase;
     const subLines = wrapLines(ctx, scene.subtitle, textMaxW);
     for (const sl of subLines) {
       ctx.fillText(sl, textAreaX, textY);
-      textY += subFont * 1.5;
+      textY += subFont * 1.48;
     }
     ctx.globalAlpha = 1;
   }
 
-  // 4. Scene Counter & Brand Tag
+  // 4. Footer Brand Tag
   ctx.fillStyle = surf.ink;
   ctx.globalAlpha = 0.55;
   ctx.font = `700 ${Math.round(Math.min(w, h) * 0.028)}px Cairo, sans-serif`;
@@ -381,8 +489,8 @@ export function renderWhiteboardFrame50(
   );
   ctx.globalAlpha = 1;
 
-  // 5. Animated Hand Cursor following active stroke
-  if (penTip && sceneProgress < 0.88) {
-    drawHandCursor(ctx, penTip[0], penTip[1], project.handStyle, surf.accent);
+  // 5. Realistic Hand Cursor
+  if (penTip && rawProgress < 0.9) {
+    drawHandCursor(ctx, penTip[0], penTip[1], project.handStyle, inkColor);
   }
 }

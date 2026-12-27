@@ -13,6 +13,15 @@ import {
 } from "../lib/whiteboardAssets50";
 import { ChartMode50 } from "../lib/whiteboardCharts50";
 import {
+  computeTimelineSegments50,
+  duplicateScene50,
+  formatClock50,
+  getGlobalTimeFromScene50,
+  getTotalDurationSec50,
+  locateTimeOnTimeline50,
+  reorderScene50,
+} from "../lib/whiteboardTimeline50";
+import {
   AspectMode50,
   BOARD_SURFACES_50,
   BoardSurface50,
@@ -59,6 +68,21 @@ export default function WhiteboardAnimationStudio({
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const mediaRecRef = useRef<MediaRecorder | null>(null);
   const lastTickRef = useRef(0);
+  const [undoStack, setUndoStack] = useState<WbProject50[]>([]);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const pushUndo = (snapshot: WbProject50) => {
+    setUndoStack((prev) => [...prev.slice(-9), snapshot]);
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const last = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setProject(last);
+    setActiveSceneIdx((idx) => Math.max(0, Math.min(idx, last.scenes.length - 1)));
+    flash(isEn ? "Undid last change" : "تم التراجع عن آخر تعديل");
+  };
 
   // Phase 5: Auto-load & persist project locally
   useEffect(() => {
@@ -114,8 +138,80 @@ export default function WhiteboardAnimationStudio({
 
   const removeScene = (idx: number) => {
     if (project.scenes.length <= 1) return;
+    pushUndo(project);
     setProject((prev) => ({ ...prev, scenes: prev.scenes.filter((_, i) => i !== idx) }));
     setActiveSceneIdx((prev) => Math.max(0, Math.min(prev, project.scenes.length - 2)));
+    flash(isEn ? "Scene deleted (Undo available)" : "تم حذف المشهد (يمكنك التراجع)");
+  };
+
+  // Pack 8 (Phases 36–40): Reorder, Duplicate, Reset & Mobile Timeline Computations
+  const moveScene = (delta: -1 | 1) => {
+    const res = reorderScene50(project.scenes, safeIdx, delta);
+    if (res.nextIdx === safeIdx) return;
+    pushUndo(project);
+    setProject((prev) => ({ ...prev, scenes: res.scenes }));
+    setActiveSceneIdx(res.nextIdx);
+    flash(isEn ? `Moved to Scene ${res.nextIdx + 1}` : `تم نقل المشهد للترتيب ${res.nextIdx + 1}`);
+  };
+
+  const duplicateCurrentScene = () => {
+    pushUndo(project);
+    const res = duplicateScene50(project.scenes, safeIdx);
+    setProject((prev) => ({ ...prev, scenes: res.scenes }));
+    setActiveSceneIdx(res.nextIdx);
+    flash(isEn ? "Scene duplicated!" : "تم تكرار المشهد بنجاح!");
+  };
+
+  const resetProjectClean = () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      setTimeout(() => setConfirmReset(false), 3500);
+      return;
+    }
+    pushUndo(project);
+    setIsPlaying(false);
+    setProject(DEFAULT_WB_PROJECT_50);
+    setActiveSceneIdx(0);
+    setProgress(0.85);
+    setConfirmReset(false);
+    flash(isEn ? "Project reset to default!" : "تمت إعادة ضبط المشروع للبداية!");
+  };
+
+  const totalDurationSec = getTotalDurationSec50(project.scenes);
+  const timelineSegments = computeTimelineSegments50(project.scenes);
+  const globalPlayheadSec = getGlobalTimeFromScene50(project.scenes, safeIdx, progress);
+
+  const scrubGlobalTimeline = (nextSec: number) => {
+    setIsPlaying(false);
+    const loc = locateTimeOnTimeline50(project.scenes, nextSec);
+    setActiveSceneIdx(loc.sceneIdx);
+    setProgress(loc.sceneProgress);
+    if (voiceAudioRef.current) {
+      voiceAudioRef.current.pause();
+      try {
+        voiceAudioRef.current.currentTime = Math.max(0, nextSec);
+      } catch {
+        // ignore audio seek bounds
+      }
+    }
+  };
+
+  const jumpToScene = (idx: number) => {
+    const clamped = Math.max(0, Math.min(idx, project.scenes.length - 1));
+    setIsPlaying(false);
+    setActiveSceneIdx(clamped);
+    setProgress(0.85);
+    if (voiceAudioRef.current) {
+      voiceAudioRef.current.pause();
+      const seg = timelineSegments[clamped];
+      if (seg) {
+        try {
+          voiceAudioRef.current.currentTime = seg.startSec;
+        } catch {
+          // ignore
+        }
+      }
+    }
   };
 
   // Phase 4: Real-time 60fps Canvas Preview Engine
@@ -281,7 +377,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 7/13
+              WHITEBOARD PRO 5.0 • حزمة 8/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -294,8 +390,11 @@ export default function WhiteboardAnimationStudio({
           </p>
         </div>
 
-        {/* Aspect Ratio Switcher */}
-        <div className="flex gap-1">
+        {/* Aspect Ratio & Total Duration Counter (Phase 38) */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="px-2 py-1 rounded-xl bg-white/[0.06] border border-white/10 text-[10.5px] font-black text-amber-200">
+            ⏱ {formatClock50(totalDurationSec)} • {project.scenes.length} {isEn ? "sc" : "مشاهد"}
+          </span>
           {(["9:16", "16:9"] as AspectMode50[]).map((m) => (
             <button
               key={m}
@@ -370,6 +469,53 @@ export default function WhiteboardAnimationStudio({
               className="shrink-0 px-2.5 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 text-[11px] font-black"
             >
               + {isEn ? "Add" : "إضافة"}
+            </button>
+          </div>
+
+          {/* Pack 8 (Phases 36, 37, 40): Mobile Scene Reorder, Duplicate, Undo & Reset */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => moveScene(-1)}
+              disabled={safeIdx === 0}
+              className="px-2 py-1 rounded-lg bg-white/[0.06] border border-white/15 text-[10px] font-black text-white/85 disabled:opacity-35"
+            >
+              {isEn ? "◀ Move Left" : "▶ تقديم"}
+            </button>
+            <button
+              type="button"
+              onClick={() => moveScene(1)}
+              disabled={safeIdx >= project.scenes.length - 1}
+              className="px-2 py-1 rounded-lg bg-white/[0.06] border border-white/15 text-[10px] font-black text-white/85 disabled:opacity-35"
+            >
+              {isEn ? "Move Right ▶" : "تأخير ◀"}
+            </button>
+            <button
+              type="button"
+              onClick={duplicateCurrentScene}
+              className="px-2 py-1 rounded-lg bg-indigo-500/20 border border-indigo-400/40 text-[10px] font-black text-indigo-100"
+            >
+              📋 {isEn ? "Duplicate" : "تكرار المشهد"}
+            </button>
+            {undoStack.length > 0 && (
+              <button
+                type="button"
+                onClick={handleUndo}
+                className="px-2 py-1 rounded-lg bg-amber-400/20 border border-amber-400/40 text-[10px] font-black text-amber-100"
+              >
+                ↩ {isEn ? "Undo" : "تراجع"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={resetProjectClean}
+              className={`ms-auto px-2 py-1 rounded-lg text-[10px] font-black border ${
+                confirmReset
+                  ? "bg-rose-500 text-white border-rose-400 animate-pulse"
+                  : "bg-white/[0.04] border-white/15 text-white/65"
+              }`}
+            >
+              {confirmReset ? (isEn ? "Tap again to reset!" : "اضغط للتأكيد!") : isEn ? "🔄 Reset" : "🔄 إعادة ضبط"}
             </button>
           </div>
 
@@ -894,18 +1040,83 @@ export default function WhiteboardAnimationStudio({
             />
           </div>
 
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={progress}
-            onChange={(e) => {
-              setIsPlaying(false);
-              setProgress(Number(e.target.value));
-            }}
-            className="w-full"
-          />
+          {/* Pack 8 (Phases 38–39): Mobile Timeline Editor & Global Scrubber */}
+          <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5 space-y-2">
+            <div className="flex items-center justify-between text-[10.5px] font-black">
+              <span className="text-cyan-200">
+                🎬 {formatClock50(globalPlayheadSec)} / {formatClock50(totalDurationSec)}
+              </span>
+              <span className="text-white/75">
+                {isEn
+                  ? `Scene ${safeIdx + 1} of ${project.scenes.length}`
+                  : `مشهد ${safeIdx + 1} من ${project.scenes.length}`}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => jumpToScene(safeIdx - 1)}
+                  disabled={safeIdx === 0}
+                  className="px-2 py-0.5 rounded-lg bg-black/50 border border-white/15 text-white disabled:opacity-35"
+                >
+                  ⏮
+                </button>
+                <button
+                  type="button"
+                  onClick={() => jumpToScene(safeIdx + 1)}
+                  disabled={safeIdx >= project.scenes.length - 1}
+                  className="px-2 py-0.5 rounded-lg bg-black/50 border border-white/15 text-white disabled:opacity-35"
+                >
+                  ⏭
+                </button>
+              </div>
+            </div>
+
+            <input
+              type="range"
+              min={0}
+              max={Math.max(1, totalDurationSec)}
+              step={0.05}
+              value={Math.min(totalDurationSec, globalPlayheadSec)}
+              onChange={(e) => scrubGlobalTimeline(Number(e.target.value))}
+              className="w-full accent-cyan-400"
+            />
+
+            {/* Proportional Tap-to-Jump Scene Track */}
+            <div className="flex items-stretch gap-1 overflow-x-auto pb-0.5">
+              {timelineSegments.map((seg) => {
+                const isAct = seg.index === safeIdx;
+                const fillPct = isAct ? Math.round(progress * 100) : seg.index < safeIdx ? 100 : 0;
+                return (
+                  <button
+                    key={seg.id}
+                    type="button"
+                    onClick={() => jumpToScene(seg.index)}
+                    style={{ flexBasis: `${seg.widthPct}%`, minWidth: "74px" }}
+                    className={`relative overflow-hidden rounded-xl border px-2 py-1.5 text-start transition ${
+                      isAct
+                        ? "border-cyan-300 bg-cyan-500/20 text-white"
+                        : "border-white/15 bg-black/45 text-white/75"
+                    }`}
+                  >
+                    <div
+                      className="absolute inset-y-0 start-0 bg-cyan-400/20 pointer-events-none"
+                      style={{ width: `${fillPct}%` }}
+                    />
+                    <div className="relative flex items-center justify-between gap-1 text-[10px] font-black">
+                      <span>
+                        #{seg.index + 1} {seg.emoji}
+                        {seg.hasChart ? "📊" : ""}
+                      </span>
+                      <span className="text-amber-200">{seg.durationSec}s</span>
+                    </div>
+                    <div className="relative text-[9.5px] text-white/70 truncate mt-0.5">
+                      {seg.title}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="grid grid-cols-2 gap-2">
             <button

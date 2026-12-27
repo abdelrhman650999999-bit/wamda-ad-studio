@@ -1,4 +1,5 @@
 "use client";
+import WamdaBrandIdentity40 from "./WamdaBrandIdentity40";
 
 import React, { useMemo, useState } from "react";
 
@@ -167,7 +168,7 @@ export default function WamdaYouTubeStudio40({ isEn }: WamdaYouTubeStudio40Props
       >
         <div>
           <p className="text-[11px] font-black text-blue-200">
-            📺 استوديو يوتيوب والصور والكاروسيل 4.0 (المراحل 51–55)
+            📺 استوديو يوتيوب والصور والكاروسيل 4.0 (المراحل 51–60 — المسار السادس 100%)
           </p>
           <p className="text-[10px] text-white/60">
             اختبار A/B للعناوين • فصول يوتيوب • إضاءة صور المنتجات • كاروسيل 5 شرائح
@@ -356,6 +357,7 @@ export default function WamdaYouTubeStudio40({ isEn }: WamdaYouTubeStudio40Props
               {toast}
             </div>
           )}
+      <WamdaBrandIdentity40 isEn={isEn} />
         </div>
       )}
     </div>

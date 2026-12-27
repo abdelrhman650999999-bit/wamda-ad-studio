@@ -43,6 +43,9 @@ import {
   encodeAudioBufferTo16kWavBase64V73,
   detectSpeechSegmentsV73,
   connectWithStudioEnhancerV73,
+  VoiceFxPresetV93,
+  VOICE_FX_PRESETS_V93,
+  connectWithVoicePresetV93,
 } from "../lib/audioStudioMasterV73";
 import ViralPublishPackModalV68 from "./ViralPublishPackModalV68";
 
@@ -191,6 +194,7 @@ export default function CinemaMontageStudio({
   // Audio, Original Video Audio, Voiceover & Pure Cinema SFX (ZERO MUSIC!)
   const [sfxEnabled, setSfxEnabled] = useState(true);
   const [customSfxMarkers, setCustomSfxMarkers] = useState<Array<{ id: string; timeSec: number; kind: SfxKindV70 }>>([]);
+  const [voiceFxPreset, setVoiceFxPreset] = useState<VoiceFxPresetV93>("radioDeep");
   // V73: True Auto-Captions, Silence Remover & Studio Mic Enhancer
   const [autoCaptionLoading, setAutoCaptionLoading] = useState(false);
   const [silenceRemoving, setSilenceRemoving] = useState(false);
@@ -1366,7 +1370,7 @@ export default function CinemaMontageStudio({
           const voGain = audioCtx.createGain();
           voGain.gain.value = 1.08;
           voSrc.connect(voGain);
-          connectWithStudioEnhancerV73(audioCtx, voGain, dest, studioVoiceEnhance);
+          connectWithVoicePresetV93(audioCtx, voGain, dest, voiceFxPreset, studioVoiceEnhance);
           voSrc.start(tStart);
         } catch {
           // ignore
@@ -2330,6 +2334,32 @@ export default function CinemaMontageStudio({
                         vfxOverlay === vf.id
                           ? "bg-amber-400 text-slate-950 border-amber-300"
                           : "bg-white/5 border-white/10 text-white/75"
+                      }`}
+                    >
+                      {vf.icon} {isEn ? vf.en : vf.ar}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* V93 Pro Broadcast Voice FX Presets (6 Studio Filters — Zero Music) */}
+              <div className="rounded-2xl bg-emerald-950/45 border border-emerald-400/30 p-2.5 space-y-2">
+                <div className="text-[11px] font-black text-emerald-200">
+                  🎙️ {isEn ? "V93 Studio Voice FX Filter (6 Broadcast Presets)" : "فلاتر معالجة الصوت الاحترافية V93 (6 أوضاع استوديو — بدون موسيقى)"}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {VOICE_FX_PRESETS_V93.map((vf) => (
+                    <button
+                      key={vf.id}
+                      type="button"
+                      onClick={() => {
+                        setVoiceFxPreset(vf.id);
+                        setStatusMsg(isEn ? `Voice Filter: ${vf.en}` : `🎙️ تم تفعيل فلتر الصوت: ${vf.ar}`);
+                      }}
+                      className={`py-1.5 px-2 rounded-xl text-[10px] font-black border ${
+                        voiceFxPreset === vf.id
+                          ? "bg-emerald-400 text-slate-950 border-emerald-300"
+                          : "bg-white/5 border-white/10 text-white/80"
                       }`}
                     >
                       {vf.icon} {isEn ? vf.en : vf.ar}

@@ -209,3 +209,100 @@ export function connectWithStudioEnhancerV73(
   comp.connect(makeup);
   makeup.connect(destNode);
 }
+
+
+// ============================================================================
+// V93 PRO STUDIO VOICE FX PRESETS (6 Broadcast Voice Filters — ZERO MUSIC!)
+// ============================================================================
+export type VoiceFxPresetV93 =
+  | "natural"
+  | "radioDeep"
+  | "cinemaEpic"
+  | "softHall"
+  | "crispViral"
+  | "documentary";
+
+export const VOICE_FX_PRESETS_V93: Array<{
+  id: VoiceFxPresetV93;
+  ar: string;
+  en: string;
+  icon: string;
+}> = [
+  { id: "natural", ar: "استوديو نقي", en: "Clean Studio", icon: "🎙️" },
+  { id: "radioDeep", ar: "إذاعي عميق Bass", en: "Deep Radio", icon: "📻" },
+  { id: "cinemaEpic", ar: "تريلر سينمائي فخم", en: "Epic Trailer", icon: "🎬" },
+  { id: "softHall", ar: "صدى قاعة هادئ", en: "Soft Hall", icon: "🕌" },
+  { id: "crispViral", ar: "ريلز حاد وواضح", en: "Crisp Viral", icon: "⚡" },
+  { id: "documentary", ar: "وثائقي دافئ", en: "Documentary", icon: "🎥" },
+];
+
+export function connectWithVoicePresetV93(
+  ctx: AudioContext,
+  src: AudioNode,
+  dest: AudioNode,
+  preset: VoiceFxPresetV93,
+  enhanceEnabled: boolean
+) {
+  try {
+    if (!enhanceEnabled && preset === "natural") {
+      src.connect(dest);
+      return;
+    }
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = preset === "radioDeep" || preset === "cinemaEpic" ? 65 : 85;
+
+    const low = ctx.createBiquadFilter();
+    low.type = "lowshelf";
+    low.frequency.value = 180;
+    low.gain.value =
+      preset === "radioDeep" ? 7.5 :
+      preset === "cinemaEpic" ? 6.5 :
+      preset === "documentary" ? 4.0 :
+      preset === "crispViral" ? -1.5 : 1.5;
+
+    const presence = ctx.createBiquadFilter();
+    presence.type = "peaking";
+    presence.frequency.value = preset === "crispViral" ? 3600 : 2800;
+    presence.Q.value = 1.1;
+    presence.gain.value =
+      preset === "crispViral" ? 6.0 :
+      preset === "radioDeep" ? 3.5 :
+      preset === "documentary" ? 2.8 : 2.5;
+
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = preset === "cinemaEpic" ? -24 : -18;
+    comp.knee.value = 16;
+    comp.ratio.value = preset === "cinemaEpic" ? 5 : 3.5;
+    comp.attack.value = 0.005;
+    comp.release.value = 0.16;
+
+    src.connect(hp);
+    hp.connect(low);
+    low.connect(presence);
+    presence.connect(comp);
+    comp.connect(dest);
+
+    // Subtle procedural echo for softHall / cinemaEpic (ZERO MUSIC!)
+    if (preset === "softHall" || preset === "cinemaEpic") {
+      const delay = ctx.createDelay(0.4);
+      delay.delayTime.value = preset === "softHall" ? 0.13 : 0.085;
+      const wet = ctx.createGain();
+      wet.gain.value = preset === "softHall" ? 0.24 : 0.14;
+      const damp = ctx.createBiquadFilter();
+      damp.type = "lowpass";
+      damp.frequency.value = 2400;
+      comp.connect(delay);
+      delay.connect(damp);
+      damp.connect(wet);
+      wet.connect(dest);
+    }
+  } catch {
+    try {
+      src.connect(dest);
+    } catch {
+      // ignore
+    }
+  }
+}

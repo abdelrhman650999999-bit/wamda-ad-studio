@@ -9,7 +9,13 @@ export type MontageLutKeyV69 =
   | "warmGolden"
   | "cyberNeon"
   | "noirCinema"
-  | "viralCrisp";
+  | "viralCrisp"
+  | "daheehWarm"
+  | "emeraldQuran"
+  | "arcticBlue"
+  | "sunsetDrama"
+  | "luxuryMatte"
+  | "velvetRose";
 
 export interface MontageLutPresetV69 {
   key: MontageLutKeyV69;
@@ -29,6 +35,12 @@ export const MONTAGE_LUT_PRESETS_V69: MontageLutPresetV69[] = [
   { key: "cyberNeon", badge: "⚡", ar: "سايبر نيون مستقبلي", en: "Cyber Neon", brightness: 104, contrast: 124, saturation: 145, vignette: 42 },
   { key: "noirCinema", badge: "🖤", ar: "أبيض وأسود سينما", en: "Cinema Noir", brightness: 102, contrast: 132, saturation: 0, vignette: 52 },
   { key: "viralCrisp", badge: "💎", ar: "وضوح 4K فيرال", en: "4K Viral Crisp", brightness: 106, contrast: 120, saturation: 128, vignette: 24 },
+  { key: "daheehWarm", badge: "🧠", ar: "تلوين الدحيح والوعي", en: "Daheeh Warm", brightness: 105, contrast: 118, saturation: 126, vignette: 32 },
+  { key: "emeraldQuran", badge: "🌙", ar: "زمردي ذهبي قرآني", en: "Emerald Gold", brightness: 98, contrast: 116, saturation: 118, vignette: 42 },
+  { key: "arcticBlue", badge: "❄️", ar: "أزرق جليدي حاد", en: "Arctic Crisp", brightness: 103, contrast: 122, saturation: 112, vignette: 34 },
+  { key: "sunsetDrama", badge: "🔥", ar: "غروب درامي ناري", en: "Sunset Drama", brightness: 102, contrast: 124, saturation: 136, vignette: 38 },
+  { key: "luxuryMatte", badge: "👑", ar: "مات فخم Editorial", en: "Luxury Matte", brightness: 96, contrast: 110, saturation: 92, vignette: 46 },
+  { key: "velvetRose", badge: "🌹", ar: "مخملي سينمائي", en: "Velvet Cinema", brightness: 101, contrast: 116, saturation: 120, vignette: 36 },
 ];
 
 export type MontageStickerKeyV69 =
@@ -37,7 +49,15 @@ export type MontageStickerKeyV69 =
   | "proTip"
   | "new2026"
   | "subscribe"
-  | "topSecret";
+  | "topSecret"
+  | "breakingNews"
+  | "offer50"
+  | "arrowTarget"
+  | "verified"
+  | "mindBlown"
+  | "whatsappCta"
+  | "quranVerse"
+  | "part2";
 
 export const MONTAGE_STICKER_OPTIONS_V69: Array<{
   key: MontageStickerKeyV69;
@@ -53,6 +73,14 @@ export const MONTAGE_STICKER_OPTIONS_V69: Array<{
   { key: "new2026", badge: "✨", ar: "حصري 2026", en: "NEW 2026", bg1: "#06b6d4", bg2: "#2563eb" },
   { key: "subscribe", badge: "🔔", ar: "تابع للمزيد", en: "FOLLOW FOR MORE", bg1: "#10b981", bg2: "#047857" },
   { key: "topSecret", badge: "🚨", ar: "معلومة صادمة", en: "SHOCKING FACT", bg1: "#e11d48", bg2: "#7c3aed" },
+  { key: "breakingNews", badge: "🔴", ar: "عاجل ومهم جداً", en: "BREAKING NEWS", bg1: "#dc2626", bg2: "#7f1d1d" },
+  { key: "offer50", badge: "🏷️", ar: "عرض محدود 50%", en: "50% LIMITED", bg1: "#ea580c", bg2: "#b91c1c" },
+  { key: "arrowTarget", badge: "🎯", ar: "ركّز هنا كويس", en: "LOOK HERE", bg1: "#f59e0b", bg2: "#b45309" },
+  { key: "verified", badge: "✅", ar: "موثّق 100%", en: "VERIFIED PRO", bg1: "#0284c7", bg2: "#1d4ed8" },
+  { key: "mindBlown", badge: "🤯", ar: "هتصدمك النتيجة", en: "MIND BLOWN", bg1: "#9333ea", bg2: "#db2777" },
+  { key: "whatsappCta", badge: "💬", ar: "اطلب الآن واتساب", en: "ORDER WHATSAPP", bg1: "#16a34a", bg2: "#15803d" },
+  { key: "quranVerse", badge: "🌙", ar: "تأمّل في المعنى", en: "REFLECT", bg1: "#047857", bg2: "#064e3b" },
+  { key: "part2", badge: "🔥", ar: "الجزء الثاني قريباً", en: "PART 2 SOON", bg1: "#7c3aed", bg2: "#4f46e5" },
 ];
 
 export interface MontageStudioTemplateV69 {
@@ -152,6 +180,82 @@ export const MONTAGE_PRO_TEMPLATES_V69: MontageStudioTemplateV69[] = [
     saturation: 0,
     vignette: 52,
   },
+  {
+    id: "daheehViral",
+    badge: "🧠",
+    ar: "ستايل الدحيح والوعي",
+    en: "Daheeh Viral Explainer",
+    descAr: "تلوين دافئ + زووم خاطف + توهج عدسة + شارة معلومة صادمة",
+    descEn: "Warm Grade + Zoom Punch + Lens Flare + Mind Blown",
+    lutWash: "daheehWarm",
+    vfx: "lensFlare",
+    cameraMotion: "zoomPunch",
+    transitionOut: "whip",
+    cinemaBars: false,
+    sticker: "mindBlown",
+    retentionBar: true,
+    brightness: 105,
+    contrast: 118,
+    saturation: 126,
+    vignette: 30,
+  },
+  {
+    id: "salesFire",
+    badge: "💰",
+    ar: "إعلان مبيعات ناري",
+    en: "High-Converting Ad",
+    descAr: "غروب ناري + شرر نار متصاعد + شارة عرض 50% + انتقال فلاش",
+    descEn: "Sunset Fire + Embers + 50% Offer Badge + Flash Cut",
+    lutWash: "sunsetDrama",
+    vfx: "fireEmbers",
+    cameraMotion: "zoomPunch",
+    transitionOut: "flash",
+    cinemaBars: false,
+    sticker: "offer50",
+    retentionBar: true,
+    brightness: 104,
+    contrast: 124,
+    saturation: 136,
+    vignette: 34,
+  },
+  {
+    id: "quranGold",
+    badge: "🌙",
+    ar: "قرآني وروحاني فخم",
+    en: "Spiritual Emerald Gold",
+    descAr: "زمردي ذهبي + نجوم ومجرة + زووم ناعم + شارة تأمّل",
+    descEn: "Emerald Gold + Galaxy Stars + Smooth Zoom + Reflect",
+    lutWash: "emeraldQuran",
+    vfx: "starfield",
+    cameraMotion: "zoomIn",
+    transitionOut: "dissolve",
+    cinemaBars: true,
+    sticker: "quranVerse",
+    retentionBar: false,
+    brightness: 98,
+    contrast: 116,
+    saturation: 118,
+    vignette: 42,
+  },
+  {
+    id: "cyberGlitch",
+    badge: "🌈",
+    ar: "سايبر جليتش وسرعة",
+    en: "Cyber RGB Speed",
+    descAr: "تشويش RGB + مطر نيون + ألوان جليدية + حركة سريعة",
+    descEn: "RGB Split + Arctic Crisp + Punch Out + Whip Cut",
+    lutWash: "arcticBlue",
+    vfx: "rgbSplit",
+    cameraMotion: "zoomOutPunch",
+    transitionOut: "whip",
+    cinemaBars: false,
+    sticker: "breakingNews",
+    retentionBar: true,
+    brightness: 103,
+    contrast: 124,
+    saturation: 120,
+    vignette: 36,
+  },
 ];
 
 function roundRectPathV69(
@@ -197,6 +301,39 @@ export function drawLutColorWashV69(
     const g = ctx.createLinearGradient(0, 0, W, H);
     g.addColorStop(0, "rgba(168, 85, 247, 0.18)");
     g.addColorStop(1, "rgba(6, 182, 212, 0.18)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  } else if (lut === "daheehWarm") {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, "rgba(250, 204, 21, 0.14)");
+    g.addColorStop(1, "rgba(15, 23, 42, 0.2)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  } else if (lut === "emeraldQuran") {
+    const g = ctx.createRadialGradient(W * 0.5, H * 0.25, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.85);
+    g.addColorStop(0, "rgba(253, 224, 71, 0.16)");
+    g.addColorStop(1, "rgba(4, 120, 87, 0.24)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  } else if (lut === "arcticBlue") {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "rgba(56, 189, 248, 0.18)");
+    g.addColorStop(1, "rgba(30, 58, 138, 0.16)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  } else if (lut === "sunsetDrama") {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, "rgba(249, 115, 22, 0.2)");
+    g.addColorStop(1, "rgba(190, 18, 60, 0.18)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  } else if (lut === "luxuryMatte") {
+    ctx.fillStyle = "rgba(18, 18, 24, 0.18)";
+    ctx.fillRect(0, 0, W, H);
+  } else if (lut === "velvetRose") {
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, "rgba(219, 39, 119, 0.16)");
+    g.addColorStop(1, "rgba(88, 28, 135, 0.18)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }

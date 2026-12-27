@@ -29,6 +29,13 @@ import {
   cloneTemplateProject50,
 } from "../lib/whiteboardTemplates50";
 import {
+  ExportQuality50,
+  downloadProjectJson50,
+  exportAllScenesCarouselPng50,
+  exportWhiteboardVideoWebm50,
+  parseImportedProjectJson50,
+} from "../lib/whiteboardExport50";
+import {
   AspectMode50,
   BOARD_SURFACES_50,
   BoardSurface50,
@@ -79,6 +86,11 @@ export default function WhiteboardAnimationStudio({
   const [confirmReset, setConfirmReset] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [tplCategory, setTplCategory] = useState<TemplateCategory50>("all");
+  const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
+  const [exportingVideo, setExportingVideo] = useState(false);
+  const [exportPct, setExportPct] = useState(0);
+  const [exportLabel, setExportLabel] = useState("");
+  const exportCancelRef = useRef({ cancelled: false });
 
   const pushUndo = (snapshot: WbProject50) => {
     setUndoStack((prev) => [...prev.slice(-9), snapshot]);
@@ -392,6 +404,91 @@ export default function WhiteboardAnimationStudio({
     flash(isEn ? "HD Scene PNG downloaded!" : "تم تحميل صورة المشهد بجودة HD!");
   };
 
+  // Pack 10 (Phases 46–50): Full HD Synced WebM Video, Batch Carousel PNG & JSON Project Save/Import
+  const handleExportFullVideo = async () => {
+    if (exportingVideo) return;
+    setIsPlaying(false);
+    if (voiceAudioRef.current) {
+      voiceAudioRef.current.pause();
+      voiceAudioRef.current.currentTime = 0;
+    }
+    exportCancelRef.current = { cancelled: false };
+    setExportingVideo(true);
+    setExportPct(1);
+    setExportLabel(isEn ? "Starting video render..." : "جاري تجهيز تصدير الفيديو...");
+    try {
+      const { blob, filename } = await exportWhiteboardVideoWebm50({
+        project,
+        quality: exportQuality,
+        voiceUrl,
+        penSfxOn,
+        cancelRef: exportCancelRef.current,
+        onProgress: (pct, sIdx, total) => {
+          setExportPct(pct);
+          setExportLabel(
+            isEn
+              ? `Rendering ${pct}% • Scene ${sIdx + 1}/${total}`
+              : `جاري التصدير ${pct}% • مشهد ${sIdx + 1} من ${total}`
+          );
+        },
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.download = filename;
+      a.href = url;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      flash(
+        isEn
+          ? `Full ${exportQuality} video downloaded (${(blob.size / (1024 * 1024)).toFixed(1)} MB)!`
+          : `تم تحميل الفيديو الكامل (${exportQuality}) بنجاح!`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg === "CANCELLED") {
+        flash(isEn ? "Video export cancelled" : "تم إلغاء تصدير الفيديو");
+      } else {
+        flash(isEn ? "Video export failed on this browser" : "تعذر تصدير الفيديو على هذا المتصفح");
+      }
+    } finally {
+      setExportingVideo(false);
+      setExportPct(0);
+      setExportLabel("");
+    }
+  };
+
+  const handleBatchCarouselPng = async () => {
+    flash(isEn ? "Downloading all scenes as HD PNG..." : "جاري تحميل كل المشاهد كصور HD...");
+    const count = await exportAllScenesCarouselPng50(project);
+    flash(isEn ? `Exported ${count} HD slides!` : `تم تحميل ${count} شرائح HD بنجاح!`);
+  };
+
+  const handleImportProjectJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const loaded = parseImportedProjectJson50(raw);
+      if (!loaded) {
+        flash(isEn ? "Invalid project JSON file" : "ملف المشروع غير صالح");
+      } else {
+        pushUndo(project);
+        setIsPlaying(false);
+        setProject(loaded);
+        setActiveSceneIdx(0);
+        setProgress(0.85);
+        flash(
+          isEn
+            ? `Project loaded (${loaded.scenes.length} scenes)!`
+            : `تم استيراد المشروع بنجاح (${loaded.scenes.length} مشاهد)!`
+        );
+      }
+    } catch {
+      flash(isEn ? "Could not read project file" : "تعذر قراءة ملف المشروع");
+    }
+    e.target.value = "";
+  };
+
   const canvasW = project.aspect === "9:16" ? 540 : 960;
   const canvasH = project.aspect === "9:16" ? 960 : 540;
 
@@ -402,7 +499,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO 5.0 • حزمة 9/13
+              WHITEBOARD PRO 5.0 • حزمة 10/13
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -1234,6 +1331,88 @@ export default function WhiteboardAnimationStudio({
             >
               🖼️ {isEn ? "Export Scene PNG (HD)" : "تحميل المشهد PNG (HD)"}
             </button>
+          </div>
+
+          {/* Pack 10 (Phases 46–50): Full HD Synced Video Export, Carousel PNG & Project JSON */}
+          <div className="rounded-2xl bg-gradient-to-br from-emerald-500/12 via-cyan-500/10 to-indigo-500/12 border border-emerald-400/35 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-black text-emerald-200">
+                🎬 {isEn ? "Full Video Export (Synced Voice + Pen SFX)" : "تصدير الفيديو الكامل (صوتك + صوت القلم)"}
+              </span>
+              <div className="flex gap-1">
+                {(["720p", "1080p"] as ExportQuality50[]).map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    disabled={exportingVideo}
+                    onClick={() => setExportQuality(q)}
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
+                      exportQuality === q
+                        ? "bg-emerald-400 text-slate-950 border-emerald-300"
+                        : "bg-black/45 text-white/75 border-white/15"
+                    }`}
+                  >
+                    {q === "720p" ? (isEn ? "720p Fast" : "720p سريع") : "1080p Full HD"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {exportingVideo ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[10.5px] font-black text-cyan-200">
+                  <span>{exportLabel}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportCancelRef.current.cancelled = true;
+                    }}
+                    className="px-2 py-0.5 rounded-lg bg-rose-500/25 border border-rose-400/50 text-rose-200 text-[10px]"
+                  >
+                    ✕ {isEn ? "Cancel" : "إلغاء"}
+                  </button>
+                </div>
+                <div className="w-full h-2.5 rounded-full bg-black/60 overflow-hidden border border-white/10">
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-150"
+                    style={{ width: `${exportPct}%` }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleExportFullVideo}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-300 text-slate-950 text-xs font-black shadow-lg"
+              >
+                ⬇️ {isEn ? `Download Full Video (${exportQuality} WebM)` : `تصدير وتحميل الفيديو كامل (${exportQuality} WebM)`}
+              </button>
+            )}
+
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                disabled={exportingVideo}
+                onClick={handleBatchCarouselPng}
+                className="py-1.5 px-1.5 rounded-xl bg-white/[0.06] border border-white/15 text-[10px] font-black text-white/90 disabled:opacity-40"
+              >
+                🖼️ {isEn ? "All PNGs" : "كل الصور PNG"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  downloadProjectJson50(project);
+                  flash(isEn ? "Project JSON saved!" : "تم حفظ نسخة المشروع JSON!");
+                }}
+                className="py-1.5 px-1.5 rounded-xl bg-white/[0.06] border border-white/15 text-[10px] font-black text-white/90"
+              >
+                💾 {isEn ? "Save JSON" : "حفظ مشروع"}
+              </button>
+              <label className="text-center py-1.5 px-1.5 rounded-xl bg-white/[0.06] border border-white/15 text-[10px] font-black text-cyan-200 cursor-pointer">
+                📂 {isEn ? "Load JSON" : "استيراد مشروع"}
+                <input type="file" accept=".json,application/json" onChange={handleImportProjectJson} className="hidden" />
+              </label>
+            </div>
           </div>
         </div>
       )}

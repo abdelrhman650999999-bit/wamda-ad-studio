@@ -1,4 +1,5 @@
 "use client";
+import WamdaYouTubeStudio40 from "./WamdaYouTubeStudio40";
 import React, { useState, useMemo } from "react";
 import { triggerHaptic } from "./WamdaDesignSystem30";
 
@@ -297,6 +298,8 @@ export function LongFormProBar30({
           </button>
         ))}
       </div>
+
+      <WamdaYouTubeStudio40 isEn={isEn} />
     </div>
   );
 }

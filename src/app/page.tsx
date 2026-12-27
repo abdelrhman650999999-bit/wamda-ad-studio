@@ -1,4 +1,5 @@
 "use client";
+import WamdaCommerceTitan40 from "../components/WamdaCommerceTitan40";
 import WamdaPowerBar40 from "../components/WamdaPowerBar40";
 import WamdaSessionRecovery40 from "../components/WamdaSessionRecovery40";
 import WamdaMonetizePro30 from "../components/WamdaMonetizePro30";
@@ -5103,6 +5104,15 @@ ${tags}`;
               setOffer(kit.offer);
               if (kit.link) setProductLink(kit.link);
             }}
+            onToast={(msg) => flashUiToast(msg)}
+          />
+          <WamdaCommerceTitan40
+            isEn={isEn}
+            productName={productName}
+            offer={offer}
+            onApplyOfferHint={(hint) =>
+              setOffer((prev) => (prev ? `${prev} — ${hint}` : hint))
+            }
             onToast={(msg) => flashUiToast(msg)}
           />
           <WamdaProSuiteV100

@@ -56,8 +56,8 @@ export default function QuickStartHubV58({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
             <span>
               {isEn
-                ? "V94 AFTER-EFFECTS CINEMA PRO • 3D Cinema AI + Holy Quran • Zero Music"
-                : "إصدار V94 مونتاج أفتر إفكتس (12 كاميرا + 11 انتقال + موجة صوت حية + مقدمة وخاتمة متحركة) (16 VFX + 12 كتابة + 14 SFX + 12 LUT + 14 ستيكر + 6 فلاتر صوت استوديو — بدون موسيقى) (بروفايل القناة + مصنع 5 ريلز + صور مصغّرة HD + دعوة + واتساب أدمن) (تحميل فوري للموبايل + استوديو الأنيميشن السينمائي AI + القرآن الكريم + حماية متطورة) • بدون موسيقى"}
+                ? "V95 BEYOND CAPCUT & PREMIERE PRO • 3D Cinema AI + Holy Quran • Zero Music"
+                : "إصدار V95 المخرج السينمائي الخارق (مخرج ذكي بضغطة + إطار Blur-BG + شريط إخباري وبطاقة تليفزيونية + 80+ مؤثر بدون موسيقى) (16 VFX + 12 كتابة + 14 SFX + 12 LUT + 14 ستيكر + 6 فلاتر صوت استوديو — بدون موسيقى) (بروفايل القناة + مصنع 5 ريلز + صور مصغّرة HD + دعوة + واتساب أدمن) (تحميل فوري للموبايل + استوديو الأنيميشن السينمائي AI + القرآن الكريم + حماية متطورة) • بدون موسيقى"}
             </span>
           </div>
           <h2 className="text-sm font-black text-white flex items-center gap-1.5">

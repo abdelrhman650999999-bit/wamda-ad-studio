@@ -38,6 +38,14 @@ import {
   drawIntroOutroCardsV94,
 } from "../lib/montageV94UltraEngine";
 import {
+  LayoutFxV95,
+  LAYOUT_FX_OPTIONS_V95,
+  AI_DIRECTOR_PRESETS_V95,
+  AutoDirectorPresetV95,
+  applyLayoutFxV95,
+  drawBroadcastGraphicsV95,
+} from "../lib/montageBeyondCapCutV95";
+import {
   PipOverlayV72,
   extractVideoThumbnailV72,
   splitScriptToTimedCaptionsV72,
@@ -212,6 +220,48 @@ export default function CinemaMontageStudio({
   const [waveformStyle, setWaveformStyle] = useState<WaveformStyleV94>("none");
   const [introHookTitle, setIntroHookTitle] = useState<string>("");
   const [outroCardEnabled, setOutroCardEnabled] = useState<boolean>(false);
+  const [layoutFxV95, setLayoutFxV95] = useState<LayoutFxV95>("normal");
+  const [speakerNameV95, setSpeakerNameV95] = useState<string>("");
+  const [speakerRoleV95, setSpeakerRoleV95] = useState<string>("");
+  const [tickerTextV95, setTickerTextV95] = useState<string>("");
+
+  const applyAiAutoDirectorV95 = (preset: AutoDirectorPresetV95) => {
+    setV69Lut(preset.lut);
+    setVfxOverlay(preset.vfx);
+    setVoiceFxPreset(preset.voiceFx);
+    setWaveformStyle(preset.waveform);
+    setViralSticker(preset.sticker);
+    setLayoutFxV95(preset.layoutFx);
+    setCinemaBars(preset.cinemaBars);
+    setClips((prev) =>
+      prev.map((c, idx) => ({
+        ...c,
+        cameraMotion: preset.cameraCycle[idx % preset.cameraCycle.length],
+        transitionOut:
+          idx < prev.length - 1
+            ? (preset.transCycle[idx % preset.transCycle.length] as MontageTransKey)
+            : "cut",
+      }))
+    );
+    setCaptions((prev) => prev.map((cp) => ({ ...cp, anim: preset.captionAnim })));
+    // Auto-place rhythmic cinema SFX markers across the timeline!
+    let cursor = 0.25;
+    const autoSfx: Array<{ id: string; timeSec: number; kind: SfxKindV70 }> = [];
+    for (let i = 0; i < Math.max(1, clips.length); i++) {
+      autoSfx.push({
+        id: `autodir-${Date.now()}-${i}`,
+        timeSec: Number(cursor.toFixed(2)),
+        kind: preset.sfxCycle[i % preset.sfxCycle.length],
+      });
+      cursor += clips[i] ? getClipEffectiveDuration(clips[i]) : 2.5;
+    }
+    setCustomSfxMarkers(autoSfx);
+    setStatusMsg(
+      isEn
+        ? `🧠 AI Director Applied: ${preset.en} (Auto Camera + Transitions + LUT + VFX + SFX)!`
+        : `🧠 المخرج الذكي V95 طبّق «${preset.ar}» بالكامل (كاميرا + انتقالات + ألوان + مؤثرات + صوت تلقائي)!`
+    );
+  };
   // V73: True Auto-Captions, Silence Remover & Studio Mic Enhancer
   const [autoCaptionLoading, setAutoCaptionLoading] = useState(false);
   const [silenceRemoving, setSilenceRemoving] = useState(false);
@@ -632,6 +682,9 @@ export default function CinemaMontageStudio({
 
     ctx.filter = "none";
 
+    // V95 Pro Layout FX (Blur-BG Floating Frame / Mirror Twin / Cinema Card)
+    applyLayoutFxV95(ctx, W, H, layoutFxV95);
+
     // Hollywood Color Wash LUT + Live VFX
     drawLutColorWashV69(ctx, W, H, v69Lut);
     drawMontageVfxOverlay(ctx, W, H, t, vfxOverlay);
@@ -707,6 +760,7 @@ export default function CinemaMontageStudio({
 
     // V94 Live Audio Waveform Visualizer + Animated Opening Intro & Closing Outro Cards
     drawAudioWaveformV94(ctx, W, H, t, waveformStyle, barOffset);
+    drawBroadcastGraphicsV95(ctx, W, H, t, barOffset, speakerNameV95, speakerRoleV95, tickerTextV95);
     drawIntroOutroCardsV94(ctx, W, H, t, tot, introHookTitle, outroCardEnabled, watermarkText);
 
     ctx.restore();
@@ -2382,6 +2436,80 @@ export default function CinemaMontageStudio({
                       {vf.icon} {isEn ? vf.en : vf.ar}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* V95 BEYOND CAPCUT & PREMIERE — 1-TAP AI AUTO-DIRECTOR + BLUR-BG FRAME + BROADCAST GRAPHICS */}
+              <div className="rounded-2xl bg-gradient-to-br from-amber-950/60 via-slate-950/90 to-fuchsia-950/60 border border-amber-400/45 p-3 space-y-2.5 shadow-xl">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-[11px] font-black text-amber-300">
+                    👑 {isEn ? "V95 AI Auto-Director (1-Tap Full Pro Edit — Zero Music)" : "المخرج السينمائي الذكي V95 (مونتاج كامل بضغطة واحدة — بدون موسيقى)"}
+                  </div>
+                  <span className="text-[9px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 font-black">
+                    يفوق CapCut & Premiere
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {AI_DIRECTOR_PRESETS_V95.map((pr) => (
+                    <button
+                      key={pr.id}
+                      type="button"
+                      onClick={() => applyAiAutoDirectorV95(pr)}
+                      className="py-2 px-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/30 border border-amber-400/40 text-[10px] font-black text-amber-100 text-right transition"
+                    >
+                      {pr.badge} {isEn ? pr.en : pr.ar}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Layout FX (Blur-BG Frame / Mirror Twin / Cinema Card) */}
+                <div className="space-y-1 pt-1 border-t border-white/10">
+                  <div className="text-[10px] font-black text-cyan-200">
+                    🖼️ {isEn ? "Pro Frame & Layout FX" : "إطار الفيديو والخلفية الضبابية (Blur-BG / انعكاس مزدوج)"}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {LAYOUT_FX_OPTIONS_V95.map((lf) => (
+                      <button
+                        key={lf.id}
+                        type="button"
+                        onClick={() => setLayoutFxV95(lf.id)}
+                        className={`py-1.5 px-2 rounded-xl text-[10px] font-black border ${
+                          layoutFxV95 === lf.id
+                            ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                            : "bg-white/5 border-white/10 text-white/80"
+                        }`}
+                      >
+                        {lf.icon} {isEn ? lf.en : lf.ar}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Broadcast Lower-Third & Live Breaking News Ticker */}
+                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                  <div className="text-[10px] font-black text-rose-200">
+                    📺 {isEn ? "Broadcast Lower-Third & Live Scrolling Ticker" : "البطاقة التعريفية التليفزيونية + الشريط الإخباري المتحرك"}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    <input
+                      value={speakerNameV95}
+                      onChange={(e) => setSpeakerNameV95(e.target.value)}
+                      placeholder="اسم المتحدث / البراند (بطاقة تعريفية)"
+                      className="rounded-xl bg-black/45 border border-white/15 px-2.5 py-1.5 text-[11px] text-white"
+                    />
+                    <input
+                      value={speakerRoleV95}
+                      onChange={(e) => setSpeakerRoleV95(e.target.value)}
+                      placeholder="الصفة / الوظيفة (مثال: مؤسس ومضة وعي)"
+                      className="rounded-xl bg-black/45 border border-white/15 px-2.5 py-1.5 text-[11px] text-white"
+                    />
+                  </div>
+                  <input
+                    value={tickerTextV95}
+                    onChange={(e) => setTickerTextV95(e.target.value)}
+                    placeholder="شريط إخباري/عروض متحرك أسفل الفيديو (مثال: عرض خاص لفترة محدودة — اطلب الآن...)"
+                    className="w-full rounded-xl bg-black/45 border border-rose-400/30 px-2.5 py-1.5 text-[11px] text-white"
+                  />
                 </div>
               </div>
 

@@ -46,6 +46,28 @@ import {
   drawBroadcastGraphicsV95,
 } from "../lib/montageBeyondCapCutV95";
 import {
+  SpeedRampPresetV96,
+  SPEED_RAMP_OPTIONS_V96,
+  computeSpeedRampMultiplierV96,
+  KeyframeConfigV96,
+  DEFAULT_KEYFRAME_V96,
+  evaluateKeyframeV96,
+  FocalPointV96,
+  FOCAL_PRESETS_V96,
+  ChromaKeyConfigV96,
+  DEFAULT_CHROMA_V96,
+  renderChromaKeyedBufferV96,
+  ExplainOverlayV96,
+  DEFAULT_EXPLAIN_V96,
+  drawExplainAndPrivacyOverlaysV96,
+  parseSrtToCaptionsV96,
+  exportCaptionsToSrtV96,
+  drawKaraokeCaptionV96,
+  saveMontageDraftV96,
+  loadMontageDraftV96,
+  clearMontageDraftV96,
+} from "../lib/montageUltimateMasterV96";
+import {
   PipOverlayV72,
   extractVideoThumbnailV72,
   splitScriptToTimedCaptionsV72,
@@ -181,6 +203,7 @@ export default function CinemaMontageStudio({
   // Core NLE Project State (Starts clean like CapCut!)
   const [clips, setClips] = useState<MontageClip[]>([]);
   const [undoStack, setUndoStack] = useState<MontageClip[][]>([]);
+  const [redoStack, setRedoStack] = useState<MontageClip[][]>([]);
   const [activeClipIdx, setActiveClipIdx] = useState(0);
   const [pips, setPips] = useState<PipOverlayV72[]>([]);
   const [activePipIdx, setActivePipIdx] = useState(0);
@@ -224,6 +247,17 @@ export default function CinemaMontageStudio({
   const [speakerNameV95, setSpeakerNameV95] = useState<string>("");
   const [speakerRoleV95, setSpeakerRoleV95] = useState<string>("");
   const [tickerTextV95, setTickerTextV95] = useState<string>("");
+  // V96 Ultimate Master State (Speed Ramp, Keyframes, Focal Crop, Chroma Key, Explain/Privacy, Karaoke/SRT, Auto-Save Draft)
+  const [speedRampV96, setSpeedRampV96] = useState<SpeedRampPresetV96>("none");
+  const [keyframeV96, setKeyframeV96] = useState<KeyframeConfigV96>(DEFAULT_KEYFRAME_V96);
+  const [focalPointV96, setFocalPointV96] = useState<FocalPointV96>({ x: 50, y: 50 });
+  const [chromaV96, setChromaV96] = useState<ChromaKeyConfigV96>(DEFAULT_CHROMA_V96);
+  const [explainV96, setExplainV96] = useState<ExplainOverlayV96>(DEFAULT_EXPLAIN_V96);
+  const [karaokeEnabledV96, setKaraokeEnabledV96] = useState<boolean>(false);
+  const [karaokeColorV96, setKaraokeColorV96] = useState<string>("#facc15");
+  const [draftSavedAtV96, setDraftSavedAtV96] = useState<string>("");
+  const [hasSavedDraftV96, setHasSavedDraftV96] = useState<boolean>(false);
+
 
   const applyAiAutoDirectorV95 = (preset: AutoDirectorPresetV95) => {
     setV69Lut(preset.lut);
@@ -325,9 +359,10 @@ export default function CinemaMontageStudio({
     logoImgRef.current = img;
   }, [logoUrl]);
 
-  // Push snapshot to Undo stack before mutating clips
+  // Push snapshot to Undo stack before mutating clips (and clear Redo stack)
   const commitClips = (next: MontageClip[]) => {
-    setUndoStack((prev) => [...prev.slice(-12), clips]);
+    setUndoStack((prev) => [...prev.slice(-15), clips]);
+    setRedoStack([]);
     setClips(next);
   };
 
@@ -335,10 +370,215 @@ export default function CinemaMontageStudio({
     if (undoStack.length === 0) return;
     const prev = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
+    setRedoStack((r) => [...r.slice(-15), clips]);
     setClips(prev);
     setActiveClipIdx(Math.min(activeClipIdx, Math.max(0, prev.length - 1)));
     setStatusMsg(isEn ? "↩️ Undone!" : "↩️ تم التراجع عن آخر خطوة");
   };
+
+  const handleRedo = () => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((r) => r.slice(0, -1));
+    setUndoStack((u) => [...u.slice(-15), clips]);
+    setClips(next);
+    setActiveClipIdx(Math.min(activeClipIdx, Math.max(0, next.length - 1)));
+    setStatusMsg(isEn ? "↪️ Redone!" : "↪️ تم إعادة الخطوة بنجاح");
+  };
+
+  // V96: Freeze Frame (Captures current video frame at playhead as a 1.8s dramatic photo clip + shutter SFX)
+  const handleFreezeFrameV96 = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || clips.length === 0) {
+      setStatusMsg(isEn ? "Add a clip first to freeze a frame" : "أضف مقطع أولاً لتجميد اللقطة");
+      return;
+    }
+    try {
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+      const id = `freeze-${Date.now()}`;
+      const img = new Image();
+      img.src = dataUrl;
+      imageMapRef.current.set(id, img);
+      const freezeClip: MontageClip = {
+        id,
+        name: isEn ? `Freeze ${fmtTime(playheadSec)}` : `❄️ تجميد ${fmtTime(playheadSec)}`,
+        kind: "image",
+        url: dataUrl,
+        thumbUrl: dataUrl,
+        sourceDuration: 1.8,
+        trimStart: 0,
+        trimEnd: 1.8,
+        speed: 1,
+        volume: 0,
+        muted: true,
+        fitMode: "cover",
+        zoom: 1,
+        flipX: false,
+        rotation: 0,
+        cameraMotion: "zoomIn",
+        transitionOut: "flash",
+      };
+      const insertAt = Math.min(clips.length, activeClipIdx + 1);
+      const next = [...clips.slice(0, insertAt), freezeClip, ...clips.slice(insertAt)];
+      commitClips(next);
+      setActiveClipIdx(insertAt);
+      // Pin a shutter SFX marker at playhead (ZERO MUSIC!)
+      setCustomSfxMarkers((prev) => [
+        ...prev,
+        { id: `sfx-freeze-${Date.now()}`, timeSec: Number(playheadSec.toFixed(2)), kind: "shutter" as SfxKindV70 },
+      ]);
+      setStatusMsg(isEn ? "❄️ Freeze Frame inserted (1.8s) + Shutter SFX!" : "❄️ تم تجميد اللقطة (1.8ث) وإضافة صوت شاتر سينمائي!");
+    } catch {
+      setStatusMsg(isEn ? "Could not capture frame" : "تعذر التقاط الفريم الحالي");
+    }
+  };
+
+  // V96: SRT Import & Export
+  const handleImportSrtV96 = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseSrtToCaptionsV96(text);
+      if (parsed.length === 0) {
+        setStatusMsg(isEn ? "No valid SRT captions found" : "لم يتم العثور على نصوص صالحة في ملف SRT");
+        return;
+      }
+      const mapped: TimedCaption[] = parsed.map((p) => ({
+        id: p.id,
+        startSec: p.startSec,
+        endSec: p.endSec,
+        text: p.text,
+        style: "hormozi",
+        anim: "pop",
+        posY: "bottom",
+        scale: 1,
+      }));
+      setCaptions(mapped);
+      setActiveCapIdx(0);
+      setKaraokeEnabledV96(true);
+      setStatusMsg(isEn ? `✅ Imported ${mapped.length} SRT captions + Karaoke ON!` : `✅ تم استيراد ${mapped.length} سطر ترجمة SRT وتفعيل الكاريوكي كلمة-بكلمة!`);
+    } catch {
+      setStatusMsg(isEn ? "Failed reading SRT file" : "تعذر قراءة ملف SRT");
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  const handleExportSrtV96 = () => {
+    if (captions.length === 0) {
+      setStatusMsg(isEn ? "No captions to export" : "لا توجد نصوص لتصديرها كملف SRT");
+      return;
+    }
+    const srt = exportCaptionsToSrtV96(captions);
+    const blob = new Blob([srt], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `wamda-subtitles-${Date.now()}.srt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setStatusMsg(isEn ? "📥 Exported .SRT subtitle file!" : "📥 تم تحميل ملف الترجمة .SRT بنجاح!");
+  };
+
+  // V96: Auto-Save & Restore Project Draft (localStorage)
+  const handleSaveDraftV96 = (silent = false) => {
+    const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const ok = saveMontageDraftV96({
+      savedAt: nowStr,
+      ratio,
+      quality,
+      v69Lut,
+      vfxOverlay,
+      viralSticker,
+      voiceFxPreset,
+      waveformStyle,
+      layoutFxV95,
+      introHookTitle,
+      outroCardEnabled,
+      speakerNameV95,
+      speakerRoleV95,
+      tickerTextV95,
+      watermarkText,
+      cinemaBars,
+      brightness,
+      contrast,
+      saturation,
+      vignette,
+      speedRampV96,
+      keyframeV96,
+      focalPointV96,
+      chromaV96,
+      explainV96,
+      karaokeEnabledV96,
+      karaokeColorV96,
+      captions: captions as unknown as Array<Record<string, unknown>>,
+      customSfxMarkers,
+    });
+    if (ok) {
+      setDraftSavedAtV96(nowStr);
+      setHasSavedDraftV96(true);
+      if (!silent) setStatusMsg(isEn ? `💾 Project draft saved (${nowStr})!` : `💾 تم حفظ المسودة وإعدادات المونتاج (${nowStr})`);
+    }
+  };
+
+  const handleRestoreDraftV96 = () => {
+    const d = loadMontageDraftV96();
+    if (!d) {
+      setStatusMsg(isEn ? "No saved draft found" : "لا توجد مسودة محفوظة حالياً");
+      return;
+    }
+    if (d.ratio) setRatio(d.ratio as MontageRatioKey);
+    if (d.quality) setQuality(d.quality);
+    if (d.v69Lut) setV69Lut(d.v69Lut as MontageLutKeyV69);
+    if (d.vfxOverlay) setVfxOverlay(d.vfxOverlay as MontageVfxKey);
+    if (d.viralSticker) setViralSticker(d.viralSticker as MontageStickerKeyV69);
+    if (d.voiceFxPreset) setVoiceFxPreset(d.voiceFxPreset as VoiceFxPresetV93);
+    if (d.waveformStyle) setWaveformStyle(d.waveformStyle as WaveformStyleV94);
+    if (d.layoutFxV95) setLayoutFxV95(d.layoutFxV95 as LayoutFxV95);
+    setIntroHookTitle(d.introHookTitle || "");
+    setOutroCardEnabled(Boolean(d.outroCardEnabled));
+    setSpeakerNameV95(d.speakerNameV95 || "");
+    setSpeakerRoleV95(d.speakerRoleV95 || "");
+    setTickerTextV95(d.tickerTextV95 || "");
+    if (typeof d.watermarkText === "string") setWatermarkText(d.watermarkText);
+    setCinemaBars(Boolean(d.cinemaBars));
+    if (typeof d.brightness === "number") setBrightness(d.brightness);
+    if (typeof d.contrast === "number") setContrast(d.contrast);
+    if (typeof d.saturation === "number") setSaturation(d.saturation);
+    if (typeof d.vignette === "number") setVignette(d.vignette);
+    if (d.speedRampV96) setSpeedRampV96(d.speedRampV96);
+    if (d.keyframeV96) setKeyframeV96(d.keyframeV96);
+    if (d.focalPointV96) setFocalPointV96(d.focalPointV96);
+    if (d.chromaV96) setChromaV96(d.chromaV96);
+    if (d.explainV96) setExplainV96(d.explainV96);
+    setKaraokeEnabledV96(Boolean(d.karaokeEnabledV96));
+    if (d.karaokeColorV96) setKaraokeColorV96(d.karaokeColorV96);
+    if (Array.isArray(d.captions)) setCaptions(d.captions as unknown as TimedCaption[]);
+    if (Array.isArray(d.customSfxMarkers)) {
+      setCustomSfxMarkers(d.customSfxMarkers as Array<{ id: string; timeSec: number; kind: SfxKindV70 }>);
+    }
+    setDraftSavedAtV96(d.savedAt || "");
+    setStatusMsg(isEn ? `📂 Restored draft (${d.savedAt})! Re-add media clips if needed.` : `📂 تم استرجاع المسودة (${d.savedAt}) بكل النصوص والمؤثرات!`);
+  };
+
+  useEffect(() => {
+    const existing = loadMontageDraftV96();
+    if (existing) {
+      setHasSavedDraftV96(true);
+      setDraftSavedAtV96(existing.savedAt || "");
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (captions.length > 0 || customSfxMarkers.length > 0 || introHookTitle || speakerNameV95 || tickerTextV95) {
+        handleSaveDraftV96(true);
+      }
+    }, 1800);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [captions, customSfxMarkers, v69Lut, vfxOverlay, layoutFxV95, speedRampV96, keyframeV96, focalPointV96, chromaV96, explainV96, karaokeEnabledV96, introHookTitle, speakerNameV95, tickerTextV95]);
 
   // Upload Videos or Photos with Real Thumbnails + Original Audio Buffer Capture!
   const handleAddMediaFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -499,10 +739,11 @@ export default function CinemaMontageStudio({
     if (!mw || !mh) return;
 
     const cam = computeCameraMotionTransform(clip.cameraMotion, localP, W, H);
-    const finalScale = cam.scale * (clip.zoom || 1) * extraScale;
+    const kf = evaluateKeyframeV96(keyframeV96, localP, W, H);
+    const finalScale = cam.scale * kf.scale * (clip.zoom || 1) * extraScale;
 
     ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, extraAlpha));
+    ctx.globalAlpha = Math.max(0, Math.min(1, extraAlpha * kf.opacity));
 
     // Optional blurred background for fitMode === "blur"
     if (clip.fitMode === "blur") {
@@ -513,7 +754,11 @@ export default function CinemaMontageStudio({
       ctx.restore();
     }
 
-    ctx.translate(W / 2 + cam.tx + extraTx, H / 2 + cam.ty);
+    // V96 Live Chroma Key (Green/Blue screen removal)
+    const drawSource: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement =
+      chromaV96.enabled ? renderChromaKeyedBufferV96(media, mw, mh, chromaV96) || media : media;
+
+    ctx.translate(W / 2 + cam.tx + kf.tx + extraTx, H / 2 + cam.ty + kf.ty);
     if (cam.rotRad) ctx.rotate(cam.rotRad);
     if (clip.rotation) ctx.rotate((clip.rotation * Math.PI) / 180);
     if (clip.flipX) ctx.scale(-1, 1);
@@ -522,7 +767,12 @@ export default function CinemaMontageStudio({
     const baseScale = clip.fitMode === "blur" ? Math.min(W / mw, H / mh) : Math.max(W / mw, H / mh);
     const dw = mw * baseScale;
     const dh = mh * baseScale;
-    ctx.drawImage(media, -dw / 2, -dh / 2, dw, dh);
+    // V96 Smart Crop Focal Point shift (keeps subject/face centered when cropping 16:9 -> 9:16)
+    const overflowX = Math.max(0, dw - W);
+    const overflowY = Math.max(0, dh - H);
+    const focalShiftX = -((focalPointV96.x - 50) / 50) * (overflowX / 2);
+    const focalShiftY = -((focalPointV96.y - 50) / 50) * (overflowY / 2);
+    ctx.drawImage(drawSource, -dw / 2 + focalShiftX, -dh / 2 + focalShiftY, dw, dh);
     ctx.restore();
   };
 
@@ -592,7 +842,8 @@ export default function CinemaMontageStudio({
               // ignore seek error
             }
           }
-          vid.playbackRate = clip.speed || 1;
+          const rampMultV96 = computeSpeedRampMultiplierV96(speedRampV96, cDur > 0 ? localT / cDur : 0);
+          vid.playbackRate = Math.max(0.25, Math.min(4, (clip.speed || 1) * rampMultV96));
           // During export, audio is mixed sample-accurately via WebAudio AudioBuffer so mute the DOM element!
           vid.muted = isExportPass ? true : clip.muted;
           if (!isExportPass) {
@@ -743,18 +994,41 @@ export default function CinemaMontageStudio({
       ctx.restore();
     }
 
-    // Kinetic Timed Captions
+    // V96 Explain & Privacy Overlays (Privacy Blur/Mosaic + Spotlight + Animated Callout)
+    drawExplainAndPrivacyOverlaysV96(ctx, W, H, t, explainV96);
+
+    // Kinetic Timed Captions (or V96 Word-by-Word Karaoke Highlight)
     for (let ci = 0; ci < captions.length; ci++) {
       const cap = captions[ci];
       if (t >= cap.startSec && t <= cap.endSec && cap.text.trim()) {
-        drawKineticMontageCaptionV64({
-          ctx,
-          W,
-          H,
-          barOffset,
-          timeSec: t,
-          cap,
-        });
+        if (karaokeEnabledV96) {
+          const yPct = cap.posY === "top" ? 22 : cap.posY === "center" ? 50 : 76;
+          drawKaraokeCaptionV96(
+            ctx,
+            W,
+            H,
+            barOffset,
+            t,
+            {
+              text: cap.text,
+              startSec: cap.startSec,
+              endSec: cap.endSec,
+              yPct,
+              fontSize: Math.round(42 * (cap.scale || 1)),
+              color: "#ffffff",
+            },
+            karaokeColorV96
+          );
+        } else {
+          drawKineticMontageCaptionV64({
+            ctx,
+            W,
+            H,
+            barOffset,
+            timeSec: t,
+            cap,
+          });
+        }
       }
     }
 
@@ -1740,6 +2014,40 @@ export default function CinemaMontageStudio({
                 >
                   ↩️ {isEn ? "Undo" : "تراجع"}
                 </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={redoStack.length === 0}
+                  className="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-black text-white disabled:opacity-30"
+                >
+                  ↪️ {isEn ? "Redo" : "إعادة"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleFreezeFrameV96}
+                  disabled={clips.length === 0}
+                  className="px-2 py-1 rounded-lg bg-sky-500/25 border border-sky-400/40 text-[10px] font-black text-sky-200 disabled:opacity-30"
+                  title={isEn ? "Freeze current frame (1.8s)" : "تجميد اللقطة الحالية (1.8 ثانية)"}
+                >
+                  ❄️ {isEn ? "Freeze" : "تجميد"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveDraftV96(false)}
+                  className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black text-emerald-200"
+                  title={draftSavedAtV96 ? `آخر حفظ ${draftSavedAtV96}` : "حفظ المسودة"}
+                >
+                  💾 {draftSavedAtV96 ? draftSavedAtV96 : isEn ? "Save" : "حفظ"}
+                </button>
+                {hasSavedDraftV96 && (
+                  <button
+                    type="button"
+                    onClick={handleRestoreDraftV96}
+                    className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-[10px] font-black text-amber-200"
+                  >
+                    📂 {isEn ? "Restore" : "استرجاع"}
+                  </button>
+                )}
                 <span className="text-[10px] font-mono text-amber-300 bg-black/60 px-2 py-1 rounded-lg border border-white/10">
                   {fmtTime(playheadSec)} / {fmtTime(totalDuration)}
                 </span>
@@ -2436,6 +2744,263 @@ export default function CinemaMontageStudio({
                       {vf.icon} {isEn ? vf.en : vf.ar}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* V96 ULTIMATE MASTER PRO — KEYFRAMES, SPEED RAMP, CHROMA KEY, FOCAL CROP, SPOTLIGHT/BLUR/CALLOUT, SRT KARAOKE */}
+              <div className="rounded-2xl bg-gradient-to-br from-emerald-950/60 via-slate-950/90 to-sky-950/60 border border-emerald-400/45 p-3 space-y-3 shadow-xl">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-[11px] font-black text-emerald-300">
+                    🚀 {isEn ? "V96 Ultimate Master Tools (Pro NLE Suite)" : "أدوات المونتاج الخارقة V96 (كروما • كي-فريم • سبيد رامب • سبوت لايت • SRT)"}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {hasSavedDraftV96 && (
+                      <button
+                        type="button"
+                        onClick={() => { clearMontageDraftV96(); setHasSavedDraftV96(false); setDraftSavedAtV96(""); }}
+                        className="text-[9px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 font-black"
+                      >
+                        🗑️ مسح المسودة
+                      </button>
+                    )}
+                    <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 font-black">
+                      V96 MASTER
+                    </span>
+                  </div>
+                </div>
+
+                {/* 1. Speed Ramp Curves */}
+                <div className="space-y-1">
+                  <div className="text-[10px] font-black text-amber-200">
+                    ⚡ {isEn ? "Cinema Speed Ramp Curve" : "منحنى السرعة السينمائي (Speed Ramp)"}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1">
+                    {SPEED_RAMP_OPTIONS_V96.map((sr) => (
+                      <button
+                        key={sr.id}
+                        type="button"
+                        onClick={() => setSpeedRampV96(sr.id)}
+                        className={`py-1.5 px-1.5 rounded-xl text-[9px] font-black border ${
+                          speedRampV96 === sr.id
+                            ? "bg-amber-400 text-slate-950 border-amber-300"
+                            : "bg-white/5 border-white/10 text-white/80"
+                        }`}
+                      >
+                        {sr.icon} {isEn ? sr.en : sr.ar}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 2. Smart Crop Focal Point */}
+                <div className="space-y-1 pt-1 border-t border-white/10">
+                  <div className="flex items-center justify-between text-[10px] font-black text-sky-200">
+                    <span>🎯 {isEn ? "Smart Crop Focal Point" : "نقطة التركيز والقص الذكي (لتحويل 16:9 إلى 9:16)"}</span>
+                    <span className="font-mono text-[9px] text-white/70">X:{focalPointV96.x}% Y:{focalPointV96.y}%</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {FOCAL_PRESETS_V96.map((fp) => (
+                      <button
+                        key={fp.labelEn}
+                        type="button"
+                        onClick={() => setFocalPointV96({ x: fp.x, y: fp.y })}
+                        className={`px-2 py-1 rounded-lg text-[9px] font-black border ${
+                          focalPointV96.x === fp.x && focalPointV96.y === fp.y
+                            ? "bg-sky-400 text-slate-950 border-sky-300"
+                            : "bg-white/5 border-white/10 text-white/80"
+                        }`}
+                      >
+                        {isEn ? fp.labelEn : fp.labelAr}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 3. Custom Keyframes */}
+                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black text-fuchsia-200">
+                      🎞️ {isEn ? "Custom Motion Keyframes" : "التحريك بالإطارات المفتاحية (Custom Keyframes)"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setKeyframeV96((k) => ({ ...k, enabled: !k.enabled }))}
+                      className={`px-2.5 py-0.5 rounded-lg text-[9px] font-black ${
+                        keyframeV96.enabled ? "bg-fuchsia-400 text-slate-950" : "bg-white/10 text-white/70"
+                      }`}
+                    >
+                      {keyframeV96.enabled ? "✅ مفعّل" : "تفعيل"}
+                    </button>
+                  </div>
+                  {keyframeV96.enabled && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-black/35 p-2 rounded-xl text-[9px] text-white/80">
+                      <label className="space-y-0.5">
+                        <span>زوم بداية ({keyframeV96.startScale.toFixed(2)}x)</span>
+                        <input type="range" min={0.7} max={1.8} step={0.02} value={keyframeV96.startScale} onChange={(e) => setKeyframeV96((k) => ({ ...k, startScale: Number(e.target.value) }))} className="w-full accent-fuchsia-400" />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span>زوم نهاية ({keyframeV96.endScale.toFixed(2)}x)</span>
+                        <input type="range" min={0.7} max={1.8} step={0.02} value={keyframeV96.endScale} onChange={(e) => setKeyframeV96((k) => ({ ...k, endScale: Number(e.target.value) }))} className="w-full accent-fuchsia-400" />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span>إزاحة أفقية ({keyframeV96.endX}%)</span>
+                        <input type="range" min={-30} max={30} step={1} value={keyframeV96.endX} onChange={(e) => setKeyframeV96((k) => ({ ...k, endX: Number(e.target.value) }))} className="w-full accent-fuchsia-400" />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span>نعومة الحركة</span>
+                        <select value={keyframeV96.easing} onChange={(e) => setKeyframeV96((k) => ({ ...k, easing: e.target.value as KeyframeConfigV96["easing"] }))} className="w-full rounded bg-slate-900 border border-white/15 px-1 py-0.5 text-[9px] text-white">
+                          <option value="easeInOut">ناعم سينمائي</option>
+                          <option value="easeOutBack">ارتداد خفيف</option>
+                          <option value="linear">خطي ثابت</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Live Chroma Key (Green/Blue Screen) */}
+                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black text-emerald-200">
+                      🟩 {isEn ? "Live Chroma Key (Green/Blue Screen)" : "إزالة الكروما لايف (خلفية خضراء أو زرقاء)"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setChromaV96((c) => ({ ...c, enabled: !c.enabled }))}
+                      className={`px-2.5 py-0.5 rounded-lg text-[9px] font-black ${
+                        chromaV96.enabled ? "bg-emerald-400 text-slate-950" : "bg-white/10 text-white/70"
+                      }`}
+                    >
+                      {chromaV96.enabled ? "✅ شغالة" : "تفعيل"}
+                    </button>
+                  </div>
+                  {chromaV96.enabled && (
+                    <div className="grid grid-cols-3 gap-2 bg-black/35 p-2 rounded-xl text-[9px] text-white/80">
+                      <div className="flex gap-1 items-center">
+                        <button type="button" onClick={() => setChromaV96((c) => ({ ...c, color: "green" }))} className={`flex-1 py-1 rounded font-black ${chromaV96.color === "green" ? "bg-emerald-500 text-black" : "bg-white/10"}`}>أخضر</button>
+                        <button type="button" onClick={() => setChromaV96((c) => ({ ...c, color: "blue" }))} className={`flex-1 py-1 rounded font-black ${chromaV96.color === "blue" ? "bg-blue-500 text-white" : "bg-white/10"}`}>أزرق</button>
+                      </div>
+                      <label className="space-y-0.5">
+                        <span>الحساسية ({chromaV96.tolerance})</span>
+                        <input type="range" min={20} max={110} value={chromaV96.tolerance} onChange={(e) => setChromaV96((c) => ({ ...c, tolerance: Number(e.target.value) }))} className="w-full accent-emerald-400" />
+                      </label>
+                      <label className="space-y-0.5">
+                        <span>تنعيم الحواف ({chromaV96.smoothness})</span>
+                        <input type="range" min={5} max={55} value={chromaV96.smoothness} onChange={(e) => setChromaV96((c) => ({ ...c, smoothness: Number(e.target.value) }))} className="w-full accent-emerald-400" />
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                {/* 5. Spotlight + Privacy Blur/Mosaic + Animated Callout Arrows */}
+                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                  <div className="text-[10px] font-black text-yellow-200">
+                    🔦 {isEn ? "Spotlight, Privacy Blur & Animated Callout" : "أدوات الشرح والخصوصية (سبوت لايت • تغبيش رقم/وجه • سهم متحرك)"}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setExplainV96((x) => ({ ...x, spotlightEnabled: !x.spotlightEnabled }))}
+                      className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                        explainV96.spotlightEnabled ? "bg-yellow-400 text-slate-950 border-yellow-300" : "bg-white/5 border-white/10 text-white/80"
+                      }`}
+                    >
+                      🔦 سبوت لايت
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExplainV96((x) => ({ ...x, blurEnabled: !x.blurEnabled }))}
+                      className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                        explainV96.blurEnabled ? "bg-rose-400 text-slate-950 border-rose-300" : "bg-white/5 border-white/10 text-white/80"
+                      }`}
+                    >
+                      🕵️ تغبيش خصوصية
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExplainV96((x) => ({ ...x, calloutEnabled: !x.calloutEnabled }))}
+                      className={`py-1.5 px-2 rounded-xl text-[9px] font-black border ${
+                        explainV96.calloutEnabled ? "bg-cyan-400 text-slate-950 border-cyan-300" : "bg-white/5 border-white/10 text-white/80"
+                      }`}
+                    >
+                      ↗️ سهم توضيحي
+                    </button>
+                  </div>
+                  {(explainV96.spotlightEnabled || explainV96.blurEnabled || explainV96.calloutEnabled) && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-black/35 p-2 rounded-xl text-[9px] text-white/80">
+                      {explainV96.spotlightEnabled && (
+                        <>
+                          <label><span>سبوت X ({explainV96.spotlightX}%)</span><input type="range" min={10} max={90} value={explainV96.spotlightX} onChange={(e) => setExplainV96((x) => ({ ...x, spotlightX: Number(e.target.value) }))} className="w-full accent-yellow-400" /></label>
+                          <label><span>سبوت Y ({explainV96.spotlightY}%)</span><input type="range" min={10} max={90} value={explainV96.spotlightY} onChange={(e) => setExplainV96((x) => ({ ...x, spotlightY: Number(e.target.value) }))} className="w-full accent-yellow-400" /></label>
+                          <label><span>حجم الدائرة ({explainV96.spotlightRadius}%)</span><input type="range" min={10} max={42} value={explainV96.spotlightRadius} onChange={(e) => setExplainV96((x) => ({ ...x, spotlightRadius: Number(e.target.value) }))} className="w-full accent-yellow-400" /></label>
+                        </>
+                      )}
+                      {explainV96.blurEnabled && (
+                        <>
+                          <label><span>تغبيش X ({explainV96.blurX}%)</span><input type="range" min={10} max={90} value={explainV96.blurX} onChange={(e) => setExplainV96((x) => ({ ...x, blurX: Number(e.target.value) }))} className="w-full accent-rose-400" /></label>
+                          <label><span>تغبيش Y ({explainV96.blurY}%)</span><input type="range" min={10} max={90} value={explainV96.blurY} onChange={(e) => setExplainV96((x) => ({ ...x, blurY: Number(e.target.value) }))} className="w-full accent-rose-400" /></label>
+                          <button type="button" onClick={() => setExplainV96((x) => ({ ...x, blurMode: x.blurMode === "mosaic" ? "blur" : "mosaic" }))} className="rounded bg-white/10 px-2 py-1 font-black">
+                            النمط: {explainV96.blurMode === "mosaic" ? "بيكسل Mosaic" : "ضبابي Blur"}
+                          </button>
+                        </>
+                      )}
+                      {explainV96.calloutEnabled && (
+                        <>
+                          <input value={explainV96.calloutText} onChange={(e) => setExplainV96((x) => ({ ...x, calloutText: e.target.value }))} placeholder="نص السهم التوضيحي" className="rounded bg-slate-900 border border-white/15 px-2 py-1 text-[10px] text-white" />
+                          <label><span>موضع X ({explainV96.calloutX}%)</span><input type="range" min={15} max={85} value={explainV96.calloutX} onChange={(e) => setExplainV96((x) => ({ ...x, calloutX: Number(e.target.value) }))} className="w-full accent-cyan-400" /></label>
+                          <div className="flex gap-1">
+                            {(["arrow", "circle", "box"] as const).map((st) => (
+                              <button key={st} type="button" onClick={() => setExplainV96((x) => ({ ...x, calloutStyle: st }))} className={`flex-1 rounded py-1 font-black ${explainV96.calloutStyle === st ? "bg-cyan-400 text-black" : "bg-white/10"}`}>
+                                {st === "arrow" ? "↗️" : st === "circle" ? "⭕" : "⬜"}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* 6. SRT Import/Export + Word-by-Word Karaoke Captions */}
+                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                  <div className="text-[10px] font-black text-lime-200">
+                    📝 {isEn ? "SRT Subtitles & Word-by-Word Karaoke Sync" : "الترجمة الاحترافية (استيراد/تصدير SRT + تظليل كاريوكي كلمة-بكلمة)"}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setKaraokeEnabledV96((v) => !v)}
+                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black border ${
+                        karaokeEnabledV96 ? "bg-lime-400 text-slate-950 border-lime-300" : "bg-white/5 border-white/15 text-white/80"
+                      }`}
+                    >
+                      {karaokeEnabledV96 ? "✅ كاريوكي كلمة-بكلمة مفعّل" : "🎤 تفعيل كاريوكي كلمة-بكلمة"}
+                    </button>
+                    {karaokeEnabledV96 && (
+                      <div className="flex items-center gap-1">
+                        {["#facc15", "#22d3ee", "#a3e635", "#fb7185"].map((col) => (
+                          <button
+                            key={col}
+                            type="button"
+                            onClick={() => setKaraokeColorV96(col)}
+                            style={{ backgroundColor: col }}
+                            className={`w-5 h-5 rounded-full border-2 ${karaokeColorV96 === col ? "border-white scale-110" : "border-transparent"}`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    <label className="px-2.5 py-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 text-[10px] font-black text-sky-200 cursor-pointer">
+                      📤 استيراد .SRT
+                      <input type="file" accept=".srt,.txt" onChange={handleImportSrtV96} className="hidden" />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleExportSrtV96}
+                      className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-[10px] font-black text-amber-200"
+                    >
+                      📥 تصدير .SRT
+                    </button>
+                  </div>
                 </div>
               </div>
 

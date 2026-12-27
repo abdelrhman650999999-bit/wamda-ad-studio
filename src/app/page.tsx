@@ -2,12 +2,31 @@
 import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 import QuickStartHubV58 from "../components/QuickStartHubV58";
+import WamdaProSuiteV100 from "../components/WamdaProSuiteV100";
+import {
+  WamdaBrandLogo,
+  IconSparkles,
+  IconLayers,
+  IconRadar,
+  IconFolderVault,
+  IconCrown,
+  IconFilm,
+  IconClapper,
+  IconPenBoard,
+  IconImageCover,
+  IconScript,
+  IconTvPlay,
+  IconBolt,
+  IconCube3D,
+  IconPalette,
+  IconPortrait,
+} from "../components/WamdaIcons";
 
 const StudioLazyFallback = () => (
-  <div className="rounded-3xl bg-slate-900/80 border border-fuchsia-500/25 p-8 text-center animate-pulse my-4">
-    <div className="text-2xl mb-2">⚡</div>
-    <div className="text-sm font-black text-white">جاري تجهيز الاستوديو بأقصى سرعة...</div>
-    <div className="text-[11px] text-slate-400 mt-1">V89 Turbo Lazy Loader</div>
+  <div className="rounded-3xl bg-white/[0.03] border border-white/[0.08] p-8 text-center animate-pulse my-4 flex flex-col items-center justify-center gap-2">
+    <WamdaBrandLogo className="w-10 h-10 opacity-85" />
+    <div className="text-sm font-black text-white">جاري تجهيز الاستوديو...</div>
+    <div className="text-[11px] text-white/45">Wamda Studio PRO</div>
   </div>
 );
 
@@ -436,6 +455,27 @@ export default function Home() {
   // Main Studio state
   const [productName, setProductName] = useState("تطبيق أكاديمية الاستماع الأمريكي");
   const [offer, setOffer] = useState("خصم 50% — اشتراك Pro بـ 100 بدلاً من 200");
+  const [studioTheme, setStudioTheme] = useState<"gold" | "violet" | "emerald" | "minimal">("gold");
+  const cycleStudioTheme = () => {
+    const order: Array<"gold" | "violet" | "emerald" | "minimal"> = ["gold", "violet", "emerald", "minimal"];
+    const next = order[(order.indexOf(studioTheme) + 1) % order.length];
+    setStudioTheme(next);
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.theme = next;
+    }
+    try {
+      localStorage.setItem("wamda_theme_v100", next);
+    } catch {}
+  };
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("wamda_theme_v100") as "gold" | "violet" | "emerald" | "minimal" | null;
+      if (saved && ["gold", "violet", "emerald", "minimal"].includes(saved)) {
+        setStudioTheme(saved);
+        document.documentElement.dataset.theme = saved;
+      }
+    } catch {}
+  }, []);
   const [productLink, setProductLink] = useState(
     "https://com-americanlistening-pro.en.uptodown.com/android"
   );
@@ -4570,11 +4610,12 @@ ${tags}`;
 
   return (
     <main dir={isEn ? "ltr" : "rtl"} className="min-h-screen text-white font-sans pb-28">
-      {/* V22 WORLD-CLASS OBSIDIAN GLASS HEADER */}
-      <header className="sticky top-0 z-30 backdrop-blur-2xl bg-[#05040b]/82 border-b border-white/[0.09] shadow-[0_10px_30px_-15px_rgba(0,0,0,0.8)]">
+      {/* V100 FLAGSHIP OBSIDIAN GLASS HEADER */}
+      <header className="sticky top-0 z-30 backdrop-blur-2xl bg-[#05060a]/85 border-b border-white/[0.08] shadow-[0_12px_36px_-16px_rgba(0,0,0,0.9)]">
         <div className="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
               onClick={() => {
                 const next = logoTaps + 1;
                 if (next >= 5) {
@@ -4585,25 +4626,26 @@ ${tags}`;
                   setLogoTaps(next);
                 }
               }}
-              className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-500 flex items-center justify-center text-lg font-black shadow-lg shadow-purple-600/35 ring-1 ring-white/25 select-none cursor-pointer active:scale-95 transition"
+              className="shrink-0 select-none cursor-pointer active:scale-95 transition"
+              aria-label="Wamda Studio"
             >
-              ✦
-            </div>
-            <div>
+              <WamdaBrandLogo className="w-10 h-10 drop-shadow-[0_6px_18px_rgba(245,158,11,0.3)]" />
+            </button>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="font-extrabold text-[15px] tracking-tight bg-gradient-to-r from-white via-white to-purple-200 bg-clip-text text-transparent">
+                <h1 className="font-black text-[15px] tracking-tight text-white truncate">
                   {isEn ? "Wamda Studio" : "ومضة ستوديو"}
                 </h1>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gradient-to-r from-amber-300 to-yellow-400 text-black font-black shadow-sm">
+                <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gradient-to-r from-amber-300 to-amber-500 text-slate-950 font-black tracking-wide">
                   PRO
                 </span>
               </div>
-              <p className="text-[10.5px] text-white/55 mt-0.5">
+              <p className="text-[10.5px] text-white/55 mt-0.5 truncate">
                 {activePlan && isPro
                   ? activePlan.remaining === null
                     ? isEn
-                      ? "Lifetime VIP 👑"
-                      : `${activePlan.name} 👑`
+                      ? "Lifetime VIP"
+                      : `${activePlan.name}`
                     : isEn
                     ? `${activePlan.remaining} campaigns left`
                     : `${activePlan.name} • متبقي ${activePlan.remaining} حملة${
@@ -4621,13 +4663,22 @@ ${tags}`;
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={cycleStudioTheme}
+              title={isEn ? "Switch Studio Theme" : "تغيير ثيم الألوان"}
+              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-amber-300 flex items-center justify-center active:scale-95 transition"
+            >
+              <IconPalette className="w-4 h-4" />
+            </button>
+
             <div className="flex bg-white/[0.06] p-0.5 rounded-full border border-white/10">
               <button
                 type="button"
                 onClick={() => switchAppLang("ar")}
                 className={`px-2 py-1 rounded-full text-[10px] font-extrabold transition ${
-                  !isEn ? "bg-purple-600 text-white shadow" : "text-white/55 hover:text-white"
+                  !isEn ? "bg-white text-slate-950 shadow" : "text-white/55 hover:text-white"
                 }`}
               >
                 AR
@@ -4636,7 +4687,7 @@ ${tags}`;
                 type="button"
                 onClick={() => switchAppLang("en")}
                 className={`px-2 py-1 rounded-full text-[10px] font-extrabold transition ${
-                  isEn ? "bg-cyan-400 text-black shadow" : "text-white/55 hover:text-white"
+                  isEn ? "bg-white text-slate-950 shadow" : "text-white/55 hover:text-white"
                 }`}
               >
                 EN
@@ -4647,13 +4698,15 @@ ${tags}`;
               <button
                 type="button"
                 onClick={() => setTab("pricing")}
-                className="px-2.5 py-1.5 rounded-full bg-white text-black text-[10.5px] font-extrabold shadow-sm active:scale-95 transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 text-slate-950 text-[10.5px] font-black shadow-sm active:scale-95 transition"
               >
-                {isEn ? "Pro 👑" : "ترقية 👑"}
+                <IconCrown className="w-3.5 h-3.5" />
+                <span>{isEn ? "PRO" : "ترقية"}</span>
               </button>
             ) : (
-              <span className="text-[10px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/25">
-                {isEn ? "VIP ✓" : "مفعّل ✓"}
+              <span className="inline-flex items-center gap-1 text-[10px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/25">
+                <IconCrown className="w-3 h-3" />
+                <span>{isEn ? "VIP" : "مفعّل"}</span>
               </span>
             )}
           </div>
@@ -4770,125 +4823,61 @@ ${tags}`;
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
         <section className="max-w-xl mx-auto p-4 space-y-4">
-          {/* V37 AI VIDEO COVER & TITLE + YOUTUBE SCRIPT-TO-MOTION + FULL PRO LAB HUB */}
-          <div className="p-1.5 rounded-2xl bg-white/[0.05] border border-white/15 space-y-1.5">
+          {/* V100 FLAGSHIP PRO LAB STUDIO SWITCHER (UNIFIED OBSIDIAN + SVG ICONS) */}
+          <div className="p-2 rounded-3xl bg-white/[0.03] border border-white/[0.09] space-y-2 shadow-[0_16px_44px_-22px_rgba(0,0,0,0.9)]">
             <button
               type="button"
               onClick={() => setPhotoStudioTab("autopilot")}
-              className={`w-full py-2.5 px-3 rounded-xl text-xs font-black transition active:scale-[0.98] ${
+              className={`w-full py-3 px-3.5 rounded-2xl text-xs font-black flex items-center justify-between gap-2 transition active:scale-[0.98] ${
                 photoStudioTab === "autopilot"
-                  ? "bg-gradient-to-r from-violet-600 via-fuchsia-600 to-amber-500 text-white shadow-xl"
-                  : "bg-gradient-to-r from-violet-950/70 to-amber-950/50 border border-violet-400/30 text-violet-100 hover:text-white"
+                  ? "bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 shadow-lg"
+                  : "bg-white/[0.04] border border-white/[0.08] text-white hover:bg-white/[0.07]"
               }`}
             >
-              {isEn
-                ? "🚀 1-Click Episode Factory • Brand Brain & Projects"
-                : "🚀 مصنع الحلقات بضغطة واحدة • ذاكرة القناة ومشاريعي"}
+              <span className="inline-flex items-center gap-2">
+                <IconClapper className="w-4 h-4" />
+                <span>
+                  {isEn
+                    ? "1-Click Episode Factory • Brand Brain"
+                    : "مصنع الحلقات بضغطة واحدة • ذاكرة القناة ومشاريعي"}
+                </span>
+              </span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${photoStudioTab === "autopilot" ? "bg-slate-950/15 text-slate-950" : "bg-amber-400/15 text-amber-300"}`}>
+                PRO
+              </span>
             </button>
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                onClick={() => setPhotoStudioTab("whiteboard")}
-                className={`py-2.5 px-1.5 rounded-xl text-[11px] font-black transition active:scale-[0.98] ${
-                  photoStudioTab === "whiteboard"
-                    ? "bg-gradient-to-r from-amber-500 via-orange-500 to-sky-500 text-white shadow-lg"
-                    : "bg-white/[0.04] text-white/75 hover:text-white"
-                }`}
-              >
-                {isEn ? "🖍️ Whiteboard" : "🖍️ أنيميشن بورد"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPhotoStudioTab("videocover")}
-                className={`py-2.5 px-2 rounded-xl text-[11px] font-black transition active:scale-[0.98] ${
-                  photoStudioTab === "videocover"
-                    ? "bg-gradient-to-r from-red-500 via-rose-500 to-blue-600 text-white shadow-lg"
-                    : "bg-white/[0.04] text-white/75 hover:text-white"
-                }`}
-              >
-                {isEn ? "🖼️ Video Cover + Title" : "🖼️ غلاف + عنوان فيديو"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPhotoStudioTab("scriptmotion")}
-                className={`py-2.5 px-2 rounded-xl text-[11px] font-black transition active:scale-[0.98] ${
-                  photoStudioTab === "scriptmotion"
-                    ? "bg-gradient-to-r from-sky-500 via-indigo-500 to-amber-500 text-white shadow-lg"
-                    : "bg-white/[0.04] text-white/75 hover:text-white"
-                }`}
-              >
-                {isEn ? "📜 Script → Motion" : "📜 اسكربت → موشن"}
-              </button>
-            </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setPhotoStudioTab("longvideo")}
-              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
-                photoStudioTab === "longvideo"
-                  ? "bg-gradient-to-r from-blue-500 via-indigo-500 to-rose-500 text-white shadow-lg"
-                  : "text-white/70 hover:text-white"
-              }`}
-            >
-              {isEn ? "📺 Long Video" : "📺 فيديو طويل"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPhotoStudioTab("titan")}
-              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
-                photoStudioTab === "titan"
-                  ? "bg-gradient-to-r from-fuchsia-500 via-purple-500 to-indigo-500 text-white shadow-lg"
-                  : "text-white/70 hover:text-white"
-              }`}
-            >
-              {isEn ? "⚡ 4-in-1 Pro" : "⚡ أدوات خارقة"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPhotoStudioTab("montage")}
-              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
-                photoStudioTab === "montage"
-                  ? "bg-gradient-to-r from-rose-500 via-amber-500 to-orange-500 text-white shadow-lg"
-                  : "text-white/70 hover:text-white"
-              }`}
-            >
-              {isEn ? "🎞️ Montage" : "🎞️ مونتاج"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPhotoStudioTab("motion")}
-              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
-                photoStudioTab === "motion"
-                  ? "bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-500 text-white shadow-lg"
-                  : "text-white/70 hover:text-white"
-              }`}
-            >
-              {isEn ? "🎬 Motion" : "🎬 موشن"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPhotoStudioTab("portrait")}
-              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
-                photoStudioTab === "portrait"
-                  ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-black shadow-lg"
-                  : "text-white/70 hover:text-white"
-              }`}
-            >
-              {isEn ? "👑 Portrait" : "👑 صور فخمة"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPhotoStudioTab("product")}
-              className={`py-2 px-1.5 rounded-xl text-[11px] font-black transition active:scale-95 ${
-                photoStudioTab === "product"
-                  ? "bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-lg"
-                  : "text-white/70 hover:text-white"
-              }`}
-            >
-              {isEn ? "🛍️ 3D Studio" : "🛍️ منتجات 3D"}
-            </button>
-          </div>
 
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { id: "montage", ar: "المونتاج", en: "Montage", Icon: IconFilm },
+                { id: "motion", ar: "موشن جرافيك", en: "Motion", Icon: IconClapper },
+                { id: "whiteboard", ar: "أنيميشن بورد", en: "Whiteboard", Icon: IconPenBoard },
+                { id: "videocover", ar: "غلاف وعنوان", en: "Cover + Title", Icon: IconImageCover },
+                { id: "scriptmotion", ar: "اسكربت ← موشن", en: "Script → Motion", Icon: IconScript },
+                { id: "longvideo", ar: "فيديو طويل", en: "Long Video", Icon: IconTvPlay },
+                { id: "titan", ar: "أدوات خارقة", en: "4-in-1 Pro", Icon: IconBolt },
+                { id: "portrait", ar: "صور فخمة", en: "Portrait", Icon: IconPortrait },
+                { id: "product", ar: "منتجات 3D", en: "3D Studio", Icon: IconCube3D },
+              ].map((st) => {
+                const active = photoStudioTab === st.id;
+                const IconComp = st.Icon;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setPhotoStudioTab(st.id as typeof photoStudioTab)}
+                    className={`py-2.5 px-2 rounded-2xl text-[11px] font-bold flex flex-col items-center justify-center gap-1.5 border transition active:scale-95 ${
+                      active
+                        ? "bg-white text-slate-950 border-white shadow-md"
+                        : "bg-white/[0.025] border-white/[0.06] text-white/70 hover:text-white hover:bg-white/[0.05]"
+                    }`}
+                  >
+                    <IconComp className={`w-4 h-4 ${active ? "text-slate-950" : "text-amber-300/90"}`} />
+                    <span className="truncate max-w-full">{isEn ? st.en : st.ar}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <QuickStartHubV58
@@ -5533,6 +5522,16 @@ ${tags}`;
       {/* TAB 1: MAIN AD STUDIO */}
       {tab === "studio" && (
         <section className="max-w-xl mx-auto p-4 space-y-5">
+          <WamdaProSuiteV100
+            isEn={isEn}
+            isPro={isPro}
+            onApplyTemplate={(prod, off) => {
+              setProductName(prod);
+              setOffer(off);
+            }}
+            onOpenPricing={() => setTab("pricing")}
+          />
+
           {/* V15 VIRAL GROWTH & TRUST BAR */}
           <div className="rounded-2xl bg-gradient-to-r from-purple-900/40 via-fuchsia-900/30 to-indigo-900/40 border border-purple-400/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div className="text-[11px] leading-snug">
@@ -8135,30 +8134,31 @@ ${tags}`;
         </section>
       )}
 
-      {/* NATIVE-STYLE FLOATING LUXURY BOTTOM NAVIGATION BAR */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-[#06040e]/88 border-t border-white/[0.11] shadow-[0_-10px_35px_-12px_rgba(0,0,0,0.9)] px-2 py-2">
+      {/* V100 NATIVE APP-STORE FLOATING BOTTOM DOCK */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 backdrop-blur-2xl bg-[#05060a]/92 border-t border-white/[0.09] shadow-[0_-12px_36px_-12px_rgba(0,0,0,0.95)] px-2.5 py-2">
         <div className="max-w-xl mx-auto grid grid-cols-5 gap-1">
           {[
-            { id: "studio", icon: "⚡", label: isEn ? "Studio" : "الاستوديو" },
-            { id: "photoshoot", icon: "🚀", label: isEn ? "Pro Lab" : "أدوات PRO" },
-            { id: "cracker", icon: "🕵️", label: isEn ? "Spy" : "المنافسين" },
-            { id: "vault", icon: "📊", label: isEn ? `Vault (${vault.length})` : `حملاتي (${vault.length})` },
-            { id: "pricing", icon: "👑", label: isEn ? "Plans" : "الباقات" },
+            { id: "studio", Icon: IconSparkles, label: isEn ? "Studio" : "الاستوديو" },
+            { id: "photoshoot", Icon: IconLayers, label: isEn ? "Pro Lab" : "أدوات PRO" },
+            { id: "cracker", Icon: IconRadar, label: isEn ? "Spy" : "المنافسين" },
+            { id: "vault", Icon: IconFolderVault, label: isEn ? `Vault (${vault.length})` : `حملاتي (${vault.length})` },
+            { id: "pricing", Icon: IconCrown, label: isEn ? "Plans" : "الباقات" },
           ].map((item) => {
             const active = tab === item.id;
+            const IconComp = item.Icon;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id as TabKey)}
-                className={`py-1.5 px-1 rounded-2xl flex flex-col items-center justify-center gap-0.5 transition active:scale-95 ${
+                className={`relative py-2 px-1 rounded-2xl flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
                   active
-                    ? "bg-purple-600/25 text-purple-200 border border-purple-400/40"
-                    : "text-white/55 hover:text-white/80"
+                    ? "bg-white/[0.09] text-amber-300 border border-amber-400/30 shadow-inner"
+                    : "text-white/50 hover:text-white/85 border border-transparent"
                 }`}
               >
-                <span className="text-base leading-none">{item.icon}</span>
-                <span className="text-[10px] font-bold truncate max-w-full">{item.label}</span>
+                <IconComp className="w-[18px] h-[18px]" />
+                <span className="text-[10px] font-bold truncate max-w-full leading-none">{item.label}</span>
               </button>
             );
           })}

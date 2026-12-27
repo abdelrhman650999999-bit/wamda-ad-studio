@@ -16,9 +16,9 @@ const amiri = Amiri({
 });
 
 export const metadata: Metadata = {
-  title: "ومضة ستوديو PRO — استوديو الأنيميشن السينمائي والقرآن والإعلانات",
+  title: "ومضة ستوديو PRO — استوديو الإعلانات والمونتاج وصناعة المحتوى",
   description:
-    "استوديو صناعة المحتوى الذكي V90: أنيميشن سينمائي 3D بالذكاء الاصطناعي، فيديوهات القرآن الكريم، ومونتاج وإعلانات احترافية بدون موسيقى.",
+    "ومضة ستوديو PRO: منصة صناعة الإعلانات الاحترافية، المونتاج السينمائي، فيديوهات القرآن الكريم، وأدوات النمو والمبيعات — بدون موسيقى.",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#070510",
+  themeColor: "#05060a",
   width: "device-width",
   initialScale: 1,
 };
@@ -47,7 +47,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl" className={`${cairo.variable} ${amiri.variable}`}>
-      <body className="font-cairo antialiased min-h-screen bg-[#070510] text-white">
+      <body className="font-cairo antialiased min-h-screen bg-[#05060a] text-white">
         {children}
         <Script id="wamda-sw-register" strategy="afterInteractive">
           {`if ("serviceWorker" in navigator) { window.addEventListener("load", function() { navigator.serviceWorker.register("/sw.js").catch(function() {}); }); }`}

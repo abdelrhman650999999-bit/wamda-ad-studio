@@ -1,0 +1,28 @@
+name: Deploy V100 Patch
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract V100 Patch
+        run: |
+          ZIP=$(ls wamda-v100-flagship-patch*.zip 2>/dev/null | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "No patch zip found, skipping."
+            exit 0
+          fi
+          unzip -o "$ZIP"
+          rm -f "$ZIP"
+          rm -f src/components/HeroFaceSceneStudioV98.tsx src/components/ScriptToMovieFactoryV99.tsx
+          rm -rf src/app/api/face-scene-v98 src/app/api/script-to-movie-v99
+          git config [invalid URL] "abdelrhman650999999-bit"
+          git config [invalid URL] "abdelrhman650999999@gmail.com"
+          git add -A
+          git commit -m "Upgrade Wamda Ad Studio to V100 Flagship Pro"
+          git push

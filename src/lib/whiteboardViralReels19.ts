@@ -1,0 +1,675 @@
+// Wamda Viral Reels Studio 19.0 — Exact Viral Polaroid + Checklist + Mascot + Karaoke Renderer
+// Matches the exact visual look of wamda-whiteboard (8).mp4 at 60fps in both 9:16 & 16:9!
+// Pure Human Voiceover ONLY — ZERO Music, ZERO Synthetic Pen SFX.
+
+import { WbProject50, WbScene50 } from "./whiteboardEngine50";
+import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
+
+const SCENE_THEMES = [
+  { accent: "#ef4444", soft: "rgba(239,68,68,0.16)", bubble: "فكرة عبقرية 💡", bubbleEn: "Smart Idea 💡" },
+  { accent: "#2563eb", soft: "rgba(37,99,235,0.16)", bubble: "انتبه هنا ⚡", bubbleEn: "Key Insight ⚡" },
+  { accent: "#10b981", soft: "rgba(16,185,129,0.16)", bubble: "خطوة عملية ✅", bubbleEn: "Action Step ✅" },
+  { accent: "#4f46e5", soft: "rgba(79,70,229,0.16)", bubble: "سؤال ذكي 🤔", bubbleEn: "Think About It 🤔" },
+];
+
+function rr(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.rect(x, y, w, h);
+  }
+}
+
+function easeOutCubic(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return 1 - Math.pow(1 - c, 3);
+}
+
+function extractChecklistBullets(scene: WbScene50): string[] {
+  const raw = (scene.subtitle || "").trim();
+  if (!raw) return [];
+  let parts = raw
+    .split(/[\n.!؟?؛]+|(?:\s*[،,]\s*)/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 3);
+  if (parts.length === 1) {
+    const words = parts[0].split(/\s+/).filter(Boolean);
+    if (words.length >= 10) {
+      const mid = Math.ceil(words.length / 2);
+      parts = [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
+    }
+  }
+  return parts.slice(0, 3).map((p) => {
+    const ws = p.split(/\s+/);
+    return ws.length > 7 ? ws.slice(0, 7).join(" ") + "…" : p;
+  });
+}
+
+function drawMascotPresenter(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  scale: number,
+  accent: string,
+  bubbleText: string,
+  phase: number
+) {
+  const bob = Math.sin(phase * 14) * 3.5 * scale;
+  ctx.save();
+  ctx.translate(cx, cy + bob);
+
+  // Speech bubble above mascot head
+  ctx.save();
+  ctx.font = `900 ${Math.round(13 * scale)}px Cairo, sans-serif`;
+  const bw = Math.max(88 * scale, ctx.measureText(bubbleText).width + 24 * scale);
+  const bh = 28 * scale;
+  const bx = -bw / 2;
+  const by = -96 * scale;
+  ctx.shadowColor = "rgba(15,23,42,0.22)";
+  ctx.shadowBlur = 10 * scale;
+  ctx.fillStyle = "#0f172a";
+  rr(ctx, bx, by, bw, bh, 14 * scale);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-6 * scale, by + bh);
+  ctx.lineTo(0, by + bh + 7 * scale);
+  ctx.lineTo(6 * scale, by + bh);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.fillStyle = "#fde047";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(bubbleText, 0, by + bh / 2 + 0.5);
+  ctx.restore();
+
+  // Body (dark blazer + bright collar)
+  ctx.fillStyle = "#1e293b";
+  rr(ctx, -26 * scale, -18 * scale, 52 * scale, 48 * scale, 16 * scale);
+  ctx.fill();
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.moveTo(-10 * scale, -18 * scale);
+  ctx.lineTo(10 * scale, -18 * scale);
+  ctx.lineTo(0, 2 * scale);
+  ctx.closePath();
+  ctx.fill();
+
+  // Waving arms
+  const wave = Math.sin(phase * 18) * 0.22;
+  ctx.save();
+  ctx.translate(-26 * scale, -8 * scale);
+  ctx.rotate(-0.5 + wave);
+  ctx.fillStyle = "#1e293b";
+  rr(ctx, -18 * scale, -6 * scale, 22 * scale, 12 * scale, 6 * scale);
+  ctx.fill();
+  ctx.fillStyle = "#fdba74";
+  ctx.beginPath();
+  ctx.arc(-20 * scale, 0, 6.5 * scale, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(26 * scale, -8 * scale);
+  ctx.rotate(0.45 - wave * 0.6);
+  ctx.fillStyle = "#1e293b";
+  rr(ctx, -4 * scale, -6 * scale, 22 * scale, 12 * scale, 6 * scale);
+  ctx.fill();
+  ctx.fillStyle = "#fdba74";
+  ctx.beginPath();
+  ctx.arc(20 * scale, 0, 6.5 * scale, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Head
+  ctx.fillStyle = "#fed7aa";
+  ctx.beginPath();
+  ctx.arc(0, -36 * scale, 22 * scale, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hair cap
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.arc(0, -40 * scale, 22 * scale, Math.PI, Math.PI * 2);
+  ctx.fill();
+
+  // Eyes & smile
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.arc(-7 * scale, -37 * scale, 2.7 * scale, 0, Math.PI * 2);
+  ctx.arc(7 * scale, -37 * scale, 2.7 * scale, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#9a3412";
+  ctx.lineWidth = 2.2 * scale;
+  ctx.beginPath();
+  ctx.arc(0, -31 * scale, 7 * scale, 0.2, Math.PI - 0.2);
+  ctx.stroke();
+
+  // Legs
+  ctx.fillStyle = "#0f172a";
+  rr(ctx, -16 * scale, 28 * scale, 11 * scale, 22 * scale, 5 * scale);
+  ctx.fill();
+  rr(ctx, 5 * scale, 28 * scale, 11 * scale, 22 * scale, 5 * scale);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawAvatarBadgeRing(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  accent: string,
+  progress: number
+) {
+  ctx.save();
+  // Outer white card glow
+  ctx.shadowColor = "rgba(15,23,42,0.18)";
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+
+  // Inner colored circle
+  ctx.fillStyle = accent;
+  ctx.globalAlpha = 0.16;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Mini clean portrait bust
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(cx, cy + r * 0.42, r * 0.48, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fed7aa";
+  ctx.beginPath();
+  ctx.arc(cx, cy - r * 0.08, r * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#1e293b";
+  ctx.beginPath();
+  ctx.arc(cx, cy - r * 0.14, r * 0.28, Math.PI, Math.PI * 2);
+  ctx.fill();
+
+  // Animated progress ring
+  ctx.strokeStyle = "rgba(15,23,42,0.1)";
+  ctx.lineWidth = Math.max(4, r * 0.11);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = accent;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, progress));
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawKaraokeSubtitlePill(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  fullText: string,
+  progress: number,
+  accent: string
+) {
+  const words = fullText.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return;
+
+  // Weighted active word index matching natural Arabic speech length
+  const weights = words.map((wd) => Math.max(2, wd.length + 1.4) + (/[،,.!؟?]/.test(wd) ? 3.2 : 0));
+  const totalW = weights.reduce((a, b) => a + b, 0);
+  const targetW = totalW * Math.min(0.999, Math.max(0, progress));
+  let acc = 0;
+  let activeIdx = 0;
+  for (let i = 0; i < weights.length; i++) {
+    acc += weights[i];
+    activeIdx = i;
+    if (acc >= targetW) break;
+  }
+
+  const chunkSize = 4;
+  const startIdx = Math.floor(activeIdx / chunkSize) * chunkSize;
+  const chunk = words.slice(startIdx, startIdx + chunkSize);
+  const localActive = activeIdx - startIdx;
+  const isArabic = /[\u0600-\u06FF]/.test(fullText);
+
+  const fontSize = Math.round(Math.min(w, h) * 0.044);
+  ctx.save();
+  ctx.font = `900 ${fontSize}px Cairo, sans-serif`;
+  const gap = Math.round(fontSize * 0.52);
+  const wordWidths = chunk.map((wd) => ctx.measureText(wd).width);
+  const contentW = wordWidths.reduce((a, b) => a + b, 0) + gap * Math.max(0, chunk.length - 1);
+  const padX = Math.round(fontSize * 0.9);
+  const pillW = Math.min(w * 0.92, contentW + padX * 2);
+  const pillH = Math.round(fontSize * 1.95);
+  const pillX = w / 2 - pillW / 2;
+  const pillY = h - Math.round(h * 0.088) - pillH / 2;
+
+  // Dark sleek caption pill
+  ctx.shadowColor = "rgba(0,0,0,0.28)";
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 6;
+  ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+  rr(ctx, pillX, pillY, pillW, pillH, Math.round(pillH * 0.42));
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+
+  // Draw each word discretely (RTL order for Arabic -> zero overlap, crisp active pill!)
+  const ordered = isArabic ? [...chunk].reverse() : chunk;
+  const orderedWidths = isArabic ? [...wordWidths].reverse() : wordWidths;
+  const activePos = isArabic ? chunk.length - 1 - localActive : localActive;
+
+  let cursorX = w / 2 - contentW / 2;
+  const textMidY = pillY + pillH / 2 + 1;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+
+  for (let i = 0; i < ordered.length; i++) {
+    const ww = orderedWidths[i];
+    if (i === activePos) {
+      const hpX = 8;
+      ctx.fillStyle = accent;
+      rr(ctx, cursorX - hpX, pillY + Math.round(pillH * 0.16), ww + hpX * 2, Math.round(pillH * 0.68), 10);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+    } else {
+      ctx.fillStyle = "rgba(255,255,255,0.88)";
+    }
+    ctx.fillText(ordered[i], cursorX, textMidY);
+    cursorX += ww + gap;
+  }
+  ctx.restore();
+}
+
+export function renderViralReelsFrame19(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  project: WbProject50,
+  sceneIdx: number,
+  rawProgress: number,
+  sketchImgCache: Map<string, HTMLImageElement>
+): void {
+  const scene = project.scenes[sceneIdx];
+  if (!scene) return;
+
+  const isPortrait = h > w;
+  const theme = SCENE_THEMES[sceneIdx % SCENE_THEMES.length];
+  const isDark = project.surface === "chalkboard" || project.surface === "blueprint";
+  const bg = project.surface === "chalkboard" ? "#0f172a" : project.surface === "kraft" ? "#f5ebd6" : "#f3f5f8";
+  const ink = isDark ? "#f8fafc" : "#0f172a";
+  const gridCol = isDark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.055)";
+  const p = Math.max(0, Math.min(1, rawProgress));
+  const sceneDurSec = Math.max(2, scene.durationSec || 4);
+  const drawFrac = Math.min(0.32, 2.5 / sceneDurSec);
+  const drawPhase = easeOutCubic(Math.min(1, p / Math.max(0.1, drawFrac)));
+
+  // 1. Clean grid whiteboard background + soft vignette
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = gridCol;
+  ctx.lineWidth = 1;
+  const step = Math.round(Math.min(w, h) / 14);
+  for (let x = 0; x < w; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y < h; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  const vig = ctx.createRadialGradient(w * 0.5, h * 0.44, Math.min(w, h) * 0.22, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+  vig.addColorStop(0, "rgba(255,255,255,0)");
+  vig.addColorStop(1, isDark ? "rgba(0,0,0,0.3)" : "rgba(15,23,42,0.09)");
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2. Top Segmented Progress Bars + Header Bar (@Handle | Mini Waveform | Scene Pill)
+  const n = Math.max(1, project.scenes.length);
+  const padX = Math.round(w * 0.045);
+  const segGap = Math.max(4, Math.round(w * 0.012));
+  const segW = (w - padX * 2 - segGap * (n - 1)) / n;
+  const barY = Math.round(h * 0.02);
+  const barH = Math.max(4, Math.round(Math.min(w, h) * 0.008));
+
+  for (let i = 0; i < n; i++) {
+    const bx = padX + i * (segW + segGap);
+    ctx.fillStyle = isDark ? "rgba(255,255,255,0.2)" : "rgba(15,23,42,0.14)";
+    rr(ctx, bx, barY, segW, barH, 99);
+    ctx.fill();
+    const fill = i < sceneIdx ? 1 : i === sceneIdx ? p : 0;
+    if (fill > 0) {
+      ctx.fillStyle = SCENE_THEMES[i % SCENE_THEMES.length].accent;
+      rr(ctx, bx, barY, Math.max(barH, segW * fill), barH, 99);
+      ctx.fill();
+    }
+  }
+
+  // Handle & counter left
+  const hdrY = Math.round(h * 0.056);
+  ctx.save();
+  ctx.font = `900 ${Math.round(Math.min(w, h) * 0.026)}px Cairo, sans-serif`;
+  ctx.fillStyle = isDark ? "rgba(255,255,255,0.85)" : "#1e293b";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(project.brandTag || "@WamdaWai", padX, hdrY);
+
+  // Mini animated waveform top-center
+  const bars = 13;
+  const bw = Math.max(2.5, Math.round(w * 0.0055));
+  const bgap = Math.max(2.5, Math.round(w * 0.005));
+  const tw = bars * bw + (bars - 1) * bgap;
+  const wx = w / 2 - tw / 2;
+  ctx.fillStyle = theme.accent;
+  for (let b = 0; b < bars; b++) {
+    const dc = 1 - Math.abs(b - (bars - 1) / 2) / ((bars - 1) / 2);
+    const wave = 0.3 + 0.7 * Math.abs(Math.sin(p * 26 + b * 0.9));
+    const bh = Math.max(3, Math.round(dc * wave * Math.min(w, h) * 0.032));
+    ctx.globalAlpha = 0.35 + dc * 0.65;
+    rr(ctx, wx + b * (bw + bgap), hdrY - bh / 2, bw, bh, 99);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Scene title pill top-right
+  const shortTitle = (scene.title || "").split(/\s+/).slice(0, 4).join(" ");
+  const pillLabel = `${String(sceneIdx + 1).padStart(2, "0")}/${String(n).padStart(2, "0")} • ${shortTitle}`;
+  ctx.font = `800 ${Math.round(Math.min(w, h) * 0.021)}px Cairo, sans-serif`;
+  const tpW = Math.min(w * 0.44, ctx.measureText(pillLabel).width + 22);
+  const tpH = Math.round(Math.min(w, h) * 0.05);
+  ctx.shadowColor = "rgba(15,23,42,0.08)";
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = isDark ? "rgba(30,41,59,0.92)" : "#ffffff";
+  rr(ctx, w - padX - tpW, hdrY - tpH / 2, tpW, tpH, 12);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.fillStyle = isDark ? "#f8fafc" : "#0f172a";
+  ctx.textAlign = "right";
+  ctx.fillText(pillLabel, w - padX - 10, hdrY + 1, tpW - 18);
+  ctx.restore();
+
+  // Big colored scene number circle badge (top-left under handle)
+  const badgeR = Math.round(Math.min(w, h) * 0.038);
+  const badgeCx = padX + badgeR;
+  const badgeCy = hdrY + badgeR * 1.9;
+  ctx.save();
+  ctx.shadowColor = "rgba(15,23,42,0.18)";
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(badgeCx, badgeCy, badgeR + 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = theme.accent;
+  ctx.beginPath();
+  ctx.arc(badgeCx, badgeCy, badgeR - 1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `900 ${Math.round(badgeR * 0.95)}px Cairo, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(sceneIdx + 1).padStart(2, "0"), badgeCx, badgeCy + 1);
+  ctx.restore();
+
+  // 3. Polaroid Photo Card with Yellow Masking Tape & Sticky-Note Caption!
+  const cardW = isPortrait ? w * 0.56 : w * 0.34;
+  const cardH = cardW * 0.84;
+  const cardCx = isPortrait ? w / 2 : w * 0.24;
+  const cardCy = isPortrait ? h * 0.27 : h * 0.44;
+  const cardTilt = (sceneIdx % 2 === 0 ? -1 : 1) * 0.022;
+  const entryScale = 0.88 + 0.12 * easeOutCubic(Math.min(1, p / 0.18));
+
+  let penTip: [number, number] | null = null;
+
+  ctx.save();
+  ctx.translate(cardCx, cardCy);
+  ctx.rotate(cardTilt);
+  ctx.scale(entryScale, entryScale);
+
+  // Soft Polaroid shadow
+  ctx.shadowColor = "rgba(15,23,42,0.2)";
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = "#ffffff";
+  rr(ctx, -cardW / 2, -cardH / 2, cardW, cardH + cardH * 0.14, 14);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+
+  // Inner image slot
+  const imgPad = Math.round(cardW * 0.055);
+  const iw = cardW - imgPad * 2;
+  const ih = cardH - imgPad * 1.4;
+  const ix = -iw / 2;
+  const iy = -cardH / 2 + imgPad;
+
+  ctx.fillStyle = "#f8fafc";
+  rr(ctx, ix, iy, iw, ih, 8);
+  ctx.fill();
+
+  if (scene.sketchDataUrl) {
+    let simg = sketchImgCache.get(scene.sketchDataUrl);
+    if (!simg) {
+      simg = new Image();
+      simg.src = scene.sketchDataUrl;
+      sketchImgCache.set(scene.sketchDataUrl, simg);
+    }
+    if (simg.complete && simg.naturalWidth > 0) {
+      ctx.save();
+      rr(ctx, ix, iy, iw, ih, 8);
+      ctx.clip();
+      const preserve = project.artStyle === "pixar3d" || project.artStyle === "storybook";
+      const t = drawIllustrationRevealUltra60(
+        ctx,
+        simg,
+        0,
+        iy + ih / 2,
+        Math.min(iw, ih) * 0.36,
+        drawPhase,
+        "whiteboard",
+        preserve
+      );
+      if (t && drawPhase < 0.99) {
+        penTip = [cardCx + t[0], cardCy + t[1]];
+      }
+      ctx.restore();
+    }
+  } else {
+    // Clean minimal accent motif when illustration is still loading (never raw blank box!)
+    ctx.save();
+    ctx.fillStyle = theme.soft;
+    rr(ctx, ix, iy, iw, ih, 8);
+    ctx.fill();
+    ctx.fillStyle = theme.accent;
+    ctx.globalAlpha = 0.85;
+    ctx.font = `900 ${Math.round(ih * 0.42)}px Cairo, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(sceneIdx + 1).padStart(2, "0"), 0, iy + ih / 2);
+    ctx.restore();
+  }
+
+  // Yellow masking tape strip on top center of Polaroid
+  ctx.save();
+  ctx.fillStyle = "rgba(250, 204, 21, 0.78)";
+  ctx.translate(0, -cardH / 2 - 2);
+  ctx.rotate(-cardTilt * 0.8);
+  rr(ctx, -cardW * 0.19, -11, cardW * 0.38, 22, 3);
+  ctx.fill();
+  ctx.restore();
+
+  // Yellow sticky-note caption below Polaroid
+  const captionTxt =
+    (scene.badgeText || "").trim() ||
+    (scene.title || "").split(/\s+/).slice(0, 4).join(" ");
+  if (captionTxt) {
+    ctx.save();
+    ctx.font = `900 ${Math.round(Math.min(w, h) * 0.025)}px Cairo, sans-serif`;
+    const cw = Math.min(cardW * 1.05, ctx.measureText(captionTxt).width + 26);
+    const ch = Math.round(Math.min(w, h) * 0.056);
+    ctx.shadowColor = "rgba(15,23,42,0.14)";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#fef08a";
+    rr(ctx, -cw / 2, cardH / 2 + 8, cw, ch, 8);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = "#0f172a";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(captionTxt, 0, cardH / 2 + 8 + ch / 2 + 1, cw - 14);
+    ctx.restore();
+  }
+
+  ctx.restore();
+
+  // 4. Bold Highlighter Headline + Animated Checkbox Bullets!
+  const textAreaX = isPortrait ? w / 2 : w * 0.68;
+  const textMaxW = isPortrait ? w * 0.84 : w * 0.5;
+  const headY = isPortrait ? h * 0.545 : h * 0.28;
+  const titleFont = Math.round(Math.min(w, h) * 0.052);
+  const headText = (scene.title || "").trim();
+
+  ctx.save();
+  ctx.font = `900 ${titleFont}px Cairo, sans-serif`;
+  const hw = Math.min(textMaxW, ctx.measureText(headText).width + 28);
+  const hlAlpha = Math.min(1, p * 4);
+
+  // Yellow highlighter swipe behind headline
+  ctx.fillStyle = "rgba(253, 224, 71, 0.58)";
+  ctx.globalAlpha = hlAlpha;
+  rr(ctx, textAreaX - hw / 2, headY - titleFont * 0.52, hw, titleFont * 1.08, 10);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Accent underline under headline
+  const ulP = easeOutCubic(Math.min(1, p / 0.28));
+  ctx.fillStyle = theme.accent;
+  rr(ctx, textAreaX - (hw * ulP) / 2, headY + titleFont * 0.58, hw * ulP, 5, 99);
+  ctx.fill();
+
+  ctx.fillStyle = ink;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(headText, textAreaX, headY, textMaxW);
+  ctx.restore();
+
+  // Animated Checkbox Bullets (up to 3 crisp lines!)
+  const bullets = extractChecklistBullets(scene);
+  const bulletFont = Math.round(Math.min(w, h) * 0.036);
+  let by = headY + titleFont * 1.45;
+  const rowGap = bulletFont * 1.72;
+  const rightAnchor = isPortrait ? w * 0.88 : w * 0.92;
+
+  for (let i = 0; i < bullets.length; i++) {
+    const startB = 0.16 + i * 0.16;
+    const bp = easeOutCubic(Math.max(0, Math.min(1, (p - startB) / 0.2)));
+    if (bp > 0.02) {
+      const boxSize = Math.round(bulletFont * 0.85);
+      const bx = rightAnchor - boxSize;
+      const slideOffset = (1 - bp) * 20;
+
+      ctx.save();
+      ctx.globalAlpha = bp;
+      ctx.translate(slideOffset, 0);
+
+      // Checkbox
+      ctx.fillStyle = theme.accent;
+      ctx.globalAlpha = bp * 0.18;
+      rr(ctx, bx, by - boxSize / 2, boxSize, boxSize, 7);
+      ctx.fill();
+      ctx.globalAlpha = bp;
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 2.5;
+      rr(ctx, bx, by - boxSize / 2, boxSize, boxSize, 7);
+      ctx.stroke();
+
+      // Checkmark
+      if (bp > 0.45) {
+        ctx.beginPath();
+        ctx.moveTo(bx + boxSize * 0.22, by + boxSize * 0.04);
+        ctx.lineTo(bx + boxSize * 0.42, by + boxSize * 0.26);
+        ctx.lineTo(bx + boxSize * 0.78, by - boxSize * 0.22);
+        ctx.stroke();
+      }
+
+      // Bullet text (clean RTL right-aligned, zero overlap!)
+      ctx.font = `800 ${bulletFont}px Cairo, sans-serif`;
+      ctx.fillStyle = ink;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      try {
+        (ctx as unknown as { direction: string }).direction = "rtl";
+      } catch {
+        // ignore
+      }
+      ctx.fillText(bullets[i], bx - 14, by + 1, textMaxW - boxSize - 18);
+      ctx.restore();
+
+      if (bp > 0.08 && bp < 0.92 && !penTip) {
+        penTip = [bx - 40 * bp, by + 4];
+      }
+    }
+    by += rowGap;
+  }
+
+  // 5. Bottom Viral Mascot Presenter (left) & Circular Avatar Progress Ring (right)
+  const mascotScale = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
+  const mascotY = h - Math.round(h * 0.195);
+  drawMascotPresenter(
+    ctx,
+    isPortrait ? w * 0.19 : w * 0.1,
+    mascotY,
+    mascotScale,
+    theme.accent,
+    theme.bubble,
+    p
+  );
+
+  const ringR = Math.round(Math.min(w, h) * 0.068);
+  drawAvatarBadgeRing(
+    ctx,
+    isPortrait ? w * 0.85 : w * 0.92,
+    h - Math.round(h * 0.185),
+    ringR,
+    theme.accent,
+    p
+  );
+
+  // 6. Real Photorealistic Hand Cursor (active while tracing Polaroid or checking bullets!)
+  if (penTip && p < 0.86 && project.handStyle !== "none") {
+    drawHandUltra60(ctx, penTip[0], penTip[1], project.handStyle, theme.accent, Math.min(w, h), p);
+  }
+
+  // 7. Bottom Dark Rounded Karaoke Subtitle Pill (Reels/TikTok Captions!)
+  const fullNarration = `${scene.title || ""} ${scene.subtitle || ""}`.trim();
+  drawKaraokeSubtitlePill(ctx, w, h, fullNarration, p, theme.accent);
+
+  // 8. Clean crisp crossfade only on the last <=0.35s
+  const transFrac = Math.min(0.06, 0.35 / sceneDurSec);
+  if (p > 1 - transFrac) {
+    const tp = (p - (1 - transFrac)) / Math.max(0.001, transFrac);
+    ctx.fillStyle = bg;
+    ctx.globalAlpha = easeOutCubic(tp);
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+  }
+}

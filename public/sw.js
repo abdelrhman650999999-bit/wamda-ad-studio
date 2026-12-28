@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-18.0-director-pro";
+const CACHE_NAME = "wamda-wb-19.0-viral-reels";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -17,6 +17,7 @@ import {
 } from "./whiteboardComposer50";
 import { drawAvatarLiveExpressions50 } from "./whiteboardAvatarLive50";
 import { drawHandUltra60, drawIllustrationRevealUltra60, preloadRealHandImage90 } from "./whiteboardHandUltra60";
+import { renderViralReelsFrame19 } from "./whiteboardViralReels19";
 import {
   computeInfiniteCamState60,
   drawInfiniteBoardFinale60,
@@ -417,6 +418,11 @@ export function renderWhiteboardFrame50(
   sceneIdx: number,
   rawProgress: number
 ) {
+  // Wamda Viral Reels Studio 19.0: Signature Polaroid + Checklist + Mascot + Karaoke Reels look!
+  if ((project as { viralMode?: boolean }).viralMode !== false) {
+    renderViralReelsFrame19(ctx, w, h, project, sceneIdx, rawProgress, sketchImgCache);
+    return;
+  }
   const surf = BOARD_SURFACES_50[project.surface];
   const scene = project.scenes[sceneIdx];
   const inkColor =

@@ -792,13 +792,13 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA CINEMA DIRECTOR • 18.0 👑
+            WAMDA VIRAL REELS • 19.0 🔥
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
-            {isEn ? "Real-Hand Whiteboard Studio" : "استوديو السبورة والرسومات (يد حقيقية)"}
+            {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
           </h2>
           <p className="text-[11px] text-white/55">
-            {isEn ? "Pure human voice • Real photo hand • Zero clutter" : "صوت بشري نقي فقط • يد فوتوغرافية حقيقية • بدون أي زحمة"}
+            {isEn ? "Polaroid card • Animated checklist • Mascot & Karaoke captions" : "كارت بولارويد بشريط أصفر • قائمة مهام متحركة • شخصية معبّرة وكاريوكي"}
           </p>
         </div>
 

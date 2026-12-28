@@ -16,7 +16,7 @@ import {
   scaleNormalizedPaths50,
 } from "./whiteboardComposer50";
 import { drawAvatarLiveExpressions50 } from "./whiteboardAvatarLive50";
-import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
+import { drawHandUltra60, drawIllustrationRevealUltra60, preloadRealHandImage90 } from "./whiteboardHandUltra60";
 import {
   computeInfiniteCamState60,
   drawInfiniteBoardFinale60,
@@ -64,6 +64,7 @@ export interface WbScene50 {
 export interface WbProject50 {
   aspect: AspectMode50;
   surface: BoardSurface50;
+  artStyle?: string;
   handStyle: HandStyle50;
   inkPreset?: InkPreset50;
   strokeWidth?: StrokeWidth50;
@@ -378,6 +379,36 @@ function safeRoundRect(
 
 const sketchImgCache = new Map<string, HTMLImageElement>();
 
+export async function preloadProjectImages15(project: WbProject50): Promise<void> {
+  if (typeof Image === "undefined") return;
+  const urls = new Set<string>();
+  for (const sc of project.scenes || []) {
+    if (sc.sketchDataUrl) urls.add(sc.sketchDataUrl);
+    if (sc.sketchDataUrl2) urls.add(sc.sketchDataUrl2);
+  }
+  if (project.logoDataUrl) urls.add(project.logoDataUrl);
+
+  const loadOne = (src: string) =>
+    new Promise<void>((resolve) => {
+      let img = sketchImgCache.get(src);
+      if (!img) {
+        img = new Image();
+        sketchImgCache.set(src, img);
+        img.src = src;
+      }
+      if (img.complete && img.naturalWidth > 0) {
+        resolve();
+        return;
+      }
+      const done = () => resolve();
+      img.addEventListener("load", done, { once: true });
+      img.addEventListener("error", done, { once: true });
+      setTimeout(done, 3000);
+    });
+
+  await Promise.all([preloadRealHandImage90(), ...Array.from(urls).map(loadOne)]);
+}
+
 export function renderWhiteboardFrame50(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -565,7 +596,8 @@ export function renderWhiteboardFrame50(
 
       if (simg.complete && simg.naturalWidth > 0) {
         const b1R = dualR * (1 + Math.max(0, rawProgress - 0.42) * 0.05);
-        const t1 = drawIllustrationRevealUltra60(ctx, simg, cx1, doodleCy, b1R, p1, project.surface);
+        const preserveWhites = project.artStyle === "pixar3d" || project.artStyle === "storybook";
+        const t1 = drawIllustrationRevealUltra60(ctx, simg, cx1, doodleCy, b1R, p1, project.surface, preserveWhites);
         if (t1 && p1 < 1) penTip = t1;
       }
 
@@ -589,12 +621,14 @@ export function renderWhiteboardFrame50(
 
       if (p2 > 0.01 && simg2.complete && simg2.naturalWidth > 0) {
         const b2R = dualR * (1 + Math.max(0, rawProgress - 0.82) * 0.06);
-        const t2 = drawIllustrationRevealUltra60(ctx, simg2, cx2, doodleCy, b2R, p2, project.surface);
+        const preserveWhites2 = project.artStyle === "pixar3d" || project.artStyle === "storybook";
+        const t2 = drawIllustrationRevealUltra60(ctx, simg2, cx2, doodleCy, b2R, p2, project.surface, preserveWhites2);
         if (t2 && p2 < 1) penTip = t2;
       }
     } else if (simg.complete && simg.naturalWidth > 0) {
       // Signature Elite: Subtle Ken Burns cinematic breathing after drawing finishes
       const breathR = doodleR * (1 + Math.max(0, rawProgress - 0.45) * 0.085);
+      const preserveWhites = project.artStyle === "pixar3d" || project.artStyle === "storybook";
       const tip = drawIllustrationRevealUltra60(
         ctx,
         simg,
@@ -602,7 +636,8 @@ export function renderWhiteboardFrame50(
         doodleCy,
         breathR,
         drawPhase,
-        project.surface
+        project.surface,
+        preserveWhites
       );
       if (tip && drawPhase < 1) {
         penTip = tip;

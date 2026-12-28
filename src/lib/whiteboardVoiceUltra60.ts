@@ -1,5 +1,5 @@
-// Whiteboard Cinema Director 14.0 — 3x Faster Parallel Batch AI Voiceover & WAV Stitcher (Fix #5)
-// ZERO Background Music — Pure Human Voiceover Only!
+// Whiteboard Cinema Director 15.0 — 3x Faster Parallel Batch AI Voiceover & WAV Stitcher
+// ZERO Background Music — Pure Human Voiceover Only! Returns masterBlob for IndexedDB persistence.
 
 import { WbScene50 } from "./whiteboardEngine50";
 
@@ -71,6 +71,7 @@ export async function generateAllScenesAiVoiceUltra60(
   onProgress?: (done: number, total: number) => void
 ): Promise<{
   masterUrl: string;
+  masterBlob: Blob;
   totalDurationSec: number;
   sceneDurations: number[];
 }> {
@@ -151,7 +152,7 @@ export async function generateAllScenesAiVoiceUltra60(
     const masterUrl = URL.createObjectURL(wavBlob);
     const totalDurationSec = totalSamples / targetRate;
 
-    return { masterUrl, totalDurationSec, sceneDurations };
+    return { masterUrl, masterBlob: wavBlob, totalDurationSec, sceneDurations };
   } finally {
     audioCtx.close().catch(() => {});
   }

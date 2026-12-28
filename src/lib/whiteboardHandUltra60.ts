@@ -1,5 +1,6 @@
-// Whiteboard Cinema Director 14.0 — Real Photorealistic Hand + True Ink-Contour Stroke Tracer (Fix #1)
+// Whiteboard Cinema Director 15.0 — Real Photorealistic Hand + True Ink-Contour Stroke Tracer
 // Samples actual dark ink pixels of each AI drawing and traces a connected nearest-neighbor artist path!
+// Preserves bright whites cleanly in colored Pixar 3D & Storybook art styles without grid bleed-through.
 
 import { BoardSurface50, HandStyle50 } from "./whiteboardEngine50";
 
@@ -14,8 +15,15 @@ function getRealHandImage(): HTMLImageElement | null {
   return realHandImg;
 }
 
-export function preloadRealHandImage90(): void {
-  getRealHandImage();
+export function preloadRealHandImage90(): Promise<void> {
+  const img = getRealHandImage();
+  if (!img || (img.complete && img.naturalWidth > 0)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => resolve();
+    img.addEventListener("load", done, { once: true });
+    img.addEventListener("error", done, { once: true });
+    setTimeout(done, 2500);
+  });
 }
 
 export function drawHandUltra60(
@@ -101,7 +109,7 @@ function getOrTraceInkPath14(img: HTMLImageElement): Array<[number, number]> {
       octx.drawImage(img, 0, 0, G, G);
       const data = octx.getImageData(0, 0, G, G).data;
 
-      // Collect non-white ink cells (luminance < 228)
+      // Collect non-white ink cells (luminance < 226)
       const rawCells: Array<[number, number]> = [];
       for (let y = 0; y < G; y++) {
         for (let x = 0; x < G; x++) {
@@ -116,7 +124,7 @@ function getOrTraceInkPath14(img: HTMLImageElement): Array<[number, number]> {
       if (rawCells.length > 6) {
         // Order ink cells using greedy nearest-neighbor contour tracing starting from top-most ink pixel!
         const used = new Uint8Array(rawCells.length);
-        let cur = 0; // top-most pixel since we scanned y=0..G-1
+        let cur = 0;
         used[cur] = 1;
         pts.push(rawCells[cur]);
 
@@ -135,7 +143,7 @@ function getOrTraceInkPath14(img: HTMLImageElement): Array<[number, number]> {
             if (d < bestDist) {
               bestDist = d;
               bestIdx = j;
-              if (d < 0.0012) break; // immediate neighbor found!
+              if (d < 0.0012) break;
             }
           }
           if (bestIdx === -1) break;
@@ -163,7 +171,7 @@ function getOrTraceInkPath14(img: HTMLImageElement): Array<[number, number]> {
   return pts;
 }
 
-// Cinema Director 14.0: True Ink-Contour Stroke Reveal (Hand traces REAL ink lines, NEVER robotic diagonal wipe!)
+// Cinema Director 15.0: True Ink-Contour Stroke Reveal + Clean White-Preserving Compositing for Pixar 3D & Storybook
 export function drawIllustrationRevealUltra60(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -171,7 +179,8 @@ export function drawIllustrationRevealUltra60(
   cy: number,
   r: number,
   drawPhase: number,
-  surface: BoardSurface50
+  surface: BoardSurface50,
+  preserveWhites = false
 ): [number, number] | null {
   const box = r * 2.95;
   const ratio = Math.min(box / Math.max(1, img.naturalWidth), box / Math.max(1, img.naturalHeight));
@@ -183,6 +192,24 @@ export function drawIllustrationRevealUltra60(
   if (p <= 0.005) return null;
 
   const drawCleanImage = () => {
+    if (preserveWhites) {
+      // Clean white-preserving rounded frame so whiteboard grid lines NEVER bleed through Pixar 3D / Storybook whites
+      const rad = Math.max(10, Math.min(dw, dh) * 0.065);
+      ctx.save();
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") {
+        ctx.roundRect(sx, sy, dw, dh, rad);
+      } else {
+        ctx.rect(sx, sy, dw, dh);
+      }
+      ctx.clip();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sx, sy, dw, dh);
+      ctx.drawImage(img, sx, sy, dw, dh);
+      ctx.restore();
+      return;
+    }
+
     if (surface === "whiteboard" || surface === "kraft") {
       ctx.globalCompositeOperation = "multiply";
     } else {

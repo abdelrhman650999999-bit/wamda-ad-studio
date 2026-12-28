@@ -26,7 +26,7 @@ import {
   generateAllScenesAiVoiceUltra60,
 } from "../lib/whiteboardVoiceUltra60";
 import { preloadRealHandImage90 } from "../lib/whiteboardHandUltra60";
-import { loadStudioStateIdb14, saveStudioStateIdb14 } from "../lib/whiteboardStorage14";
+import { loadStudioStateIdb14, loadVoiceBlobIdb15, saveStudioStateIdb14, saveVoiceBlobIdb15 } from "../lib/whiteboardStorage14";
 import { extractVisualBeats70 } from "../lib/whiteboardVisualBrain70";
 import {
   AspectMode50,
@@ -94,6 +94,7 @@ export default function WhiteboardAnimationStudio({
   const [building, setBuilding] = useState(false);
   const [buildStatus, setBuildStatus] = useState("");
   const [regenIdx, setRegenIdx] = useState<number | null>(null);
+  const [voiceSyncing, setVoiceSyncing] = useState(false);
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -128,11 +129,22 @@ export default function WhiteboardAnimationStudio({
       characterLock?: string;
     }>().then((parsed) => {
       if (!mounted) return;
-      if (parsed?.project?.scenes?.length) setProject(parsed.project);
+      if (parsed?.project?.scenes?.length) {
+        setProject({
+          ...parsed.project,
+          artStyle: parsed.artStyle || parsed.project.artStyle || "whiteboard",
+        });
+      }
       if (typeof parsed?.fullScript === "string") setFullScript(parsed.fullScript);
       if (parsed?.artStyle) setArtStyle(parsed.artStyle);
       if (typeof parsed?.characterLock === "string") setCharacterLock(parsed.characterLock);
       setIdbLoaded(true);
+    });
+    loadVoiceBlobIdb15().then((savedBlob) => {
+      if (!mounted || !savedBlob) return;
+      const restoredUrl = URL.createObjectURL(savedBlob);
+      setVoiceUrl(restoredUrl);
+      voiceUrlRef.current = restoredUrl;
     });
     return () => {
       mounted = false;
@@ -304,7 +316,7 @@ export default function WhiteboardAnimationStudio({
       let nextVoiceUrl: string | null = voiceUrl;
 
       try {
-        const { masterUrl, sceneDurations } = await generateAllScenesAiVoiceUltra60(
+        const { masterUrl, masterBlob, sceneDurations } = await generateAllScenesAiVoiceUltra60(
           illustratedScenes,
           aiVoiceId,
           aiVoiceStyle,
@@ -322,6 +334,7 @@ export default function WhiteboardAnimationStudio({
         nextVoiceUrl = masterUrl;
         setVoiceUrl(masterUrl);
         voiceUrlRef.current = masterUrl;
+        saveVoiceBlobIdb15(masterBlob).catch(() => {});
         finalScenes = illustratedScenes.map((sc, idx) => ({
           ...sc,
           durationSec: sceneDurations[idx] || sc.durationSec,
@@ -334,6 +347,7 @@ export default function WhiteboardAnimationStudio({
       setProject((prev) => ({
         ...prev,
         surface: styleObj.surface,
+        artStyle,
         scenes: finalScenes,
       }));
       playStartIdxRef.current = 0;
@@ -388,6 +402,43 @@ export default function WhiteboardAnimationStudio({
     }
   };
 
+  // 1-Tap Re-sync Voice Only (without regenerating AI illustrations!)
+  const handleRegenerateVoiceOnly = async () => {
+    if (voiceSyncing || building || project.scenes.length === 0) return;
+    pausePlayback();
+    setVoiceSyncing(true);
+    try {
+      const { masterUrl, masterBlob, sceneDurations } = await generateAllScenesAiVoiceUltra60(
+        project.scenes,
+        aiVoiceId,
+        aiVoiceStyle
+      );
+      if (voiceUrl && voiceUrl.startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(voiceUrl);
+        } catch {
+          // ignore
+        }
+      }
+      setVoiceUrl(masterUrl);
+      voiceUrlRef.current = masterUrl;
+      saveVoiceBlobIdb15(masterBlob).catch(() => {});
+      setProject((prev) => ({
+        ...prev,
+        scenes: prev.scenes.map((sc, idx) => ({
+          ...sc,
+          durationSec: sceneDurations[idx] || sc.durationSec,
+        })),
+      }));
+      flash(isEn ? "Voice re-synced to scenes (illustrations kept)!" : "تم تحديث ومزامنة الصوت مع المشاهد (بدون مساس بالرسومات)!");
+    } catch {
+      flash(isEn ? "Could not update voice right now" : "تعذر تحديث الصوت حالياً");
+    } finally {
+      setVoiceSyncing(false);
+    }
+  };
+
+
   const toggleMicRecord = async () => {
     if (recording && mediaRecRef.current) {
       mediaRecRef.current.stop();
@@ -408,6 +459,7 @@ export default function WhiteboardAnimationStudio({
         const dur = await getAudioDurationFromUrl50(url);
         setVoiceUrl(url);
         voiceUrlRef.current = url;
+        saveVoiceBlobIdb15(blob).catch(() => {});
         if (dur > 1 && project.scenes.length > 0) {
           const per = Math.max(2, Math.round(dur / project.scenes.length));
           setProject((prev) => ({ ...prev, scenes: prev.scenes.map((s) => ({ ...s, durationSec: per })) }));
@@ -446,6 +498,7 @@ export default function WhiteboardAnimationStudio({
     const dur = await getAudioDurationFromUrl50(url);
     setVoiceUrl(url);
     voiceUrlRef.current = url;
+    saveVoiceBlobIdb15(file).catch(() => {});
     if (dur > 1 && project.scenes.length > 0) {
       const per = Math.max(2, Math.round(dur / project.scenes.length));
       setProject((prev) => ({ ...prev, scenes: prev.scenes.map((s) => ({ ...s, durationSec: per })) }));
@@ -666,7 +719,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA CINEMA DIRECTOR • 14.0 👑
+            WAMDA CINEMA DIRECTOR • 15.0 👑
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Real-Hand Whiteboard Studio" : "استوديو السبورة والرسومات (يد حقيقية)"}
@@ -785,7 +838,7 @@ export default function WhiteboardAnimationStudio({
                   type="button"
                   onClick={() => {
                     setArtStyle(st.id);
-                    setProject((p) => ({ ...p, surface: st.surface }));
+                    setProject((p) => ({ ...p, surface: st.surface, artStyle: st.id }));
                   }}
                   className={`p-2.5 rounded-xl border text-start transition ${
                     artStyle === st.id
@@ -908,12 +961,25 @@ export default function WhiteboardAnimationStudio({
 
           {/* 5. Clean Compact Scene Cards (Edit text or regenerate any illustration) */}
           <div className="space-y-2 pt-1">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs font-black text-white/80">
                 {isEn ? `Scenes (${project.scenes.length})` : `المشاهد الحالية (${project.scenes.length}) • ⏱ ${formatClock50(totalDurationSec)}`}
               </span>
-              <button
-                type="button"
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={voiceSyncing || building}
+                  onClick={handleRegenerateVoiceOnly}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-400/20 border border-emerald-400/40 text-emerald-200 text-[10.5px] font-black disabled:opacity-50"
+                >
+                  {voiceSyncing
+                    ? "⏳ جاري تحديث الصوت..."
+                    : isEn
+                    ? "🎙️ Sync Voice Only"
+                    : "🎙️ حدّث الصوت فقط"}
+                </button>
+                <button
+                  type="button"
                 onClick={() =>
                   setProject((prev) => ({
                     ...prev,
@@ -933,7 +999,8 @@ export default function WhiteboardAnimationStudio({
                 className="px-2.5 py-1 rounded-lg bg-white/10 text-white text-[10.5px] font-black"
               >
                 + {isEn ? "Add Scene" : "مشهد جديد"}
-              </button>
+                </button>
+              </div>
             </div>
 
             <div className="space-y-2">

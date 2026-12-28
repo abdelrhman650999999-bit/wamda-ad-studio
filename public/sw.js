@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-13.0-cinema-director";
+const CACHE_NAME = "wamda-wb-13.1-exact-voice-writing-fix";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

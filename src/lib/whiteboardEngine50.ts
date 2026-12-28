@@ -507,7 +507,7 @@ export function renderWhiteboardFrame50(
       : "Cairo, sans-serif";
 
   // 2. REAL-HAND 9.0 — Crisp AI VideoScribe Line-Art First (ZERO stick figures or emoji circles!)
-  const drawPhase = easeInOutCubic(Math.min(1, rawProgress / 0.46));
+  const drawPhase = easeInOutCubic(Math.min(1, rawProgress / 0.36));
   const useChart = Boolean(scene.chartMode && scene.chartMode !== "none");
   const useDiagram = !useChart && Boolean(scene.diagramMode && scene.diagramMode !== "none");
   const useCustomVec = !useChart && !useDiagram && Array.isArray(scene.customSketchPaths) && scene.customSketchPaths.length > 0;
@@ -660,17 +660,15 @@ export function renderWhiteboardFrame50(
   }
   // When no AI sketch/chart/diagram exists yet, keep board clean & crisp (no ugly stick figures or emoji circles!)
 
-  // 3. PRO-MAX 8.0: Smooth Connected Arabic RTL/LTR Clip-Mask Calligraphy Reveal (ZERO broken Arabic letters!)
-  // Starts immediately at 0.04 so voiceover & writing move together from the first millisecond!
-  const textPhase = Math.max(0, Math.min(1, (rawProgress - 0.04) / 0.48));
+  // 3. EXACT ARABIC WORD-BY-WORD WRITING (v13.1 — ZERO sliced letters, explicit RTL direction, clean hand tracking!)
+  const hasSubtitle = Boolean(scene.subtitle && scene.subtitle.trim());
+  const textPhase = Math.max(0, Math.min(1, (rawProgress - 0.34) / (hasSubtitle ? 0.34 : 0.52)));
   const textAreaX = isFullVisual ? w / 2 : isPortrait ? w / 2 : w * 0.67;
   const textMaxW = isFullVisual ? w * 0.88 : isPortrait ? w * 0.86 : w * 0.54;
-  let textY = isFullVisual ? h * 0.76 : isPortrait ? h * 0.52 : h * 0.34;
+  let textY = isFullVisual ? h * 0.76 : isPortrait ? h * 0.54 : h * 0.36;
 
-  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  const textAnim: TextAnim50 = project.textAnim || "typewriter";
   const hlMap: Record<HighlightColor50, string> = {
     yellow: "rgba(250,204,21,0.48)",
     green: "rgba(52,211,153,0.38)",
@@ -679,163 +677,123 @@ export function renderWhiteboardFrame50(
   };
   const activeHighlight = project.highlightColor ? hlMap[project.highlightColor] : surf.highlight;
 
-  const titleFont = Math.round(Math.min(w, h) * 0.064);
-  // Optional Scene Badge Pill
-  if (scene.badgeText && scene.badgeText.trim() && textPhase > 0.03) {
-    const bf = Math.round(Math.min(w, h) * 0.032);
-    ctx.font = `800 ${bf}px ${fontFamily}`;
-    const bw = ctx.measureText(scene.badgeText.trim()).width + 28;
-    const bh = bf * 1.7;
-    const by = textY - titleFont * 1.15;
-    ctx.fillStyle = inkColor;
-    ctx.beginPath();
-    safeRoundRect(ctx, textAreaX - bw / 2, by - bh / 2, bw, bh, 999);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(scene.badgeText.trim(), textAreaX, by + 1);
-  }
-
+  const titleFont = Math.round(Math.min(w, h) * 0.062);
   ctx.font = `900 ${titleFont}px ${fontFamily}`;
   const titleLines = wrapLines(ctx, scene.title, textMaxW);
 
-  if (scene.callout && scene.callout !== "none" && textPhase > 0.1) {
-    ctx.save();
-    ctx.strokeStyle = inkColor;
-    ctx.lineWidth = Math.max(2.5, Math.round(w * 0.005 * strokeMult));
-    const cw = textMaxW * 0.94;
-    const ch = Math.max(80, titleLines.length * titleFont * 1.45 + 24);
-    const cxBox = textAreaX - cw / 2;
-    const cyBox = textY - titleFont * 0.72;
-    ctx.beginPath();
-    if (scene.callout === "bubble") {
-      safeRoundRect(ctx, cxBox, cyBox, cw, ch, 26);
-    } else if (scene.callout === "ribbon") {
-      ctx.fillStyle = activeHighlight;
-      ctx.fillRect(cxBox, cyBox, cw, ch);
-      ctx.rect(cxBox, cyBox, cw, ch);
-    } else {
-      safeRoundRect(ctx, cxBox, cyBox, cw, ch, 10);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
+  // Build flat word count across all title lines so words appear steadily one whole Arabic word at a time
+  const titleLineWords = titleLines.map((l) => l.split(/\s+/).filter(Boolean));
+  const totalTitleWords = Math.max(1, titleLineWords.reduce((sum, arr) => sum + arr.length, 0));
+  const shownTitleWords = textPhase <= 0.01 ? 0 : Math.min(totalTitleWords, Math.ceil(totalTitleWords * textPhase));
 
-  // Compute proportional width weights across title lines for smooth constant-speed handwriting
-  const titleWidths = titleLines.map((l) => Math.max(10, ctx.measureText(l).width));
-  const totalTitleW = Math.max(1, titleWidths.reduce((a, b) => a + b, 0));
-  const revealedTitleW = totalTitleW * textPhase;
-  let titleAccW = 0;
-
+  let wordCursor = 0;
   for (let li = 0; li < titleLines.length; li++) {
     const line = titleLines[li];
-    const fullW = titleWidths[li];
-    const lineRevealW = Math.max(0, Math.min(fullW, revealedTitleW - titleAccW));
-    const lineP = fullW > 0 ? lineRevealW / fullW : 1;
-    titleAccW += fullW;
+    const words = titleLineWords[li];
+    const takeW = Math.max(0, Math.min(words.length, shownTitleWords - wordCursor));
+    const isLineActive = shownTitleWords > wordCursor && shownTitleWords <= wordCursor + words.length && textPhase < 0.99;
+    wordCursor += words.length;
 
-    if (lineP > 0.005) {
+    if (takeW > 0) {
       const isArabicLine = /[\u0600-\u06FF]/.test(line);
-      const leftEdge = textAreaX - fullW / 2;
+      const shownText = words.slice(0, takeW).join(" ");
+      const fullW = ctx.measureText(line).width;
+      const shownW = ctx.measureText(shownText).width;
       const rightEdge = textAreaX + fullW / 2;
+      const leftEdge = textAreaX - fullW / 2;
 
       ctx.save();
-      if (textAnim !== "slide_up" && lineP < 0.995) {
-        // Smooth RTL/LTR ink clip reveal — keeps Arabic cursive letters 100% connected with ZERO jumping!
-        const clipX = isArabicLine ? rightEdge - lineRevealW - 2 : leftEdge - 2;
-        ctx.beginPath();
-        ctx.rect(clipX, textY - titleFont * 0.85, lineRevealW + 4, titleFont * 1.7);
-        ctx.clip();
-      } else if (textAnim === "slide_up") {
-        ctx.globalAlpha = Math.min(1, lineP * 1.8);
+      try {
+        (ctx as unknown as { direction: string }).direction = isArabicLine ? "rtl" : "ltr";
+      } catch {
+        // ignore older browsers
       }
 
-      // Signature Elite 11.0: Glowing Karaoke Marker Highlight Pill following the active spoken word!
-      if (lineP > 0.04 && lineP < 0.99) {
-        const pillW = Math.min(fullW * 0.34, titleFont * 2.8);
-        const pillX = isArabicLine
-          ? Math.max(leftEdge - 4, rightEdge - lineRevealW - pillW * 0.15)
-          : Math.min(rightEdge - pillW + 4, leftEdge + lineRevealW - pillW * 0.85);
+      // Clean highlight pill behind ONLY the active word currently being spoken/written
+      if (isLineActive) {
+        const activeWord = words[takeW - 1] || "";
+        const activeWordW = Math.max(24, ctx.measureText(activeWord).width + 14);
+        const pillX = isArabicLine ? rightEdge - shownW - 7 : leftEdge + shownW - activeWordW + 7;
         ctx.fillStyle = project.surface === "chalkboard" || project.surface === "blueprint"
-          ? "rgba(56, 189, 248, 0.32)"
-          : "rgba(250, 204, 21, 0.44)";
+          ? "rgba(56, 189, 248, 0.34)"
+          : "rgba(250, 204, 21, 0.45)";
         ctx.beginPath();
-        safeRoundRect(ctx, pillX, textY - titleFont * 0.46, pillW, titleFont * 0.92, 10);
+        safeRoundRect(ctx, pillX, textY - titleFont * 0.48, activeWordW, titleFont * 0.96, 10);
         ctx.fill();
       }
-      if (scene.highlightWord.trim() && line.includes(scene.highlightWord.trim())) {
+
+      if (scene.highlightWord.trim() && shownText.includes(scene.highlightWord.trim())) {
         ctx.fillStyle = activeHighlight;
         ctx.fillRect(leftEdge - 6, textY - titleFont * 0.44, fullW + 12, titleFont * 0.88);
       }
+
       ctx.fillStyle = surf.ink;
-      ctx.textAlign = "center";
-      ctx.fillText(line, textAreaX, textY);
+      if (takeW >= words.length) {
+        ctx.textAlign = "center";
+        ctx.fillText(line, textAreaX, textY);
+      } else {
+        // Anchor Arabic cleanly to rightEdge (and English to leftEdge) so previous words NEVER shift!
+        ctx.textAlign = isArabicLine ? "right" : "left";
+        ctx.fillText(shownText, isArabicLine ? rightEdge : leftEdge, textY);
+      }
       ctx.restore();
 
-      // Exact live nib tip riding the ink edge while actively writing this line
-      if (lineP > 0.01 && lineP < 0.99 && textPhase < 0.99) {
-        const tipX = isArabicLine ? rightEdge - lineRevealW : leftEdge + lineRevealW;
-        const tipY = textY + Math.sin(rawProgress * 64) * 3.5 + titleFont * 0.14;
+      if (isLineActive) {
+        const tipX = isArabicLine ? rightEdge - shownW : leftEdge + shownW;
+        const tipY = textY + Math.sin(rawProgress * 50) * 3 + titleFont * 0.14;
         penTip = [tipX, tipY];
       }
     }
-    textY += titleFont * 1.4;
+    textY += titleFont * 1.44;
   }
 
-  // Hand-drawn underline flourish under title (0.50 -> 0.58)
-  const flourishP = Math.max(0, Math.min(1, (rawProgress - 0.5) / 0.08));
-  if (flourishP > 0) {
-    ctx.strokeStyle = inkColor;
-    ctx.lineWidth = Math.max(3, Math.round(w * 0.006 * strokeMult));
-    const flW = Math.min(textMaxW * 0.45, 160);
-    const flPts: Array<[number, number]> = [
-      [textAreaX + flW, textY - 8],
-      [textAreaX, textY - 4],
-      [textAreaX - flW, textY - 10],
-    ];
-    const tip = drawPolylineProgress(ctx, flPts, flourishP, wobble, 99);
-    if (flourishP < 1 && !penTip) penTip = tip;
-  }
-
-  // Smooth Connected RTL/LTR Clip-Mask Subtitle Reveal (0.48 -> 0.88)
-  const subPhase = Math.max(0, Math.min(1, (rawProgress - 0.48) / 0.4));
-  if (subPhase > 0.005 && scene.subtitle.trim()) {
-    textY += 16;
-    const subFont = Math.round(Math.min(w, h) * 0.04);
-    ctx.font = `600 ${subFont}px ${fontFamily}`;
+  // Clean Whole-Word Subtitle Writing (0.66 -> 0.92)
+  const subPhase = Math.max(0, Math.min(1, (rawProgress - 0.66) / 0.26));
+  if (subPhase > 0.01 && hasSubtitle) {
+    textY += 14;
+    const subFont = Math.round(Math.min(w, h) * 0.042);
+    ctx.font = `700 ${subFont}px ${fontFamily}`;
     const subLines = wrapLines(ctx, scene.subtitle, textMaxW);
-    const subWidths = subLines.map((l) => Math.max(10, ctx.measureText(l).width));
-    const totalSubW = Math.max(1, subWidths.reduce((a, b) => a + b, 0));
-    const revealedSubW = totalSubW * subPhase;
-    let subAccW = 0;
+    const subLineWords = subLines.map((l) => l.split(/\s+/).filter(Boolean));
+    const totalSubWords = Math.max(1, subLineWords.reduce((sum, arr) => sum + arr.length, 0));
+    const shownSubWords = Math.min(totalSubWords, Math.ceil(totalSubWords * subPhase));
+    let subCursor = 0;
 
-    for (let si = 0; si < subLines.length; si++) {
-      const sl = subLines[si];
-      const sFullW = subWidths[si];
-      const sRevealW = Math.max(0, Math.min(sFullW, revealedSubW - subAccW));
-      const sLineP = sFullW > 0 ? sRevealW / sFullW : 1;
-      subAccW += sFullW;
+    for (let si2 = 0; si2 < subLines.length; si2++) {
+      const sl = subLines[si2];
+      const sws = subLineWords[si2];
+      const sTake = Math.max(0, Math.min(sws.length, shownSubWords - subCursor));
+      const isSubActive = shownSubWords > subCursor && shownSubWords <= subCursor + sws.length && subPhase < 0.99;
+      subCursor += sws.length;
 
-      if (sLineP > 0.005) {
+      if (sTake > 0) {
         const isArSub = /[\u0600-\u06FF]/.test(sl);
-        const sLeft = textAreaX - sFullW / 2;
+        const sShown = sws.slice(0, sTake).join(" ");
+        const sFullW = ctx.measureText(sl).width;
+        const sShownW = ctx.measureText(sShown).width;
         const sRight = textAreaX + sFullW / 2;
+        const sLeft = textAreaX - sFullW / 2;
 
         ctx.save();
-        if (sLineP < 0.995) {
-          const sClipX = isArSub ? sRight - sRevealW - 2 : sLeft - 2;
-          ctx.beginPath();
-          ctx.rect(sClipX, textY - subFont * 0.85, sRevealW + 4, subFont * 1.7);
-          ctx.clip();
+        try {
+          (ctx as unknown as { direction: string }).direction = isArSub ? "rtl" : "ltr";
+        } catch {
+          // ignore
         }
         ctx.fillStyle = surf.ink;
         ctx.globalAlpha = 0.92;
-        ctx.textAlign = "center";
-        ctx.fillText(sl, textAreaX, textY);
+        if (sTake >= sws.length) {
+          ctx.textAlign = "center";
+          ctx.fillText(sl, textAreaX, textY);
+        } else {
+          ctx.textAlign = isArSub ? "right" : "left";
+          ctx.fillText(sShown, isArSub ? sRight : sLeft, textY);
+        }
         ctx.restore();
 
-        if (sLineP > 0.01 && sLineP < 0.99 && !penTip && subPhase < 0.99) {
-          const sTipX = isArSub ? sRight - sRevealW : sLeft + sRevealW;
-          penTip = [sTipX, textY + Math.sin(rawProgress * 66) * 3 + subFont * 0.14];
+        if (isSubActive && !penTip) {
+          const sTipX = isArSub ? sRight - sShownW : sLeft + sShownW;
+          penTip = [sTipX, textY + Math.sin(rawProgress * 52) * 2.5 + subFont * 0.14];
         }
       }
       textY += subFont * 1.48;

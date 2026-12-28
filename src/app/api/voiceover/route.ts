@@ -151,34 +151,9 @@ function resolveGeminiVoiceName(wamdaVoice: string): string {
   return "Charon";
 }
 
-// Build a studio voice-acting direction prompt so Gemini 2.5 TTS sounds 100% human & expressive
-function buildHumanDirectorPrompt(cleanText: string, style: string): string {
-  const isArabic = /[\u0600-\u06FF]/.test(cleanText);
-  const st = (style || "").toLowerCase();
-
-  if (isArabic) {
-    let tone =
-      "بصوت بشري دافئ وطبيعي جداً مثل أفضل صانعي محتوى يوتيوب والوثائقيات العربية (أسلوب قريب من القلب، نبرة متفاعلة، وقفات تنفس طبيعية، وتنويع واضح في طبقة الصوت بدون أي جمود أو نبرة روبوتية)";
-    if (st.indexOf("hype") !== -1 || st.indexOf("energy") !== -1 || st.indexOf("ad") !== -1) {
-      tone =
-        "بصوت بشري حماسي ومقنع جداً مثل معلق إعلانات احترافي (طاقة عالية، مخارج حروف واضحة، إيقاع سريع وجذاب بدون أي برود آلي)";
-    } else if (st.indexOf("teacher") !== -1 || st.indexOf("study") !== -1 || st.indexOf("calm") !== -1) {
-      tone =
-        "بصوت معلم بشري هادئ وودود ومشجع يشرح لطلابه بحب ووضوح مع وقفات مريحة ومخارج حروف سليمة";
-    }
-    return `اقرأ النص التالي فقط بصوت عالٍ ${tone}. لا تقرأ هذه التعليمات، وانطق فقط الكلام الموجود داخل علامتي التنصيص:\n"${cleanText}"`;
-  }
-
-  let enTone =
-    "in a warm, natural, expressive human YouTube documentary storyteller voice with genuine emotion, natural breathing pauses, and dynamic intonation — never flat or robotic";
-  if (st.indexOf("hype") !== -1 || st.indexOf("energy") !== -1 || st.indexOf("ad") !== -1) {
-    enTone =
-      "in an energetic, charismatic human commercial voiceover style with punchy emphasis and lively rhythm";
-  } else if (st.indexOf("teacher") !== -1 || st.indexOf("calm") !== -1) {
-    enTone =
-      "in a warm, clear, encouraging human mentor voice with calm pacing and crisp articulation";
-  }
-  return `Read ONLY the text inside the quotation marks aloud ${enTone}. Do not speak these instructions:\n"${cleanText}"`;
+// Strictly pass ONLY the exact script text to TTS so it NEVER speaks extra instructions aloud!
+function buildHumanDirectorPrompt(cleanText: string, _style: string): string {
+  return cleanText.trim();
 }
 
 // ============================================================================

@@ -71,6 +71,7 @@ export interface WbProject50 {
   captionStyle?: string;
   captionSize?: string;
   sceneTransition?: string;
+  paletteId?: string;
   handStyle: HandStyle50;
   inkPreset?: InkPreset50;
   strokeWidth?: StrokeWidth50;

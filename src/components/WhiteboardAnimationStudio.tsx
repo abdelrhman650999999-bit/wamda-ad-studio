@@ -130,6 +130,7 @@ export default function WhiteboardAnimationStudio({
   const [captionStyle, setCaptionStyle] = useState<"classic" | "neon" | "minimal">("classic");
   const [captionSize, setCaptionSize] = useState<"sm" | "md" | "lg">("md");
   const [sceneTransition, setSceneTransition] = useState<"fade" | "slide" | "zoom">("fade");
+  const [paletteId, setPaletteId] = useState<"classic" | "neon_night" | "royal_gold" | "medical_calm">("classic");
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -980,6 +981,21 @@ export default function WhiteboardAnimationStudio({
     }
   };
 
+  // v27.0 Mega-Pack 6: Custom Brand Logo Upload
+  const handleUploadBrandLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      if (!dataUrl.startsWith("data:image/")) return;
+      setProject((p) => ({ ...p, logoDataUrl: dataUrl }));
+      flash(isEn ? "🖼️ Brand logo updated!" : "🖼️ تم تحديث شعار القناة بنجاح!");
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
   const canvasW = project.aspect === "9:16" ? 540 : 960;
   const canvasH = project.aspect === "9:16" ? 960 : 540;
 
@@ -989,7 +1005,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 26.0 🎬
+            WAMDA VIRAL STUDIO • 27.0 🎨
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -1345,6 +1361,60 @@ export default function WhiteboardAnimationStudio({
                   }`}
                 >
                   {isEn ? tr.en : tr.ar}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 2.9 v27.0: Brand Kit & Color Palettes */}
+          <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-2.5 space-y-2">
+            <div className="text-[11px] font-black text-white/80">
+              {isEn ? "🎨 Brand Identity & Palette:" : "🎨 هوية القناة ولوحة الألوان:"}
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <input
+                type="text"
+                dir="ltr"
+                value={project.brandTag || "@WamdaWai"}
+                onChange={(e) => setProject((p) => ({ ...p, brandTag: e.target.value }))}
+                placeholder="@WamdaWai"
+                className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-xl bg-black/35 border border-white/15 text-[11px] font-bold text-white outline-none focus:border-amber-400"
+              />
+              <label className="px-2.5 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-[10.5px] font-black text-white cursor-pointer shrink-0">
+                🖼️ {isEn ? "Logo" : "شعار القناة"}
+                <input type="file" accept="image/*" className="hidden" onChange={handleUploadBrandLogo} />
+              </label>
+              {project.logoDataUrl && (
+                <button
+                  type="button"
+                  onClick={() => setProject((p) => ({ ...p, logoDataUrl: undefined }))}
+                  className="px-2 py-1.5 rounded-xl bg-red-500/20 text-red-200 text-[10.5px] font-black"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {([
+                { id: "classic", ar: "🔴 كلاسيك", en: "🔴 Classic" },
+                { id: "neon_night", ar: "⚡ نيون ليلي", en: "⚡ Neon Night" },
+                { id: "royal_gold", ar: "👑 ذهبي فاخر", en: "👑 Royal Gold" },
+                { id: "medical_calm", ar: "🩺 طبي هادئ", en: "🩺 Calm Teal" },
+              ] as const).map((pl) => (
+                <button
+                  key={pl.id}
+                  type="button"
+                  onClick={() => {
+                    setPaletteId(pl.id);
+                    setProject((p) => ({ ...p, paletteId: pl.id } as WbProject50));
+                  }}
+                  className={`py-1.5 px-1.5 rounded-xl text-[10px] font-black border transition ${
+                    paletteId === pl.id
+                      ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                      : "bg-white/[0.03] text-white/75 border-white/10"
+                  }`}
+                >
+                  {isEn ? pl.en : pl.ar}
                 </button>
               ))}
             </div>

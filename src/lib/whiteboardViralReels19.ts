@@ -9,7 +9,35 @@ export type MascotStyle23 = "casual" | "doctor" | "teacher" | "founder";
 export type CaptionStyle25 = "classic" | "neon" | "minimal";
 export type CaptionSize25 = "sm" | "md" | "lg";
 export type SceneTransition26 = "fade" | "slide" | "zoom";
+export type PaletteId27 = "classic" | "neon_night" | "royal_gold" | "medical_calm";
 import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
+
+const SCENE_PALETTES_27: Record<PaletteId27, Array<{ accent: string; soft: string; bubble: string; bubbleEn: string }>> = {
+  classic: [
+    { accent: "#ef4444", soft: "rgba(239,68,68,0.16)", bubble: "فكرة عبقرية 💡", bubbleEn: "Smart Idea 💡" },
+    { accent: "#2563eb", soft: "rgba(37,99,235,0.16)", bubble: "انتبه هنا ⚡", bubbleEn: "Key Insight ⚡" },
+    { accent: "#10b981", soft: "rgba(16,185,129,0.16)", bubble: "خطوة عملية ✅", bubbleEn: "Action Step ✅" },
+    { accent: "#4f46e5", soft: "rgba(79,70,229,0.16)", bubble: "سؤال ذكي 🤔", bubbleEn: "Think About It 🤔" },
+  ],
+  neon_night: [
+    { accent: "#06b6d4", soft: "rgba(6,182,212,0.18)", bubble: "سر مهم ⚡", bubbleEn: "Pro Secret ⚡" },
+    { accent: "#ec4899", soft: "rgba(236,72,153,0.18)", bubble: "ركز جداً 🔥", bubbleEn: "Watch This 🔥" },
+    { accent: "#84cc16", soft: "rgba(132,204,22,0.18)", bubble: "نتيجة فورية 🚀", bubbleEn: "Instant Result 🚀" },
+    { accent: "#8b5cf6", soft: "rgba(139,92,246,0.18)", bubble: "خد بالك 💡", bubbleEn: "Key Point 💡" },
+  ],
+  royal_gold: [
+    { accent: "#d97706", soft: "rgba(217,119,6,0.18)", bubble: "قيمة ذهبية ✨", bubbleEn: "Golden Tip ✨" },
+    { accent: "#b45309", soft: "rgba(180,83,9,0.18)", bubble: "قرار ذكي 👑", bubbleEn: "Smart Move 👑" },
+    { accent: "#059669", soft: "rgba(5,150,105,0.16)", bubble: "نمو مضاعف 📈", bubbleEn: "Real Growth 📈" },
+    { accent: "#ca8a04", soft: "rgba(202,138,4,0.18)", bubble: "الخلاصة 🏆", bubbleEn: "Bottom Line 🏆" },
+  ],
+  medical_calm: [
+    { accent: "#0d9488", soft: "rgba(13,148,136,0.16)", bubble: "معلومة موثوقة 🩺", bubbleEn: "Trusted Fact 🩺" },
+    { accent: "#0284c7", soft: "rgba(2,132,199,0.16)", bubble: "نصيحة بسيطة 💙", bubbleEn: "Simple Tip 💙" },
+    { accent: "#16a34a", soft: "rgba(22,163,74,0.16)", bubble: "عادة صحية ✅", bubbleEn: "Healthy Habit ✅" },
+    { accent: "#475569", soft: "rgba(71,85,105,0.16)", bubble: "تذكير مهم 📌", bubbleEn: "Key Reminder 📌" },
+  ],
+};
 
 const SCENE_THEMES = [
   { accent: "#ef4444", soft: "rgba(239,68,68,0.16)", bubble: "فكرة عبقرية 💡", bubbleEn: "Smart Idea 💡" },
@@ -476,7 +504,9 @@ export function renderViralReelsFrame19(
   if (!scene) return;
 
   const isPortrait = h > w;
-  const theme = SCENE_THEMES[sceneIdx % SCENE_THEMES.length];
+  const activePaletteId: PaletteId27 = ((project as { paletteId?: PaletteId27 }).paletteId) || "classic";
+  const activePalette = SCENE_PALETTES_27[activePaletteId] || SCENE_THEMES;
+  const theme = activePalette[sceneIdx % activePalette.length];
   const isDark = project.surface === "chalkboard" || project.surface === "blueprint";
   const bg = project.surface === "chalkboard" ? "#0f172a" : project.surface === "kraft" ? "#f5ebd6" : "#f3f5f8";
   const ink = isDark ? "#f8fafc" : "#0f172a";
@@ -541,7 +571,7 @@ export function renderViralReelsFrame19(
     ctx.fill();
     const fill = i < sceneIdx ? 1 : i === sceneIdx ? p : 0;
     if (fill > 0) {
-      ctx.fillStyle = SCENE_THEMES[i % SCENE_THEMES.length].accent;
+      ctx.fillStyle = activePalette[i % activePalette.length].accent;
       rr(ctx, bx, barY, Math.max(barH, segW * fill), barH, 99);
       ctx.fill();
     }

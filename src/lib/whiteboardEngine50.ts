@@ -469,7 +469,10 @@ export function renderWhiteboardFrame50(
   }
 
   // Slide pan exit offset
-  const transP = rawProgress > 0.88 ? (rawProgress - 0.88) / 0.12 : 0;
+  const sceneDurSec = Math.max(2.0, scene.durationSec || 4);
+  const transFrac = Math.min(0.08, 0.45 / sceneDurSec);
+  const transStart = 1 - transFrac;
+  const transP = rawProgress > transStart ? Math.min(1, (rawProgress - transStart) / Math.max(0.001, transFrac)) : 0;
   if (!infCam && transMode === "slide_pan" && transP > 0) {
     camTx -= easeInOutCubic(transP) * w;
   }
@@ -538,7 +541,8 @@ export function renderWhiteboardFrame50(
       : "Cairo, sans-serif";
 
   // 2. REAL-HAND 9.0 — Crisp AI VideoScribe Line-Art First (ZERO stick figures or emoji circles!)
-  const drawPhase = easeInOutCubic(Math.min(1, rawProgress / 0.36));
+  const drawFrac = Math.min(0.32, 2.8 / sceneDurSec);
+  const drawPhase = easeInOutCubic(Math.min(1, rawProgress / Math.max(0.08, drawFrac)));
   const useChart = Boolean(scene.chartMode && scene.chartMode !== "none");
   const useDiagram = !useChart && Boolean(scene.diagramMode && scene.diagramMode !== "none");
   const useCustomVec = !useChart && !useDiagram && Array.isArray(scene.customSketchPaths) && scene.customSketchPaths.length > 0;
@@ -695,12 +699,15 @@ export function renderWhiteboardFrame50(
   }
   // When no AI sketch/chart/diagram exists yet, keep board clean & crisp (no ugly stick figures or emoji circles!)
 
-  // 3. EXACT ARABIC WORD-BY-WORD WRITING (v13.1 — ZERO sliced letters, explicit RTL direction, clean hand tracking!)
+  // 3. EXACT ARABIC WORD-BY-WORD WRITING (v16.0 — ZERO dead blank screen, instant start when no image!)
+  const hasVisual = Boolean(useSketch || useChart || useDiagram || useCustomVec || useAvatar);
   const hasSubtitle = Boolean(scene.subtitle && scene.subtitle.trim());
-  const textPhase = Math.max(0, Math.min(1, (rawProgress - 0.34) / (hasSubtitle ? 0.34 : 0.52)));
-  const textAreaX = isFullVisual ? w / 2 : isPortrait ? w / 2 : w * 0.67;
-  const textMaxW = isFullVisual ? w * 0.88 : isPortrait ? w * 0.86 : w * 0.54;
-  let textY = isFullVisual ? h * 0.76 : isPortrait ? h * 0.54 : h * 0.36;
+  const textStart = hasVisual ? Math.min(0.18, drawFrac * 0.55) : 0.02;
+  const textSpan = hasSubtitle ? (0.48 - textStart * 0.4) : (0.82 - textStart);
+  const textPhase = Math.max(0, Math.min(1, (rawProgress - textStart) / Math.max(0.18, textSpan)));
+  const textAreaX = !hasVisual ? w / 2 : isFullVisual ? w / 2 : isPortrait ? w / 2 : w * 0.67;
+  const textMaxW = !hasVisual ? w * 0.88 : isFullVisual ? w * 0.88 : isPortrait ? w * 0.86 : w * 0.54;
+  let textY = !hasVisual ? h * 0.38 : isFullVisual ? h * 0.76 : isPortrait ? h * 0.54 : h * 0.36;
 
   ctx.textBaseline = "middle";
 
@@ -789,16 +796,15 @@ export function renderWhiteboardFrame50(
         // ignore older browsers
       }
 
-      // Clean highlight pill behind ONLY the active word currently being spoken/written
+      // Clean subtle active marker underline (never overlaps or breaks connected Arabic glyphs!)
       if (isLineActive) {
-        const activeWord = words[takeW - 1] || "";
-        const activeWordW = Math.max(24, ctx.measureText(activeWord).width + 14);
-        const pillX = isArabicLine ? rightEdge - shownW - 7 : leftEdge + shownW - activeWordW + 7;
+        const lineW = Math.max(24, shownW);
+        const ulX = isArabicLine ? rightEdge - lineW : leftEdge;
         ctx.fillStyle = project.surface === "chalkboard" || project.surface === "blueprint"
-          ? "rgba(56, 189, 248, 0.34)"
-          : "rgba(250, 204, 21, 0.45)";
+          ? "rgba(56, 189, 248, 0.65)"
+          : "rgba(37, 99, 235, 0.45)";
         ctx.beginPath();
-        safeRoundRect(ctx, pillX, textY - titleFont * 0.48, activeWordW, titleFont * 0.96, 10);
+        safeRoundRect(ctx, ulX, textY + titleFont * 0.46, lineW, Math.max(3, Math.round(titleFont * 0.08)), 99);
         ctx.fill();
       }
 
@@ -828,7 +834,9 @@ export function renderWhiteboardFrame50(
   }
 
   // Clean Whole-Word Subtitle Writing (0.66 -> 0.92)
-  const subPhase = Math.max(0, Math.min(1, (rawProgress - 0.66) / 0.26));
+  const subStart = Math.min(0.55, textStart + textSpan * 0.92);
+  const subSpan = Math.max(0.22, transStart - subStart - 0.04);
+  const subPhase = Math.max(0, Math.min(1, (rawProgress - subStart) / subSpan));
   if (subPhase > 0.01 && hasSubtitle) {
     textY += 14;
     ctx.font = `700 ${subFont}px ${fontFamily}`;
@@ -965,7 +973,7 @@ export function renderWhiteboardFrame50(
   ctx.globalAlpha = 1;
 
   // 5. Realistic Hand Cursor
-  if (penTip && rawProgress < 0.9) {
+  if (penTip && rawProgress < transStart) {
     drawHandUltra60(ctx, penTip[0], penTip[1], project.handStyle, inkColor, Math.min(w, h), rawProgress);
   }
   ctx.restore();

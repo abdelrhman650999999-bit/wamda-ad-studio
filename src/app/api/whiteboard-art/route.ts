@@ -12,7 +12,7 @@ import {
 async function fetchStockAsDataUrl(url: string): Promise<string | null> {
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 6000);
+    const timer = setTimeout(() => ctrl.abort(), 14000);
     const res = await fetch(url, {
       signal: ctrl.signal,
       headers: { "User-Agent": "WamdaStudio/1.0 (https://wamda-ad-studio.vercel.app)" },
@@ -118,7 +118,36 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Tier 2: Openverse free Creative Commons fallback
+    // Tier 2 (Guaranteed FREE Zero-Key Fallback): Pollinations.ai AI Illustration Generator
+    try {
+      const seed = Math.floor(Math.random() * 999999);
+      const shortPrompt = [
+        prompt.slice(0, 95),
+        artStyle === "pixar3d"
+          ? "pixar 3d stylized render isolated on pure solid white background, no text"
+          : artStyle === "storybook"
+          ? "watercolor storybook illustration on pure white background, no text"
+          : artStyle === "kraft"
+          ? "vintage sepia ink engraving illustration on white background, no text"
+          : artStyle === "comic"
+          ? "black ink comic illustration on pure white background, no text"
+          : "minimalist black ink whiteboard marker line art drawing on pure solid white background, bold outlines, no text, no words",
+      ].join(", ");
+      const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(shortPrompt)}?width=768&height=768&nologo=true&seed=${seed}`;
+      const pollDataUrl = await fetchStockAsDataUrl(pollUrl);
+      if (pollDataUrl) {
+        return NextResponse.json({
+          ok: true,
+          source: "pollinations-ai",
+          needsSketchFilter: false,
+          dataUrl: pollDataUrl,
+        });
+      }
+    } catch {
+      // fall through to Openverse
+    }
+
+    // Tier 3: Openverse free Creative Commons fallback
     try {
       const ovRes = await fetch(
         `https://api.openverse.org/v1/images/?q=${encodeURIComponent(prompt)}&page_size=5&mature=false`,

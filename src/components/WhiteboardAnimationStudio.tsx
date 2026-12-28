@@ -247,8 +247,28 @@ export default function WhiteboardAnimationStudio({
           .map((s) => s.trim())
           .filter((s) => s.length > 2);
       }
-      if (chunks.length === 0) chunks = [raw];
-      chunks = chunks.slice(0, 12);
+      // v16.0: Auto-split long paragraphs (>18 words) into punchy 5–8s scenes so video never stalls!
+      const expandedChunks: string[] = [];
+      for (const ch of chunks) {
+        const wds = ch.split(/\s+/).filter(Boolean);
+        if (wds.length <= 18) {
+          expandedChunks.push(ch);
+        } else {
+          const subParts = ch
+            .split(/(?<=[.!؟?؛])\s+|\s*[،,]\s*(?=.{18,})/)
+            .map((s) => s.trim())
+            .filter((s) => s.length > 2);
+          if (subParts.length > 1) {
+            expandedChunks.push(...subParts);
+          } else {
+            for (let k = 0; k < wds.length; k += 14) {
+              expandedChunks.push(wds.slice(k, k + 14).join(" "));
+            }
+          }
+        }
+      }
+      chunks = expandedChunks.length > 0 ? expandedChunks : [raw];
+      chunks = chunks.slice(0, 14);
 
       const baseScenes: WbScene50[] = chunks.map((chunk, i) => {
         const words = chunk.split(/\s+/);
@@ -723,7 +743,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA CINEMA DIRECTOR • 15.1 👑
+            WAMDA CINEMA DIRECTOR • 16.0 👑
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Real-Hand Whiteboard Studio" : "استوديو السبورة والرسومات (يد حقيقية)"}

@@ -26,6 +26,7 @@ import {
   generateAllScenesAiVoiceUltra60,
 } from "../lib/whiteboardVoiceUltra60";
 import { preloadRealHandImage90 } from "../lib/whiteboardHandUltra60";
+import { loadStudioStateIdb14, saveStudioStateIdb14 } from "../lib/whiteboardStorage14";
 import { extractVisualBeats70 } from "../lib/whiteboardVisualBrain70";
 import {
   AspectMode50,
@@ -73,6 +74,8 @@ export default function WhiteboardAnimationStudio({
     infiniteBoard: false,
   });
   const [artStyle, setArtStyle] = useState<SignatureArtStyle>("whiteboard");
+  const [characterLock, setCharacterLock] = useState("");
+  const [idbLoaded, setIdbLoaded] = useState(false);
   const [fullScript, setFullScript] = useState("");
   const [aiIdea, setAiIdea] = useState("");
   const [ideaLoading, setIdeaLoading] = useState(false);
@@ -114,29 +117,32 @@ export default function WhiteboardAnimationStudio({
     setTimeout(() => setToast(""), 3200);
   };
 
-  // Preload photorealistic human hand PNG + load saved studio state
+  // Preload photorealistic human hand PNG + load unlimited IndexedDB studio state (Fix #6)
   useEffect(() => {
     preloadRealHandImage90();
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed?.project?.scenes?.length > 0) setProject(parsed.project);
-        if (typeof parsed?.fullScript === "string") setFullScript(parsed.fullScript);
-        if (parsed?.artStyle) setArtStyle(parsed.artStyle);
-      }
-    } catch {
-      // ignore storage errors
-    }
+    let mounted = true;
+    loadStudioStateIdb14<{
+      project?: WbProject50;
+      fullScript?: string;
+      artStyle?: SignatureArtStyle;
+      characterLock?: string;
+    }>().then((parsed) => {
+      if (!mounted) return;
+      if (parsed?.project?.scenes?.length) setProject(parsed.project);
+      if (typeof parsed?.fullScript === "string") setFullScript(parsed.fullScript);
+      if (parsed?.artStyle) setArtStyle(parsed.artStyle);
+      if (typeof parsed?.characterLock === "string") setCharacterLock(parsed.characterLock);
+      setIdbLoaded(true);
+    });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ project, fullScript, artStyle }));
-    } catch {
-      // ignore quota errors
-    }
-  }, [project, fullScript, artStyle]);
+    if (!idbLoaded) return;
+    saveStudioStateIdb14({ project, fullScript, artStyle, characterLock });
+  }, [idbLoaded, project, fullScript, artStyle, characterLock]);
 
   const safeIdx = Math.min(activeSceneIdx, Math.max(0, project.scenes.length - 1));
   const totalDurationSec = getTotalDurationSec50(project.scenes);
@@ -164,7 +170,7 @@ export default function WhiteboardAnimationStudio({
       const res = await fetch("/api/whiteboard-art", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: promptText, artStyle: style }),
+        body: JSON.stringify({ prompt: promptText, artStyle: style, characterLock: characterLock.trim() }),
       });
       const data = await res.json();
       if (res.ok && data?.ok && data?.dataUrl) {
@@ -252,32 +258,45 @@ export default function WhiteboardAnimationStudio({
         };
       });
 
+      // Fix #5: 3x Faster Parallel Batch AI Illustration Generation (batches of 3!)
       const illustratedScenes: WbScene50[] = [...baseScenes];
       let artOk = 0;
-      for (let i = 0; i < illustratedScenes.length; i++) {
-        const sc = illustratedScenes[i];
-        const beats = extractVisualBeats70(sc.title, sc.subtitle);
-        const promptQ = beats.beat1?.enPrompt || `${sc.title} ${sc.subtitle}`.slice(0, 100);
+      let doneArt = 0;
+      const ART_BATCH = 3;
+      for (let start = 0; start < illustratedScenes.length; start += ART_BATCH) {
+        const batch = illustratedScenes.slice(start, start + ART_BATCH);
         setBuildStatus(
           isEn
-            ? `2/3 Drawing AI scene ${i + 1}/${illustratedScenes.length}...`
-            : `2/3 جاري رسم صورة مشهد ${i + 1} من ${illustratedScenes.length}...`
+            ? `2/3 Drawing AI scenes ${start + 1}-${Math.min(illustratedScenes.length, start + ART_BATCH)} of ${illustratedScenes.length}...`
+            : `2/3 جاري رسم مشاهد ${start + 1}–${Math.min(illustratedScenes.length, start + ART_BATCH)} من ${illustratedScenes.length} بالتوازي (أسرع 3x)...`
         );
-        const imgUrl = await fetchSceneIllustration(promptQ, artStyle);
-        let imgUrl2: string | undefined = undefined;
-        if (beats.beat2 && beats.beat2.id !== beats.beat1?.id) {
-          setBuildStatus(
-            isEn
-              ? `2/3 Drawing 2nd visual for scene ${i + 1}/${illustratedScenes.length}...`
-              : `2/3 رسم اللقطة الثانية لمشهد ${i + 1} من ${illustratedScenes.length}...`
-          );
-          const second = await fetchSceneIllustration(beats.beat2.enPrompt, artStyle);
-          if (second) imgUrl2 = second;
-        }
-        if (imgUrl) {
-          illustratedScenes[i] = { ...sc, sketchDataUrl: imgUrl, sketchDataUrl2: imgUrl2 };
-          artOk++;
-        }
+        await Promise.all(
+          batch.map(async (sc, offset) => {
+            const idx = start + offset;
+            const beats = extractVisualBeats70(sc.title, sc.subtitle);
+            const promptQ = beats.beat1?.enPrompt || `${sc.title} ${sc.subtitle}`.slice(0, 100);
+            const [imgUrl, second] = await Promise.all([
+              fetchSceneIllustration(promptQ, artStyle),
+              beats.beat2 && beats.beat2.id !== beats.beat1?.id
+                ? fetchSceneIllustration(beats.beat2.enPrompt, artStyle)
+                : Promise.resolve(null),
+            ]);
+            if (imgUrl) {
+              illustratedScenes[idx] = {
+                ...sc,
+                sketchDataUrl: imgUrl,
+                sketchDataUrl2: second || undefined,
+              };
+              artOk++;
+            }
+            doneArt++;
+            setBuildStatus(
+              isEn
+                ? `2/3 Illustrated ${doneArt}/${illustratedScenes.length} scenes...`
+                : `2/3 تم رسم ${doneArt} من ${illustratedScenes.length} مشاهد...`
+            );
+          })
+        );
       }
 
       setBuildStatus(isEn ? "3/3 Recording synced voiceover..." : "3/3 جاري تسجيل الصوت ومزامنة المشاهد...");
@@ -647,7 +666,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA CINEMA DIRECTOR • 13.0 👑
+            WAMDA CINEMA DIRECTOR • 14.0 👑
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Real-Hand Whiteboard Studio" : "استوديو السبورة والرسومات (يد حقيقية)"}
@@ -854,6 +873,23 @@ export default function WhiteboardAnimationStudio({
               {project.logoDataUrl ? (isEn ? "✓ Logo" : "✓ اللوجو") : isEn ? "🖼️ Logo" : "🖼️ لوجو"}
               <input type="file" accept="image/*" onChange={handleUploadChannelLogo} className="hidden" />
             </label>
+          </div>
+
+          {/* Fix #3: Optional Character Consistency Lock across ALL scenes */}
+          <div className="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-cyan-400/20 px-3 py-2">
+            <span className="text-[11px] font-black text-cyan-300 shrink-0">
+              👤 {isEn ? "Character Lock:" : "تثبيت الشخصية:"}
+            </span>
+            <input
+              value={characterLock}
+              onChange={(e) => setCharacterLock(e.target.value)}
+              placeholder={
+                isEn
+                  ? "Optional (e.g. young Arab man with glasses & blue shirt)"
+                  : "اختياري (مثلاً: شاب عربي بنضارة وقميص أزرق — يثبت شكله في كل المشاهد)"
+              }
+              className="flex-1 bg-transparent outline-none text-xs text-white placeholder:text-white/35"
+            />
           </div>
 
           {/* 4. ONE Hero Action Button */}
@@ -1164,7 +1200,7 @@ export default function WhiteboardAnimationStudio({
                   ? `⏳ ${isEn ? "Exporting" : "جاري التحميل"} ${exportPct}%`
                   : isEn
                   ? `⬇️ Download HD Video (${exportQuality})`
-                  : `⬇️ تحميل الفيديو كامل (${exportQuality})`}
+                  : `⬇️ تحميل الفيديو MP4 / HD (${exportQuality})`}
               </button>
               <button
                 type="button"

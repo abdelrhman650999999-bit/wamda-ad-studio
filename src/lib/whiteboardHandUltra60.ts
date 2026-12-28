@@ -1,5 +1,5 @@
-// Whiteboard REAL-HAND 9.0 — Photorealistic Transparent Human Hand Holding Marker (/wb-real-hand.png)
-// Exact chisel marker nib anchored pixel-for-pixel at (0.0092 * W, 0.0841 * H)
+// Whiteboard Cinema Director 14.0 — Real Photorealistic Hand + True Ink-Contour Stroke Tracer (Fix #1)
+// Samples actual dark ink pixels of each AI drawing and traces a connected nearest-neighbor artist path!
 
 import { BoardSurface50, HandStyle50 } from "./whiteboardEngine50";
 
@@ -63,7 +63,6 @@ export function drawHandUltra60(
 
   const img = getRealHandImage();
   if (img && img.complete && img.naturalWidth > 0) {
-    // Proportional realistic hand size relative to canvas
     const targetH = Math.max(210, Math.min(430, canvasMinDim * 0.56));
     const targetW = targetH * (img.naturalWidth / img.naturalHeight);
     // Exact measured chisel marker nib in /wb-real-hand.png: (0.0092, 0.0841)
@@ -81,7 +80,90 @@ export function drawHandUltra60(
   ctx.restore();
 }
 
-// Smooth Studio Line-Art Reveal for AI VideoScribe Illustrations (Large & Crisp)
+// Cache traced normalized ink contour points ([nx, ny] in 0..1) per image src
+const inkPathCache = new Map<string, Array<[number, number]>>();
+
+function getOrTraceInkPath14(img: HTMLImageElement): Array<[number, number]> {
+  const key = img.src;
+  const cached = inkPathCache.get(key);
+  if (cached) return cached;
+
+  const G = 42;
+  const pts: Array<[number, number]> = [];
+  try {
+    const off = document.createElement("canvas");
+    off.width = G;
+    off.height = G;
+    const octx = off.getContext("2d", { willReadFrequently: true });
+    if (octx) {
+      octx.fillStyle = "#ffffff";
+      octx.fillRect(0, 0, G, G);
+      octx.drawImage(img, 0, 0, G, G);
+      const data = octx.getImageData(0, 0, G, G).data;
+
+      // Collect non-white ink cells (luminance < 228)
+      const rawCells: Array<[number, number]> = [];
+      for (let y = 0; y < G; y++) {
+        for (let x = 0; x < G; x++) {
+          const i = (y * G + x) * 4;
+          const lum = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+          if (lum < 226) {
+            rawCells.push([(x + 0.5) / G, (y + 0.5) / G]);
+          }
+        }
+      }
+
+      if (rawCells.length > 6) {
+        // Order ink cells using greedy nearest-neighbor contour tracing starting from top-most ink pixel!
+        const used = new Uint8Array(rawCells.length);
+        let cur = 0; // top-most pixel since we scanned y=0..G-1
+        used[cur] = 1;
+        pts.push(rawCells[cur]);
+
+        const maxPts = Math.min(rawCells.length, 320);
+        const stepStride = Math.max(1, Math.floor(rawCells.length / maxPts));
+
+        for (let step = 1; step < rawCells.length; step++) {
+          const [cx, cy] = rawCells[cur];
+          let bestIdx = -1;
+          let bestDist = 999;
+          for (let j = 0; j < rawCells.length; j++) {
+            if (used[j]) continue;
+            const dx = rawCells[j][0] - cx;
+            const dy = rawCells[j][1] - cy;
+            const d = dx * dx + dy * dy;
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = j;
+              if (d < 0.0012) break; // immediate neighbor found!
+            }
+          }
+          if (bestIdx === -1) break;
+          used[bestIdx] = 1;
+          cur = bestIdx;
+          if (step % stepStride === 0 || step === rawCells.length - 1) {
+            pts.push(rawCells[cur]);
+          }
+        }
+      }
+    }
+  } catch {
+    // CORS or canvas fallback
+  }
+
+  // Fallback organic zig-zag path if image had no extractable pixels
+  if (pts.length < 6) {
+    for (let i = 0; i <= 36; i++) {
+      const t = i / 36;
+      pts.push([0.15 + 0.7 * ((Math.sin(t * 14) + 1) * 0.5), 0.12 + 0.76 * t]);
+    }
+  }
+
+  inkPathCache.set(key, pts);
+  return pts;
+}
+
+// Cinema Director 14.0: True Ink-Contour Stroke Reveal (Hand traces REAL ink lines, NEVER robotic diagonal wipe!)
 export function drawIllustrationRevealUltra60(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -100,41 +182,48 @@ export function drawIllustrationRevealUltra60(
   const p = Math.max(0, Math.min(1, drawPhase));
   if (p <= 0.005) return null;
 
+  const drawCleanImage = () => {
+    if (surface === "whiteboard" || surface === "kraft") {
+      ctx.globalCompositeOperation = "multiply";
+    } else {
+      ctx.fillStyle = "rgba(248, 250, 252, 0.96)";
+      ctx.fillRect(sx - 6, sy - 6, dw + 12, dh + 12);
+    }
+    ctx.drawImage(img, sx, sy, dw, dh);
+  };
+
+  // Once finished drawing, render crisp full image directly with zero clip overhead
+  if (p >= 0.99) {
+    ctx.save();
+    drawCleanImage();
+    ctx.restore();
+    return null;
+  }
+
+  const inkPts = getOrTraceInkPath14(img);
+  const exactIdx = p * (inkPts.length - 1);
+  const count = Math.max(1, Math.floor(exactIdx));
+  const frac = exactIdx - Math.floor(exactIdx);
+
+  // Brush radius proportional to image size so traced strokes fuse seamlessly without gaps
+  const brushR = Math.max(16, Math.min(dw, dh) * 0.125);
+
   ctx.save();
-
-  // Diagonal progressive reveal polygon (top-right to bottom-left matching natural right-hand motion!)
-  const sweep = p * (dw + dh);
   ctx.beginPath();
-  ctx.moveTo(sx + dw, sy);
-  ctx.lineTo(sx + dw - Math.min(dw, sweep), sy);
-  if (sweep > dw) {
-    ctx.lineTo(sx, sy + Math.min(dh, sweep - dw));
+  for (let i = 0; i <= count; i++) {
+    const px = sx + inkPts[i][0] * dw;
+    const py = sy + inkPts[i][1] * dh;
+    ctx.moveTo(px + brushR, py);
+    ctx.arc(px, py, brushR, 0, Math.PI * 2);
   }
-  if (sweep > dh) {
-    ctx.lineTo(sx + dw - Math.min(dw, sweep - dh), sy + dh);
-  }
-  ctx.lineTo(sx + dw, sy + Math.min(dh, sweep));
-  ctx.closePath();
   ctx.clip();
-
-  // Multiply hides pure solid #FFFFFF background on Whiteboard & Kraft -> looks like real ink on board!
-  if (surface === "whiteboard" || surface === "kraft") {
-    ctx.globalCompositeOperation = "multiply";
-  } else {
-    ctx.fillStyle = "rgba(248, 250, 252, 0.96)";
-    ctx.fillRect(sx - 6, sy - 6, dw + 12, dh + 12);
-  }
-
-  ctx.drawImage(img, sx, sy, dw, dh);
+  drawCleanImage();
   ctx.restore();
 
-  if (p >= 1) return null;
-
-  // Realistic zig-zag marker tip position along the live reveal edge
-  const zig = (Math.sin(p * 34) + 1) * 0.5;
-  const minX = Math.max(sx, sx + dw - sweep);
-  const maxX = Math.min(sx + dw, sx + dw - (sweep - dh));
-  const tipX = minX + (maxX - minX) * zig;
-  const tipY = sy + sweep - (sx + dw - tipX);
-  return [tipX, Math.max(sy, Math.min(sy + dh, tipY))];
+  // Interpolate exact smooth hand tip along the real ink contour!
+  const pA = inkPts[Math.min(inkPts.length - 1, count)];
+  const pB = inkPts[Math.min(inkPts.length - 1, count + 1)];
+  const tipX = sx + (pA[0] + (pB[0] - pA[0]) * frac) * dw;
+  const tipY = sy + (pA[1] + (pB[1] - pA[1]) * frac) * dh;
+  return [tipX, tipY];
 }

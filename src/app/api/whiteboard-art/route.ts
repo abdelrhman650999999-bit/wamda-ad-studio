@@ -1,4 +1,4 @@
-// Whiteboard Signature Elite 11.0 — 6-Style AI Illustration Generator (/api/whiteboard-art)
+// Whiteboard Cinema Director 14.0 — 6-Style AI Art + Character Consistency Bible (/api/whiteboard-art)
 // Styles: whiteboard | kraft | storybook | pixar3d | comic | chalkboard
 
 import { NextRequest, NextResponse } from "next/server";
@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const prompt = String(body?.prompt || "").trim().slice(0, 160);
     const artStyle = String(body?.artStyle || "whiteboard");
+    const characterLock = String(body?.characterLock || "").trim().slice(0, 140);
     if (!prompt) {
       return NextResponse.json({ error: "Missing illustration prompt" }, { status: 400 });
     }
@@ -56,9 +57,14 @@ export async function POST(req: NextRequest) {
         "Style: Bold graphic-novel comic-book black ink & dynamic halftone illustration with dramatic storytelling pose, isolated on a pure solid #FFFFFF white background.";
     }
 
+    const consistencyDirective = characterLock
+      ? `CHARACTER CONSISTENCY LOCK (MUST MATCH EXACTLY IF A PERSON APPEARS): Keep the exact same recurring character appearance, face, hair, and outfit: ${characterLock}.`
+      : "Maintain clean, consistent illustration proportions and uniform stroke weight.";
+
     const artPrompt = [
       `Create a single crisp, unforgettable, highly expressive visual illustration representing: ${prompt}.`,
       styleDirective,
+      consistencyDirective,
       "CRITICAL RULES: Pure solid #FFFFFF white background, centered subject with clean white margin, ZERO text, ZERO words, ZERO Arabic or English letters, ZERO numbers, ZERO watermark, ZERO border frame.",
     ].join(" ");
 

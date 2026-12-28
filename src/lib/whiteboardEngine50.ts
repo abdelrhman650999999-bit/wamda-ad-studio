@@ -681,10 +681,30 @@ export function renderWhiteboardFrame50(
   ctx.font = `900 ${titleFont}px ${fontFamily}`;
   const titleLines = wrapLines(ctx, scene.title, textMaxW);
 
-  // Build flat word count across all title lines so words appear steadily one whole Arabic word at a time
+  // Fix #4: Phonetic Character-Length + Punctuation Weighted Word Timing (matches real Arabic speech cadence!)
+  const calcWeightedWordsShown = (lineWordsArr: string[][], phase: number): number => {
+    if (phase <= 0.01) return 0;
+    const weights: number[] = [];
+    for (const arr of lineWordsArr) {
+      for (const wd of arr) {
+        const pauseBonus = /[،,.!؟?]/.test(wd) ? 3.5 : 0;
+        weights.push(Math.max(2, wd.length + 1.5) + pauseBonus);
+      }
+    }
+    if (weights.length === 0) return 0;
+    const totalW = weights.reduce((a, b) => a + b, 0);
+    const targetW = totalW * Math.min(1, phase);
+    let acc = 0;
+    let shown = 0;
+    for (let i = 0; i < weights.length; i++) {
+      acc += weights[i];
+      shown = i + 1;
+      if (acc >= targetW) break;
+    }
+    return shown;
+  };
   const titleLineWords = titleLines.map((l) => l.split(/\s+/).filter(Boolean));
-  const totalTitleWords = Math.max(1, titleLineWords.reduce((sum, arr) => sum + arr.length, 0));
-  const shownTitleWords = textPhase <= 0.01 ? 0 : Math.min(totalTitleWords, Math.ceil(totalTitleWords * textPhase));
+  const shownTitleWords = calcWeightedWordsShown(titleLineWords, textPhase);
 
   let wordCursor = 0;
   for (let li = 0; li < titleLines.length; li++) {
@@ -755,8 +775,7 @@ export function renderWhiteboardFrame50(
     ctx.font = `700 ${subFont}px ${fontFamily}`;
     const subLines = wrapLines(ctx, scene.subtitle, textMaxW);
     const subLineWords = subLines.map((l) => l.split(/\s+/).filter(Boolean));
-    const totalSubWords = Math.max(1, subLineWords.reduce((sum, arr) => sum + arr.length, 0));
-    const shownSubWords = Math.min(totalSubWords, Math.ceil(totalSubWords * subPhase));
+    const shownSubWords = calcWeightedWordsShown(subLineWords, subPhase);
     let subCursor = 0;
 
     for (let si2 = 0; si2 < subLines.length; si2++) {

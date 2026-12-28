@@ -45,7 +45,11 @@ function schedulePenScratchToDest(
 
 function pickSupportedVideoMime50(): string {
   if (typeof MediaRecorder === "undefined") return "";
+  // Fix #2: Prioritize native MP4 (H.264 + AAC) for WhatsApp, Android Gallery, TikTok & YouTube!
   const candidates = [
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4;codecs=avc1,mp4a",
+    "video/mp4",
     "video/webm;codecs=vp9,opus",
     "video/webm;codecs=vp8,opus",
     "video/webm;codecs=vp9",

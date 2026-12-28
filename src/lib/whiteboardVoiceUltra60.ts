@@ -1,5 +1,5 @@
-// Whiteboard ULTRA 6.0 — Upgrade Pack 2 of 5
-// Built-In Per-Scene AI Arabic/English Voiceover Synthesizer & Master Synced WAV Stitcher (ZERO Music)
+// Whiteboard Cinema Director 14.0 — 3x Faster Parallel Batch AI Voiceover & WAV Stitcher (Fix #5)
+// ZERO Background Music — Pure Human Voiceover Only!
 
 import { WbScene50 } from "./whiteboardEngine50";
 
@@ -30,8 +30,8 @@ function encodeFloat32ToWavBlob(samples: Float32Array, sampleRate: number): Blob
   writeStr(8, "WAVE");
   writeStr(12, "fmt ");
   view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, 1, true); // Mono
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
   view.setUint32(24, sampleRate, true);
   view.setUint32(28, sampleRate * 2, true);
   view.setUint16(32, 2, true);
@@ -68,7 +68,7 @@ export async function generateAllScenesAiVoiceUltra60(
   scenes: WbScene50[],
   voice: UltraVoiceId60,
   style: UltraVoiceStyle60,
-  onProgress?: (idx: number, total: number) => void
+  onProgress?: (done: number, total: number) => void
 ): Promise<{
   masterUrl: string;
   totalDurationSec: number;
@@ -83,47 +83,57 @@ export async function generateAllScenesAiVoiceUltra60(
 
   const targetRate = 24000;
   const audioCtx = new AudioCtxCtor();
-  const segments: Float32Array[] = [];
-  const sceneDurations: number[] = [];
+  const pcmList: Array<Float32Array | null> = new Array(scenes.length).fill(null);
+  let completed = 0;
 
   try {
-    for (let i = 0; i < scenes.length; i++) {
-      onProgress?.(i + 1, scenes.length);
-      const sc = scenes[i];
-      const spokenText = `${sc.title || ""}. ${sc.subtitle || ""}`.trim();
-      let pcm: Float32Array | null = null;
-
-      if (spokenText.length > 2) {
-        try {
-          const res = await fetch("/api/voiceover", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: spokenText, voice, style }),
-          });
-          if (res.ok) {
-            const arr = await res.arrayBuffer();
-            if (arr.byteLength > 256) {
-              const decoded = await audioCtx.decodeAudioData(arr.slice(0));
-              pcm = resampleMono(decoded, targetRate);
+    // 3x faster parallel batches of 3 while preserving exact scene order!
+    const BATCH = 3;
+    for (let start = 0; start < scenes.length; start += BATCH) {
+      const slice = scenes.slice(start, start + BATCH);
+      await Promise.all(
+        slice.map(async (sc, offset) => {
+          const idx = start + offset;
+          const spokenText = `${sc.title || ""} ${sc.subtitle || ""}`.trim();
+          if (spokenText.length > 1) {
+            try {
+              const res = await fetch("/api/voiceover", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text: spokenText, voice, style }),
+              });
+              if (res.ok) {
+                const arr = await res.arrayBuffer();
+                if (arr.byteLength > 256) {
+                  const decoded = await audioCtx.decodeAudioData(arr.slice(0));
+                  pcmList[idx] = resampleMono(decoded, targetRate);
+                }
+              }
+            } catch {
+              pcmList[idx] = null;
             }
           }
-        } catch {
-          pcm = null;
-        }
-      }
+          completed++;
+          onProgress?.(completed, scenes.length);
+        })
+      );
+    }
 
+    const segments: Float32Array[] = [];
+    const sceneDurations: number[] = [];
+
+    for (let i = 0; i < scenes.length; i++) {
+      const pcm = pcmList[i];
       if (pcm && pcm.length > 0) {
-        // Pad with 0.35s natural breath pause and round scene duration cleanly to 0.1s
-        const rawSec = pcm.length / targetRate + 0.35;
-        const alignedSec = Math.max(2.5, Math.ceil(rawSec * 10) / 10);
+        const rawSec = pcm.length / targetRate + 0.3;
+        const alignedSec = Math.max(2.2, Math.ceil(rawSec * 10) / 10);
         const exactSamples = Math.round(alignedSec * targetRate);
         const slot = new Float32Array(exactSamples);
         slot.set(pcm.subarray(0, Math.min(pcm.length, exactSamples)), 0);
         segments.push(slot);
         sceneDurations.push(alignedSec);
       } else {
-        // Preserve clean silent slot matching scene's existing duration if a single line fails
-        const fallbackSec = Math.max(2.5, sc.durationSec || 4);
+        const fallbackSec = Math.max(2.5, scenes[i].durationSec || 4);
         segments.push(new Float32Array(Math.round(fallbackSec * targetRate)));
         sceneDurations.push(fallbackSec);
       }

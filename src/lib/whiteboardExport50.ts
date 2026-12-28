@@ -11,6 +11,7 @@ export interface ExportVideoOptions50 {
   quality: ExportQuality50;
   voiceUrl?: string | null;
   penSfxOn?: boolean;
+  syncOffsetSec?: number;
   onProgress?: (pct: number, sceneIdx: number, totalScenes: number) => void;
   cancelRef?: { cancelled: boolean };
 }
@@ -86,9 +87,11 @@ export async function exportWhiteboardVideoWebm50(
           const resp = await fetch(voiceUrl);
           const arr = await resp.arrayBuffer();
           const decoded = await audioCtx.decodeAudioData(arr);
-          decodedVoiceDurMs = Math.max(0, Math.round(decoded.duration * 1000));
+          const rate = Math.max(0.5, Math.min(2, project.voiceRate || 1));
+          decodedVoiceDurMs = Math.max(0, Math.round((decoded.duration / rate) * 1000));
           voiceSource = audioCtx.createBufferSource();
           voiceSource.buffer = decoded;
+          voiceSource.playbackRate.value = rate;
           voiceSource.connect(audioDest);
         }
       }
@@ -124,14 +127,53 @@ export async function exportWhiteboardVideoWebm50(
     });
 
     const totalScenes = project.scenes.length;
-    const totalMs = project.scenes.reduce(
-      (sum, sc) => sum + Math.max(1500, (sc.durationSec || 4) * 1000),
-      0
+    // v38.0: Exact sum-locked scene durations matched to decodedVoiceDurMs (zero drift, zero cut-off scenes!)
+    const rawDursMs = project.scenes.map((sc) =>
+      Math.max(600, Math.round((sc.durationSec || 4) * 1000))
     );
+    const rawTotalMs = Math.max(1, rawDursMs.reduce((a, b) => a + b, 0));
+    let sceneDursMs = rawDursMs;
+    let totalMs = rawTotalMs;
+
+    if (decodedVoiceDurMs > 0 && totalScenes > 0) {
+      const minSceneMs = Math.min(600, Math.floor(decodedVoiceDurMs / totalScenes));
+      const scaled = rawDursMs.map((d) =>
+        Math.max(minSceneMs, Math.round((d / rawTotalMs) * decodedVoiceDurMs))
+      );
+      const scaledSum = scaled.reduce((a, b) => a + b, 0);
+      const diff = decodedVoiceDurMs - scaledSum;
+      scaled[scaled.length - 1] = Math.max(
+        minSceneMs,
+        scaled[scaled.length - 1] + diff
+      );
+      sceneDursMs = scaled;
+      totalMs = scaled.reduce((a, b) => a + b, 0);
+    }
+
+    const cumEndMs: number[] = [];
+    let accMs = 0;
+    for (let i = 0; i < sceneDursMs.length; i++) {
+      accMs += sceneDursMs[i];
+      cumEndMs.push(accMs);
+    }
+
+    const syncOffsetMs = Math.round((opts.syncOffsetSec ?? 0.25) * 1000);
+
+    // Ensure AudioContext is running before starting master clock
+    if (audioCtx && audioCtx.state === "suspended") {
+      try {
+        await audioCtx.resume();
+      } catch {
+        // ignore
+      }
+    }
 
     // Render first frame before starting recorder (all images guaranteed loaded!)
     renderWhiteboardFrame50(ctx, width, height, project, 0, 0);
     recorder.start(250);
+
+    const perfStartMs = performance.now();
+    const audioStartSec = audioCtx ? audioCtx.currentTime : 0;
     if (voiceSource) {
       try {
         voiceSource.start();
@@ -140,60 +182,62 @@ export async function exportWhiteboardVideoWebm50(
       }
     }
 
-    let elapsedTotal = 0;
+    // v38.0: Single master-clock render loop (locks visuals 1:1 to AudioContext clock across all scenes)
+    const endPadMs = 180;
+    await new Promise<void>((resolve) => {
+      let done = false;
+      let rafId = 0;
+      let timerId = 0;
 
-    for (let i = 0; i < totalScenes; i++) {
-      if (cancelRef?.cancelled) break;
-      const sc = project.scenes[i];
-      const durMs = Math.max(1500, (sc.durationSec || 4) * 1000);
-      const startT = performance.now();
+      const tick = () => {
+        if (done) return;
+        if (cancelRef?.cancelled) {
+          done = true;
+          cancelAnimationFrame(rafId);
+          clearTimeout(timerId);
+          resolve();
+          return;
+        }
 
-      await new Promise<void>((resolve) => {
-        let done = false;
-        let rafId = 0;
-        let timerId = 0;
-        const tick = () => {
-          if (done) return;
-          if (cancelRef?.cancelled) {
-            done = true;
-            cancelAnimationFrame(rafId);
-            clearTimeout(timerId);
-            resolve();
-            return;
+        const perfElapsed = Math.max(0, performance.now() - perfStartMs);
+        const audioElapsed =
+          audioCtx && voiceSource
+            ? Math.max(0, (audioCtx.currentTime - audioStartSec) * 1000)
+            : 0;
+        const elapsedMs = audioElapsed > 15 ? audioElapsed : perfElapsed;
+
+        const visualMs = Math.max(0, Math.min(totalMs, elapsedMs + syncOffsetMs));
+        let activeIdx = totalScenes - 1;
+        for (let i = 0; i < totalScenes; i++) {
+          if (visualMs < cumEndMs[i]) {
+            activeIdx = i;
+            break;
           }
-          const localElapsed = performance.now() - startT;
-          const p = Math.min(1, localElapsed / durMs);
-          renderWhiteboardFrame50(ctx, width, height, project, i, p);
+        }
+        const segStart = activeIdx === 0 ? 0 : cumEndMs[activeIdx - 1];
+        const segDur = Math.max(1, sceneDursMs[activeIdx] || 1000);
+        const p = Math.max(0, Math.min(1, (visualMs - segStart) / segDur));
 
-          const pct = Math.min(
-            99,
-            Math.round(((elapsedTotal + localElapsed) / Math.max(1, totalMs)) * 100)
-          );
-          onProgress?.(pct, i, totalScenes);
+        renderWhiteboardFrame50(ctx, width, height, project, activeIdx, p);
 
-          if (p >= 1) {
-            done = true;
-            cancelAnimationFrame(rafId);
-            clearTimeout(timerId);
-            resolve();
-          } else {
-            rafId = requestAnimationFrame(tick);
-            // Safety pump in case mobile Chrome throttles requestAnimationFrame mid-export
-            timerId = window.setTimeout(tick, 45);
-          }
-        };
-        tick();
-      });
+        const pct = Math.min(99, Math.round((elapsedMs / Math.max(1, totalMs)) * 100));
+        onProgress?.(pct, activeIdx, totalScenes);
 
-      elapsedTotal += durMs;
-    }
+        if (elapsedMs >= totalMs + endPadMs) {
+          renderWhiteboardFrame50(ctx, width, height, project, Math.max(0, totalScenes - 1), 1);
+          done = true;
+          cancelAnimationFrame(rafId);
+          clearTimeout(timerId);
+          resolve();
+        } else {
+          rafId = requestAnimationFrame(tick);
+          // Safety pump in case mobile Chrome throttles requestAnimationFrame mid-export
+          timerId = window.setTimeout(tick, 33);
+        }
+      };
 
-    // v18.0: If voiceover is slightly longer than scene timings, hold final crisp frame until voice ends!
-    if (decodedVoiceDurMs > elapsedTotal && !cancelRef?.cancelled) {
-      const extraMs = Math.min(8000, decodedVoiceDurMs - elapsedTotal + 150);
-      renderWhiteboardFrame50(ctx, width, height, project, Math.max(0, totalScenes - 1), 1);
-      await new Promise((r) => setTimeout(r, extraMs));
-    }
+      tick();
+    });
     if (voiceSource) {
       try {
         voiceSource.stop();

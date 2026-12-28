@@ -909,8 +909,9 @@ export default function WhiteboardAnimationStudio({
       const { blob, filename } = await exportWhiteboardVideoWebm50({
         project,
         quality: exportQuality,
-        voiceUrl,
+        voiceUrl: voiceUrlRef.current || voiceUrl,
         penSfxOn: false,
+        syncOffsetSec: syncOffsetRef.current,
         cancelRef: exportCancelRef.current,
         onProgress: (pct) => setExportPct(pct),
       });
@@ -1254,7 +1255,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 37.0 🎯
+            WAMDA VIRAL STUDIO • 38.0 🎯
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}

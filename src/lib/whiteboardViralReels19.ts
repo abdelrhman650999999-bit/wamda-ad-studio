@@ -509,6 +509,380 @@ function drawSceneExitTransition26(
   }
 }
 
+// v38.0: Crisp Offline Semantic Whiteboard Vector Sketch Renderer (guarantees 100% of scenes have a real hand-drawn illustration!)
+function pickOfflineMotif38(scene: WbScene50, sceneIdx: number): string {
+  const txt = `${scene.title || ""} ${scene.badgeText || ""} ${scene.narration || ""} ${scene.visualPrompt || ""}`.toLowerCase();
+  if (/شجر|جذور|بذر|نمو|زرع|أرض|تحت|نبات|tree|root|grow|seed|plant/.test(txt)) return "tree";
+  if (/وقت|ساعة|يوم|شهر|سنة|صبر|انتظر|تراكم|لحظ|clock|time|wait|day|hour/.test(txt)) return "clock";
+  if (/فكر|عقل|ذكاء|سر|حقيق|مخ|اكتشف|وعي|idea|brain|light|mind|secret/.test(txt)) return "bulb";
+  if (/هدف|تركيز|حلم|نش|دق|goal|target|focus|aim|dream/.test(txt)) return "target";
+  if (/خطو|سلم|تقدم|مستوى|صعود|مكمل|كمل|استمر|تطور|step|climb|level|keep|stairs/.test(txt)) return "stairs";
+  if (/نتيج|ربح|فلوس|مال|استثمار|إحصا|نسب|تضاعف|مليون|chart|money|profit|result|compound/.test(txt)) return "chart";
+  if (/انضباط|التزام|قو|حماي|صح|تأكد|ثبات|أمان|shield|strong|check|habit/.test(txt)) return "shield";
+  if (/قلب|نفس|إحساس|شعور|ناس|حياة|تعب|حب|مشاعر|heart|feel|life|self/.test(txt)) return "heart";
+  if (/كتاب|تعلم|اقرأ|درس|معلوم|مذاكر|اكتب|قلم|book|learn|read|study|write/.test(txt)) return "book";
+  if (/بطل|فوز|قمة|جائز|أفضل|ممتاز|كأس|نجاح|trophy|win|best|top|champion/.test(txt)) return "trophy";
+  if (/انطلاق|صاروخ|سرع|طاق|بداي|شعل|rocket|launch|fast|energy|start/.test(txt)) return "rocket";
+  const cycle = ["bulb", "stairs", "tree", "target", "clock", "chart", "shield", "heart", "book", "trophy", "rocket"];
+  return cycle[sceneIdx % cycle.length];
+}
+
+function drawOfflineVectorSketch38(
+  ctx: CanvasRenderingContext2D,
+  scene: WbScene50,
+  sceneIdx: number,
+  cx: number,
+  cy: number,
+  size: number,
+  drawPhase: number,
+  accent: string,
+  soft: string
+): [number, number] | null {
+  const motif = pickOfflineMotif38(scene, sceneIdx);
+  const p = Math.max(0.02, Math.min(1, drawPhase));
+  const r = size * 0.44;
+  const ink = "#0f172a";
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Subtle hand-drawn pastel backdrop blob
+  ctx.fillStyle = soft;
+  ctx.globalAlpha = Math.min(0.95, p * 1.4);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dashed whiteboard sketch ring
+  ctx.strokeStyle = accent;
+  ctx.globalAlpha = 0.28 * p;
+  ctx.lineWidth = Math.max(2, size * 0.014);
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.96, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Reveal clip progressively from top-left to bottom-right for authentic hand-drawn feel
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.rect(-size * 0.6, -size * 0.6, size * 1.2, size * 1.2 * Math.min(1, p * 1.15));
+  ctx.clip();
+
+  const lw = Math.max(3, size * 0.026);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = lw;
+
+  if (motif === "tree") {
+    // Ground line
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.72, r * 0.16);
+    ctx.lineTo(r * 0.72, r * 0.16);
+    ctx.stroke();
+    // Deep roots below ground
+    ctx.strokeStyle = "#92400e";
+    ctx.lineWidth = lw * 0.85;
+    const roots: [number, number, number, number][] = [
+      [0, r * 0.16, -r * 0.34, r * 0.68],
+      [0, r * 0.16, 0, r * 0.76],
+      [0, r * 0.16, r * 0.34, r * 0.68],
+      [-r * 0.18, r * 0.42, -r * 0.46, r * 0.56],
+      [r * 0.18, r * 0.42, r * 0.46, r * 0.56],
+    ];
+    for (const [x1, y1, x2, y2] of roots) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo((x1 + x2) * 0.5, (y1 + y2) * 0.5 + 8, x2, y2);
+      ctx.stroke();
+    }
+    // Trunk
+    ctx.fillStyle = "#b45309";
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.1, r * 0.16);
+    ctx.lineTo(-r * 0.07, -r * 0.24);
+    ctx.lineTo(r * 0.07, -r * 0.24);
+    ctx.lineTo(r * 0.1, r * 0.16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Lush canopy
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.42, r * 0.36, 0, Math.PI * 2);
+    ctx.arc(-r * 0.28, -r * 0.28, r * 0.24, 0, Math.PI * 2);
+    ctx.arc(r * 0.28, -r * 0.28, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (motif === "clock") {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Ticks
+    for (let k = 0; k < 12; k++) {
+      const a = (k * Math.PI) / 6;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52);
+      ctx.lineTo(Math.cos(a) * r * 0.61, Math.sin(a) * r * 0.61);
+      ctx.stroke();
+    }
+    // Hands
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = lw * 1.15;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -r * 0.38);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(r * 0.3, r * 0.14);
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.arc(0, 0, lw * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (motif === "bulb") {
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.14, r * 0.44, Math.PI * 0.78, Math.PI * 0.22, false);
+    ctx.lineTo(r * 0.2, r * 0.34);
+    ctx.lineTo(-r * 0.2, r * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Base
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillRect(-r * 0.18, r * 0.36, r * 0.36, r * 0.22);
+    ctx.strokeRect(-r * 0.18, r * 0.36, r * 0.36, r * 0.22);
+    // Rays
+    ctx.strokeStyle = accent;
+    for (let k = 0; k < 7; k++) {
+      const a = -Math.PI * 0.95 + (k * Math.PI * 0.9) / 6;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r * 0.58, -r * 0.14 + Math.sin(a) * r * 0.58);
+      ctx.lineTo(Math.cos(a) * r * 0.76, -r * 0.14 + Math.sin(a) * r * 0.76);
+      ctx.stroke();
+    }
+  } else if (motif === "target") {
+    const rings: [number, string][] = [
+      [0.68, "#ffffff"],
+      [0.46, accent],
+      [0.24, "#ffffff"],
+      [0.1, "#ef4444"],
+    ];
+    for (const [frac, col] of rings) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * frac, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Arrow hitting center
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = lw * 1.1;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.65, -r * 0.65);
+    ctx.lineTo(r * 0.04, -r * 0.04);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(r * 0.65, -r * 0.65);
+    ctx.lineTo(r * 0.45, -r * 0.68);
+    ctx.moveTo(r * 0.65, -r * 0.65);
+    ctx.lineTo(r * 0.68, -r * 0.45);
+    ctx.stroke();
+  } else if (motif === "stairs") {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.66, r * 0.56);
+    ctx.lineTo(-r * 0.66, r * 0.26);
+    ctx.lineTo(-r * 0.32, r * 0.26);
+    ctx.lineTo(-r * 0.32, -r * 0.04);
+    ctx.lineTo(r * 0.02, -r * 0.04);
+    ctx.lineTo(r * 0.02, -r * 0.34);
+    ctx.lineTo(r * 0.36, -r * 0.34);
+    ctx.lineTo(r * 0.36, -r * 0.62);
+    ctx.lineTo(r * 0.68, -r * 0.62);
+    ctx.lineTo(r * 0.68, r * 0.56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Rising arrow
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = lw * 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.58, -r * 0.05);
+    ctx.lineTo(r * 0.24, -r * 0.68);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(r * 0.24, -r * 0.68);
+    ctx.lineTo(r * 0.02, -r * 0.66);
+    ctx.moveTo(r * 0.24, -r * 0.68);
+    ctx.lineTo(r * 0.22, -r * 0.46);
+    ctx.stroke();
+  } else if (motif === "chart") {
+    // Axes
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.66, -r * 0.62);
+    ctx.lineTo(-r * 0.66, r * 0.56);
+    ctx.lineTo(r * 0.7, r * 0.56);
+    ctx.stroke();
+    // 4 growing bars
+    const heights = [0.24, 0.42, 0.62, 0.88];
+    const cols = ["#93c5fd", "#60a5fa", "#3b82f6", accent];
+    heights.forEach((hf, idx) => {
+      const bx = -r * 0.52 + idx * r * 0.3;
+      const bh = r * 1.05 * hf;
+      ctx.fillStyle = cols[idx];
+      ctx.fillRect(bx, r * 0.56 - bh, r * 0.2, bh);
+      ctx.strokeRect(bx, r * 0.56 - bh, r * 0.2, bh);
+    });
+  } else if (motif === "shield") {
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.68);
+    ctx.lineTo(r * 0.58, -r * 0.44);
+    ctx.quadraticCurveTo(r * 0.56, r * 0.34, 0, r * 0.7);
+    ctx.quadraticCurveTo(-r * 0.56, r * 0.34, -r * 0.58, -r * 0.44);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Bold white checkmark
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = lw * 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.24, r * 0.02);
+    ctx.lineTo(-r * 0.04, r * 0.22);
+    ctx.lineTo(r * 0.28, -r * 0.18);
+    ctx.stroke();
+  } else if (motif === "heart") {
+    ctx.fillStyle = "#fb7185";
+    ctx.beginPath();
+    ctx.moveTo(0, r * 0.58);
+    ctx.bezierCurveTo(-r * 0.82, r * 0.06, -r * 0.72, -r * 0.68, 0, -r * 0.24);
+    ctx.bezierCurveTo(r * 0.72, -r * 0.68, r * 0.82, r * 0.06, 0, r * 0.58);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Pulse line
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = lw * 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.36, -r * 0.02);
+    ctx.lineTo(-r * 0.14, -r * 0.02);
+    ctx.lineTo(-r * 0.04, -r * 0.22);
+    ctx.lineTo(r * 0.08, r * 0.18);
+    ctx.lineTo(r * 0.18, -r * 0.02);
+    ctx.lineTo(r * 0.36, -r * 0.02);
+    ctx.stroke();
+  } else if (motif === "book") {
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.42);
+    ctx.quadraticCurveTo(-r * 0.38, -r * 0.58, -r * 0.68, -r * 0.42);
+    ctx.lineTo(-r * 0.68, r * 0.46);
+    ctx.quadraticCurveTo(-r * 0.38, r * 0.32, 0, r * 0.48);
+    ctx.quadraticCurveTo(r * 0.38, r * 0.32, r * 0.68, r * 0.46);
+    ctx.lineTo(r * 0.68, -r * 0.42);
+    ctx.quadraticCurveTo(r * 0.38, -r * 0.58, 0, -r * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.42);
+    ctx.lineTo(0, r * 0.48);
+    ctx.stroke();
+    // Page lines
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = lw * 0.75;
+    for (let k = 0; k < 3; k++) {
+      const ly = -r * 0.18 + k * r * 0.2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.52, ly);
+      ctx.lineTo(-r * 0.14, ly);
+      ctx.moveTo(r * 0.14, ly);
+      ctx.lineTo(r * 0.52, ly);
+      ctx.stroke();
+    }
+  } else if (motif === "trophy") {
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.42, -r * 0.58);
+    ctx.lineTo(r * 0.42, -r * 0.58);
+    ctx.quadraticCurveTo(r * 0.38, r * 0.1, 0, r * 0.18);
+    ctx.quadraticCurveTo(-r * 0.38, r * 0.1, -r * 0.42, -r * 0.58);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Handles
+    ctx.beginPath();
+    ctx.arc(-r * 0.44, -r * 0.3, r * 0.18, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(r * 0.44, -r * 0.3, r * 0.18, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+    // Stem & Base
+    ctx.beginPath();
+    ctx.moveTo(0, r * 0.18);
+    ctx.lineTo(0, r * 0.46);
+    ctx.stroke();
+    ctx.fillStyle = accent;
+    ctx.fillRect(-r * 0.34, r * 0.46, r * 0.68, r * 0.18);
+    ctx.strokeRect(-r * 0.34, r * 0.46, r * 0.68, r * 0.18);
+  } else {
+    // Rocket
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.72);
+    ctx.quadraticCurveTo(r * 0.34, -r * 0.26, r * 0.26, r * 0.32);
+    ctx.lineTo(-r * 0.26, r * 0.32);
+    ctx.quadraticCurveTo(-r * 0.34, -r * 0.26, 0, -r * 0.72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Window
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.16, r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Fins & Flame
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.26, r * 0.06);
+    ctx.lineTo(-r * 0.5, r * 0.38);
+    ctx.lineTo(-r * 0.24, r * 0.32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(r * 0.26, r * 0.06);
+    ctx.lineTo(r * 0.5, r * 0.38);
+    ctx.lineTo(r * 0.24, r * 0.32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.14, r * 0.34);
+    ctx.lineTo(0, r * 0.72);
+    ctx.lineTo(r * 0.14, r * 0.34);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  if (p < 0.99) {
+    const tipX = cx + Math.sin(p * Math.PI * 5) * r * 0.45;
+    const tipY = cy - r * 0.6 + p * r * 1.25;
+    return [tipX, tipY];
+  }
+  return null;
+}
+
 export function renderViralReelsFrame19(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -1052,19 +1426,45 @@ export function renderViralReelsFrame19(
         penTip = [cardCx + t[0], cardCy + t[1]];
       }
       ctx.restore();
+    } else {
+      ctx.save();
+      rr(ctx, ix, iy, iw, ih, 8);
+      ctx.clip();
+      const vt = drawOfflineVectorSketch38(
+        ctx,
+        scene,
+        sceneIdx,
+        0,
+        iy + ih / 2,
+        Math.min(iw, ih) * 0.92,
+        drawPhase,
+        theme.accent,
+        theme.soft
+      );
+      if (vt && drawPhase < 0.99) {
+        penTip = [cardCx + vt[0], cardCy + vt[1]];
+      }
+      ctx.restore();
     }
   } else {
-    // Clean minimal accent motif when illustration is still loading (never raw blank box!)
+    // v38.0: Progressive offline semantic whiteboard vector sketch (zero empty number boxes ever!)
     ctx.save();
-    ctx.fillStyle = theme.soft;
     rr(ctx, ix, iy, iw, ih, 8);
-    ctx.fill();
-    ctx.fillStyle = theme.accent;
-    ctx.globalAlpha = 0.85;
-    ctx.font = `900 ${Math.round(ih * 0.42)}px Cairo, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(sceneIdx + 1).padStart(2, "0"), 0, iy + ih / 2);
+    ctx.clip();
+    const vt = drawOfflineVectorSketch38(
+      ctx,
+      scene,
+      sceneIdx,
+      0,
+      iy + ih / 2,
+      Math.min(iw, ih) * 0.92,
+      drawPhase,
+      theme.accent,
+      theme.soft
+    );
+    if (vt && drawPhase < 0.99) {
+      penTip = [cardCx + vt[0], cardCy + vt[1]];
+    }
     ctx.restore();
   }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-37.0-perfect-sync";
+const CACHE_NAME = "wamda-wb-38.0-export-sync-and-art";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

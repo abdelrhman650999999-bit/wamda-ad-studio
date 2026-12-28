@@ -126,7 +126,9 @@ export async function generateAllScenesAiVoiceUltra60(
     for (let i = 0; i < scenes.length; i++) {
       const pcm = pcmList[i];
       if (pcm && pcm.length > 0) {
-        const rawSec = pcm.length / targetRate + 0.3;
+        // v15.1: Real pacing cadence per delivery style (zero audio distortion!)
+        const stylePauseSec = style === "energetic" ? 0.14 : style === "calm" ? 0.65 : 0.32;
+        const rawSec = pcm.length / targetRate + stylePauseSec;
         const alignedSec = Math.max(2.2, Math.ceil(rawSec * 10) / 10);
         const exactSamples = Math.round(alignedSec * targetRate);
         const slot = new Float32Array(exactSamples);

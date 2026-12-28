@@ -702,8 +702,12 @@ export default function WhiteboardAnimationStudio({
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       flash(isEn ? `HD Video downloaded (${exportQuality})!` : `تم تحميل الفيديو بنجاح (${exportQuality})!`);
-    } catch {
-      flash(isEn ? "Video export failed on this browser" : "تعذر تصدير الفيديو على هذا المتصفح");
+    } catch (err) {
+      if (err instanceof Error && err.message === "CANCELLED") {
+        flash(isEn ? "Video export cancelled." : "تم إلغاء تحميل الفيديو.");
+      } else {
+        flash(isEn ? "Video export failed on this browser" : "تعذر تصدير الفيديو على هذا المتصفح");
+      }
     } finally {
       setExporting(false);
       setExportPct(0);
@@ -719,7 +723,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA CINEMA DIRECTOR • 15.0 👑
+            WAMDA CINEMA DIRECTOR • 15.1 👑
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Real-Hand Whiteboard Studio" : "استوديو السبورة والرسومات (يد حقيقية)"}
@@ -1257,18 +1261,31 @@ export default function WhiteboardAnimationStudio({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={exporting}
-                onClick={handleExportVideo}
-                className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-xs font-black shadow-lg disabled:opacity-60"
-              >
-                {exporting
-                  ? `⏳ ${isEn ? "Exporting" : "جاري التحميل"} ${exportPct}%`
-                  : isEn
-                  ? `⬇️ Download HD Video (${exportQuality})`
-                  : `⬇️ تحميل الفيديو MP4 / HD (${exportQuality})`}
-              </button>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={handleExportVideo}
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-xs font-black shadow-lg disabled:opacity-60"
+                >
+                  {exporting
+                    ? `⏳ ${isEn ? "Exporting" : "جاري التحميل"} ${exportPct}%`
+                    : isEn
+                    ? `⬇️ Download HD Video (${exportQuality})`
+                    : `⬇️ تحميل الفيديو MP4 / HD (${exportQuality})`}
+                </button>
+                {exporting && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportCancelRef.current.cancelled = true;
+                    }}
+                    className="px-3 py-2.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-rose-200 text-xs font-black shrink-0"
+                  >
+                    {isEn ? "✖ Cancel" : "✖ إلغاء"}
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={handleDownloadThumbnail}

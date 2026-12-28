@@ -396,7 +396,7 @@ function resolveAzureVoice(wamdaVoice: string, isArabic: boolean): { voice: stri
   return { voice: "en-US-AndrewMultilingualNeural", rate: "+2%" };
 }
 
-async function fetchAzureOfficialMp3(text: string, wamdaVoice: string): Promise<Uint8Array | null> {
+async function fetchAzureOfficialMp3(text: string, wamdaVoice: string, style = "storyteller"): Promise<Uint8Array | null> {
   const key = (process.env.AZURE_SPEECH_KEY || "").trim();
   if (!key) return null;
   const region = (process.env.AZURE_SPEECH_REGION || "eastus").trim();
@@ -406,7 +406,7 @@ async function fetchAzureOfficialMp3(text: string, wamdaVoice: string): Promise<
   const ssml =
     `<speak version='1.0' xml:lang='${isArabic ? "ar-EG" : "en-US"}'>` +
     `<voice name='${chosen.voice}'>` +
-    `<prosody rate='${chosen.rate}'>${escapeXml(text)}</prosody>` +
+    `<prosody rate='${style === "energetic" ? "+10%" : style === "calm" ? "-7%" : chosen.rate}'>${escapeXml(text)}</prosody>` +
     "</voice></speak>";
 
   try {
@@ -556,7 +556,7 @@ export async function POST(req: NextRequest) {
     }
 
     // TIER 3: Microsoft Azure Speech Official Neural API (when AZURE_SPEECH_KEY is configured)
-    const azMp3 = await fetchAzureOfficialMp3(cleanText, voice);
+    const azMp3 = await fetchAzureOfficialMp3(cleanText, voice, style);
     if (azMp3) {
       return new Response(azMp3.buffer as ArrayBuffer, {
         status: 200,

@@ -712,9 +712,34 @@ export function renderWhiteboardFrame50(
   };
   const activeHighlight = project.highlightColor ? hlMap[project.highlightColor] : surf.highlight;
 
-  const titleFont = Math.round(Math.min(w, h) * 0.062);
+  // v15.1: Auto-fit font size so long scene text NEVER overlaps the bottom voice waveform!
+  const maxTextBottomY = h - Math.round(h * 0.145);
+  let titleFont = Math.round(Math.min(w, h) * 0.062);
   ctx.font = `900 ${titleFont}px ${fontFamily}`;
-  const titleLines = wrapLines(ctx, scene.title, textMaxW);
+  let titleLines = wrapLines(ctx, scene.title, textMaxW);
+  const subFontBase = Math.round(Math.min(w, h) * 0.042);
+  let subFont = subFontBase;
+  let subLinesPreview: string[] = [];
+  if (hasSubtitle) {
+    ctx.font = `700 ${subFont}px ${fontFamily}`;
+    subLinesPreview = wrapLines(ctx, scene.subtitle, textMaxW);
+  }
+  const minTitleFont = Math.round(Math.min(w, h) * 0.036);
+  while (titleFont > minTitleFont) {
+    const neededH =
+      titleLines.length * titleFont * 1.44 +
+      (hasSubtitle ? 14 + subLinesPreview.length * subFont * 1.48 : 0);
+    if (textY + neededH <= maxTextBottomY) break;
+    titleFont = Math.max(minTitleFont, titleFont - 2);
+    subFont = Math.max(Math.round(Math.min(w, h) * 0.028), Math.round(titleFont * 0.72));
+    ctx.font = `900 ${titleFont}px ${fontFamily}`;
+    titleLines = wrapLines(ctx, scene.title, textMaxW);
+    if (hasSubtitle) {
+      ctx.font = `700 ${subFont}px ${fontFamily}`;
+      subLinesPreview = wrapLines(ctx, scene.subtitle, textMaxW);
+    }
+  }
+  ctx.font = `900 ${titleFont}px ${fontFamily}`;
 
   // Fix #4: Phonetic Character-Length + Punctuation Weighted Word Timing (matches real Arabic speech cadence!)
   const calcWeightedWordsShown = (lineWordsArr: string[][], phase: number): number => {
@@ -806,9 +831,8 @@ export function renderWhiteboardFrame50(
   const subPhase = Math.max(0, Math.min(1, (rawProgress - 0.66) / 0.26));
   if (subPhase > 0.01 && hasSubtitle) {
     textY += 14;
-    const subFont = Math.round(Math.min(w, h) * 0.042);
     ctx.font = `700 ${subFont}px ${fontFamily}`;
-    const subLines = wrapLines(ctx, scene.subtitle, textMaxW);
+    const subLines = subLinesPreview.length > 0 ? subLinesPreview : wrapLines(ctx, scene.subtitle, textMaxW);
     const subLineWords = subLines.map((l) => l.split(/\s+/).filter(Boolean));
     const shownSubWords = calcWeightedWordsShown(subLineWords, subPhase);
     let subCursor = 0;

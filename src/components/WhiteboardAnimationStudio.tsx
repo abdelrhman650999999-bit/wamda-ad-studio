@@ -95,6 +95,7 @@ export default function WhiteboardAnimationStudio({
   const [buildStatus, setBuildStatus] = useState("");
   const [regenIdx, setRegenIdx] = useState<number | null>(null);
   const [voiceSyncing, setVoiceSyncing] = useState(false);
+  const [fillingArt, setFillingArt] = useState(false);
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -426,6 +427,51 @@ export default function WhiteboardAnimationStudio({
   };
 
   // 1-Tap Re-sync Voice Only (without regenerating AI illustrations!)
+
+  // v18.0: 1-Tap Fill Missing AI Illustrations Only (never overwrites existing drawings or voiceover!)
+  const handleFillMissingArt = async () => {
+    if (fillingArt || building) return;
+    const missingIdxs = project.scenes
+      .map((sc, idx) => (!sc.sketchDataUrl ? idx : -1))
+      .filter((idx) => idx >= 0);
+    if (missingIdxs.length === 0) {
+      flash(isEn ? "All scenes already have illustrations!" : "كل المشاهد ليها رسومات بالفعل!");
+      return;
+    }
+    setFillingArt(true);
+    let added = 0;
+    try {
+      const nextScenes = [...project.scenes];
+      for (let start = 0; start < missingIdxs.length; start += 3) {
+        const batch = missingIdxs.slice(start, start + 3);
+        await Promise.all(
+          batch.map(async (idx) => {
+            const sc = nextScenes[idx];
+            const beats = extractVisualBeats70(sc.title, sc.subtitle);
+            const q = (sceneArtPrompts[sc.id] || "").trim() || beats.beat1?.enPrompt || `${sc.title} ${sc.subtitle}`.slice(0, 100);
+            const imgUrl = await fetchSceneIllustration(q, artStyle);
+            if (imgUrl) {
+              nextScenes[idx] = { ...sc, sketchDataUrl: imgUrl };
+              added++;
+            }
+          })
+        );
+      }
+      setProject((prev) => ({ ...prev, scenes: nextScenes }));
+      flash(
+        added > 0
+          ? isEn
+            ? `Added ${added} missing illustration(s)!`
+            : `تم رسم ${added} مشهد ناقص بنجاح!`
+          : isEn
+          ? "Could not generate missing illustrations right now"
+          : "تعذر توليد الرسومات الناقصة حالياً — جرّب تاني بعد لحظة"
+      );
+    } finally {
+      setFillingArt(false);
+    }
+  };
+
   const handleRegenerateVoiceOnly = async () => {
     if (voiceSyncing || building || project.scenes.length === 0) return;
     pausePlayback();
@@ -746,7 +792,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA CINEMA DIRECTOR • 17.0 👑
+            WAMDA CINEMA DIRECTOR • 18.0 👑
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Real-Hand Whiteboard Studio" : "استوديو السبورة والرسومات (يد حقيقية)"}
@@ -993,6 +1039,20 @@ export default function WhiteboardAnimationStudio({
                 {isEn ? `Scenes (${project.scenes.length})` : `المشاهد الحالية (${project.scenes.length}) • ⏱ ${formatClock50(totalDurationSec)}`}
               </span>
               <div className="flex items-center gap-1.5">
+                {project.scenes.some((s) => !s.sketchDataUrl) && (
+                  <button
+                    type="button"
+                    disabled={fillingArt || building}
+                    onClick={handleFillMissingArt}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-400/20 border border-cyan-400/40 text-cyan-200 text-[10.5px] font-black disabled:opacity-50"
+                  >
+                    {fillingArt
+                      ? "⏳ جاري الرسم..."
+                      : isEn
+                      ? "🖼️ Fill Missing Art"
+                      : "🖼️ كمّل الرسومات"}
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={voiceSyncing || building}

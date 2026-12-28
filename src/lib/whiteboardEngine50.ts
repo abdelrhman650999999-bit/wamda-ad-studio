@@ -1003,6 +1003,26 @@ export function renderWhiteboardFrame50(
     }
   }
 
+  // v18.0: Subtle editorial studio corner bracket ticks framing the board
+  ctx.save();
+  const cPad = Math.round(Math.min(w, h) * 0.032);
+  const cLen = Math.round(Math.min(w, h) * 0.036);
+  ctx.strokeStyle = project.surface === "chalkboard" || project.surface === "blueprint"
+    ? "rgba(255,255,255,0.22)"
+    : "rgba(15,23,42,0.12)";
+  ctx.lineWidth = Math.max(2, Math.round(Math.min(w, h) * 0.003));
+  ctx.beginPath();
+  // Top-left
+  ctx.moveTo(cPad, cPad + cLen); ctx.lineTo(cPad, cPad); ctx.lineTo(cPad + cLen, cPad);
+  // Top-right
+  ctx.moveTo(w - cPad - cLen, cPad); ctx.lineTo(w - cPad, cPad); ctx.lineTo(w - cPad, cPad + cLen);
+  // Bottom-left
+  ctx.moveTo(cPad, h - cPad - cLen); ctx.lineTo(cPad, h - cPad); ctx.lineTo(cPad + cLen, h - cPad);
+  // Bottom-right
+  ctx.moveTo(w - cPad - cLen, h - cPad); ctx.lineTo(w - cPad, h - cPad); ctx.lineTo(w - cPad, h - cPad - cLen);
+  ctx.stroke();
+  ctx.restore();
+
   // 4. Footer Brand Tag
   ctx.fillStyle = surf.ink;
   ctx.globalAlpha = 0.55;

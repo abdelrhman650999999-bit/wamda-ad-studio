@@ -76,6 +76,7 @@ export async function exportWhiteboardVideoWebm50(
     let audioCtx: AudioContext | null = null;
     let audioDest: MediaStreamAudioDestinationNode | null = null;
     let voiceSource: AudioBufferSourceNode | null = null;
+    let decodedVoiceDurMs = 0;
 
     try {
       if (AudioCtxCtor) {
@@ -85,6 +86,7 @@ export async function exportWhiteboardVideoWebm50(
           const resp = await fetch(voiceUrl);
           const arr = await resp.arrayBuffer();
           const decoded = await audioCtx.decodeAudioData(arr);
+          decodedVoiceDurMs = Math.max(0, Math.round(decoded.duration * 1000));
           voiceSource = audioCtx.createBufferSource();
           voiceSource.buffer = decoded;
           voiceSource.connect(audioDest);
@@ -186,6 +188,12 @@ export async function exportWhiteboardVideoWebm50(
       elapsedTotal += durMs;
     }
 
+    // v18.0: If voiceover is slightly longer than scene timings, hold final crisp frame until voice ends!
+    if (decodedVoiceDurMs > elapsedTotal && !cancelRef?.cancelled) {
+      const extraMs = Math.min(8000, decodedVoiceDurMs - elapsedTotal + 150);
+      renderWhiteboardFrame50(ctx, width, height, project, Math.max(0, totalScenes - 1), 1);
+      await new Promise((r) => setTimeout(r, extraMs));
+    }
     if (voiceSource) {
       try {
         voiceSource.stop();

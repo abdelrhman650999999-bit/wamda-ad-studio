@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-17.0-studio-polish";
+const CACHE_NAME = "wamda-wb-18.0-director-pro";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -147,6 +147,8 @@ export default function WhiteboardAnimationStudio({
   const [bgPattern, setBgPattern] = useState<"grid" | "dots" | "clean">("grid");
   const [activeVoiceEngine, setActiveVoiceEngine] = useState<string>("");
   const [activeVoiceDebug, setActiveVoiceDebug] = useState<string>("");
+  const [customVoiceLocked, setCustomVoiceLocked] = useState<boolean>(false);
+  const [customVoiceDurSec, setCustomVoiceDurSec] = useState<number>(0);
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -414,36 +416,49 @@ export default function WhiteboardAnimationStudio({
         );
       }
 
-      setBuildStatus(isEn ? "3/3 Recording synced voiceover..." : "3/3 جاري تسجيل الصوت ومزامنة المشاهد...");
       let finalScenes = illustratedScenes;
-      let nextVoiceUrl: string | null = voiceUrl;
+      let nextVoiceUrl: string | null = voiceUrlRef.current || voiceUrl;
 
-      try {
-        const { masterUrl, masterBlob, sceneDurations } = await generateAllScenesAiVoiceUltra60(
-          illustratedScenes,
-          aiVoiceId,
-          aiVoiceStyle,
-          (idx, total) => {
-            setBuildStatus(isEn ? `3/3 Voice scene ${idx}/${total}...` : `3/3 صوت مشهد ${idx} من ${total}...`);
-          }
-        );
-        if (voiceUrl && voiceUrl.startsWith("blob:")) {
-          try {
-            URL.revokeObjectURL(voiceUrl);
-          } catch {
-            // ignore
-          }
-        }
-        nextVoiceUrl = masterUrl;
-        setVoiceUrl(masterUrl);
-        voiceUrlRef.current = masterUrl;
-        saveVoiceBlobIdb15(masterBlob).catch(() => {});
+      if (customVoiceLocked && nextVoiceUrl) {
+        // v36.0: Preserve user's uploaded/recorded human voiceover and sync scene durations by text weight!
+        setBuildStatus(isEn ? "3/3 Syncing your uploaded voiceover..." : "3/3 جاري مزامنة صوتك المرفوع مع المشاهد...");
+        const totalDur = customVoiceDurSec > 1 ? customVoiceDurSec : illustratedScenes.length * 4;
+        const weights = illustratedScenes.map((sc) => Math.max(4, `${sc.title || ""} ${sc.subtitle || ""}`.trim().length));
+        const totalW = weights.reduce((a, b) => a + b, 0) || 1;
         finalScenes = illustratedScenes.map((sc, idx) => ({
           ...sc,
-          durationSec: sceneDurations[idx] || sc.durationSec,
+          durationSec: Math.max(1.8, Math.round(((weights[idx] / totalW) * totalDur) * 10) / 10),
         }));
-      } catch {
-        // Keep estimated durations if voice API is busy
+      } else {
+        setBuildStatus(isEn ? "3/3 Recording synced voiceover..." : "3/3 جاري تسجيل الصوت ومزامنة المشاهد...");
+        try {
+          const { masterUrl, masterBlob, sceneDurations, engineName } = await generateAllScenesAiVoiceUltra60(
+            illustratedScenes,
+            aiVoiceId,
+            aiVoiceStyle,
+            (idx, total) => {
+              setBuildStatus(isEn ? `3/3 Voice scene ${idx}/${total}...` : `3/3 صوت مشهد ${idx} من ${total}...`);
+            }
+          );
+          if (voiceUrl && voiceUrl.startsWith("blob:")) {
+            try {
+              URL.revokeObjectURL(voiceUrl);
+            } catch {
+              // ignore
+            }
+          }
+          nextVoiceUrl = masterUrl;
+          setVoiceUrl(masterUrl);
+          voiceUrlRef.current = masterUrl;
+          if (engineName) setActiveVoiceEngine(engineName);
+          saveVoiceBlobIdb15(masterBlob).catch(() => {});
+          finalScenes = illustratedScenes.map((sc, idx) => ({
+            ...sc,
+            durationSec: sceneDurations[idx] || sc.durationSec,
+          }));
+        } catch {
+          // Keep estimated durations if voice API is busy
+        }
       }
 
       const styleObj = SIGNATURE_STYLES.find((s) => s.id === artStyle) || SIGNATURE_STYLES[0];
@@ -640,6 +655,8 @@ export default function WhiteboardAnimationStudio({
         const dur = await getAudioDurationFromUrl50(url);
         setVoiceUrl(url);
         voiceUrlRef.current = url;
+        setCustomVoiceLocked(true);
+        setActiveVoiceEngine("custom-human-audio");
         saveVoiceBlobIdb15(blob).catch(() => {});
         if (dur > 1 && project.scenes.length > 0) {
           const per = Math.max(2, Math.round(dur / project.scenes.length));
@@ -1122,28 +1139,71 @@ export default function WhiteboardAnimationStudio({
     flash(isEn ? "✨ Fresh project ready!" : "✨ تم فتح مشروع جديد نظيف!");
   };
 
-  // v33.0: 1-Tap Upload Custom Studio Human Voiceover (MP3/WAV/M4A — zero robotic TTS!)
+  // v36.0: Bulletproof Upload Custom Studio Human Voiceover (WAV/MP3/M4A — locked & immediately playable!)
   const handleUploadCustomVoice = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      pausePlayback();
       const url = URL.createObjectURL(file);
       setVoiceUrl(url);
+      voiceUrlRef.current = url;
+      setCustomVoiceLocked(true);
       setActiveVoiceEngine("custom-human-audio");
       setActiveVoiceDebug("");
+      if (!voiceAudioRef.current) voiceAudioRef.current = new Audio();
+      voiceAudioRef.current.src = url;
+      voiceAudioRef.current.load();
       await saveVoiceBlobIdb15(file);
-      // Estimate duration and spread cleanly across scenes
-      const probe = new Audio(url);
-      probe.onloadedmetadata = () => {
-        if (probe.duration && Number.isFinite(probe.duration) && project.scenes.length > 0) {
-          const per = Math.max(2, Math.round((probe.duration / project.scenes.length) * 10) / 10);
-          setProject((prev) => ({
-            ...prev,
-            scenes: prev.scenes.map((sc) => ({ ...sc, durationSec: per })),
-          }));
+
+      // Decode exact duration reliably (works for Google AI Studio WAV, MP3, M4A, OGG!)
+      let dur = 0;
+      try {
+        const AudioCtxCtor =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtxCtor) {
+          const ctxA = new AudioCtxCtor();
+          const ab = await file.arrayBuffer();
+          const decoded = await ctxA.decodeAudioData(ab.slice(0));
+          dur = decoded.duration;
+          ctxA.close().catch(() => {});
         }
+      } catch {
+        // fallback to HTMLAudioElement metadata below
+      }
+
+      const applyDur = (totalDur: number) => {
+        if (!totalDur || !Number.isFinite(totalDur)) return;
+        setCustomVoiceDurSec(totalDur);
+        setProject((prev) => {
+          if (prev.scenes.length === 0) return prev;
+          const weights = prev.scenes.map((sc) =>
+            Math.max(4, `${sc.title || ""} ${sc.subtitle || ""}`.trim().length)
+          );
+          const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+          return {
+            ...prev,
+            scenes: prev.scenes.map((sc, idx) => ({
+              ...sc,
+              durationSec: Math.max(1.8, Math.round(((weights[idx] / totalW) * totalDur) * 10) / 10),
+            })),
+          };
+        });
       };
-      flash(isEn ? "🎙️ Custom voiceover loaded!" : "🎙️ تم رفع صوتك البشري الطبيعي ومزامنته!");
+
+      if (dur > 0.5) {
+        applyDur(dur);
+      } else {
+        const probe = new Audio(url);
+        probe.onloadedmetadata = () => applyDur(probe.duration);
+      }
+
+      flash(
+        isEn
+          ? `🎙️ Custom voice locked (${file.name})! Tap Preview or Create Video.`
+          : `🎙️ تم تثبيت صوتك (${Math.round(dur || 0)}ث)! اضغط المعاينة أو اصنع الفيديو.`
+      );
     } catch {
       flash(isEn ? "Could not load audio file" : "تعذر قراءة ملف الصوت");
     }
@@ -1159,7 +1219,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 34.0 🏆
+            WAMDA VIRAL STUDIO • 36.0 🎙️
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -1628,14 +1688,30 @@ export default function WhiteboardAnimationStudio({
 
           {/* 3. Clean Human Voiceover Picker (ZERO Music / ZERO Pen Noise) */}
           <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
-            {activeVoiceEngine && (
+            {customVoiceLocked && voiceUrl && (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 px-2.5 py-1.5 text-[10.5px] font-black text-emerald-100">
+                <span>✅ صوتك المرفوع مُثبّت وجاهز ({Math.round(customVoiceDurSec || 0)}ث) — لن يُستبدل بصوت بوت</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomVoiceLocked(false);
+                    setActiveVoiceEngine("");
+                    flash(isEn ? "Switched back to AI voice" : "تم إلغاء تثبيت الصوت المرفوع");
+                  }}
+                  className="px-2 py-0.5 rounded-lg bg-black/30 text-white/80 hover:text-white shrink-0"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+            {activeVoiceEngine && activeVoiceEngine !== "custom-human-audio" && (
               <div className={`text-[10px] font-black px-2.5 py-1 rounded-xl border ${
                 activeVoiceEngine.includes("fallback")
                   ? "bg-rose-500/20 border-rose-400/40 text-rose-200"
                   : "bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
               }`}>
                 {activeVoiceEngine.includes("fallback")
-                  ? `⚠️ تنبيه: اشتغل بديل الطوارئ (Translate Bot) — السبب: ${activeVoiceDebug || "Gemini غير متاح / 429"}. ارفع صوتك MP3 جاهز أو أعد المحاولة!`
+                  ? `⚠️ حصة Gemini المجانية خلصت مؤقتاً (${activeVoiceDebug || "gem_429"}). الحل الفوري: ضيف AZURE_SPEECH_KEY (مجاني 500 ألف حرف/شهر) أو GEMINI_API_KEY_2 في Vercel، أو استخدم «سجّل بصوتك / ارفع صوتك»!`
                   : activeVoiceEngine.includes("elevenlabs")
                   ? "🎙️ المحرك النشط: ElevenLabs استوديو بشري"
                   : activeVoiceEngine.includes("gemini")

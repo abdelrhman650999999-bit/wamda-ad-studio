@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-8.0-promax-overhaul";
+const CACHE_NAME = "wamda-wb-9.0-real-photo-hand";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

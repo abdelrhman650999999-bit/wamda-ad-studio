@@ -25,11 +25,7 @@ import {
   SceneLayoutMode60,
   drawSpecialSceneLayout60,
 } from "./whiteboardLayoutsUltra60";
-import {
-  extractVisualBeats70,
-  getConceptVectorPaths70,
-  drawConceptCard70,
-} from "./whiteboardVisualBrain70";
+
 
 export type AspectMode50 = "9:16" | "16:9";
 export type BoardSurface50 = "whiteboard" | "chalkboard" | "blueprint" | "kraft";
@@ -508,17 +504,13 @@ export function renderWhiteboardFrame50(
       ? "system-ui, sans-serif"
       : "Cairo, sans-serif";
 
-  // 2. Whiteboard ULTRA 7.0 — Smart 2-Beat Visual Storytelling + Classic Assets
-  const drawPhase = easeInOutCubic(Math.min(1, rawProgress / 0.42));
+  // 2. REAL-HAND 9.0 — Crisp AI VideoScribe Line-Art First (ZERO stick figures or emoji circles!)
+  const drawPhase = easeInOutCubic(Math.min(1, rawProgress / 0.46));
   const useChart = Boolean(scene.chartMode && scene.chartMode !== "none");
   const useDiagram = !useChart && Boolean(scene.diagramMode && scene.diagramMode !== "none");
   const useCustomVec = !useChart && !useDiagram && Array.isArray(scene.customSketchPaths) && scene.customSketchPaths.length > 0;
   const useSketch = !useChart && !useDiagram && !useCustomVec && Boolean(scene.sketchDataUrl);
   const useAvatar = !useChart && !useDiagram && !useCustomVec && !useSketch && scene.avatarPose && scene.avatarPose !== "none";
-
-  const { beat1, beat2 } = extractVisualBeats70(scene.title, scene.subtitle);
-  const autoVisualsOn = project.autoVisuals !== false && !useChart && !useDiagram && !useCustomVec && !useAvatar;
-  const useVisualBrain = autoVisualsOn && Boolean(beat1 || beat2);
 
   ctx.strokeStyle = inkColor;
   ctx.lineWidth = Math.max(3, Math.round(w * 0.0085 * strokeMult));
@@ -544,112 +536,64 @@ export function renderWhiteboardFrame50(
     return tipOut;
   };
 
-  if (useVisualBrain) {
-    const hasTwoBeats = Boolean(beat1 && beat2);
-    const b1 = beat1 || beat2!;
-    const cx1 = hasTwoBeats ? (isPortrait ? w * 0.69 : w * 0.34) : doodleCx;
-    const cy1 = doodleCy;
-    const r1 = hasTwoBeats ? doodleR * 0.78 : doodleR;
-    const beat1Phase = easeInOutCubic(Math.min(1, rawProgress / 0.36));
-
-    // Beat 1: AI Line-Art (if generated) OR custom vector paths OR illustrated concept card
-    if (useSketch && scene.sketchDataUrl) {
-      let simg = sketchImgCache.get(scene.sketchDataUrl);
-      if (!simg) {
-        simg = new Image();
-        simg.src = scene.sketchDataUrl;
-        sketchImgCache.set(scene.sketchDataUrl, simg);
-      }
-      if (simg.complete && simg.naturalWidth > 0) {
-        const tip = drawIllustrationRevealUltra60(ctx, simg, cx1, cy1, r1, beat1Phase, project.surface);
-        if (tip && beat1Phase < 1) penTip = tip;
-      }
-    } else {
-      const vec1 = getConceptVectorPaths70(b1.id, cx1, cy1, r1);
-      if (vec1) {
-        ctx.strokeStyle = inkColor;
-        ctx.lineWidth = Math.max(3, Math.round(w * 0.0075 * strokeMult));
-        const tip1 = drawVectorStrokeSet(vec1, beat1Phase, sceneIdx * 13);
-        if (tip1 && beat1Phase < 1) penTip = tip1;
-        if (beat1Phase > 0.65) {
-          ctx.save();
-          ctx.globalAlpha = Math.min(1, (beat1Phase - 0.65) / 0.35);
-          ctx.font = `800 ${Math.max(12, Math.round(r1 * 0.22))}px ${fontFamily}`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = surf.ink;
-          ctx.fillText(`${b1.emoji} ${b1.ar}`, cx1, cy1 + r1 * 0.96);
-          ctx.restore();
-        }
-      } else {
-        const tip1 = drawConceptCard70(ctx, b1, cx1, cy1, r1, beat1Phase, inkColor, surf.ink, fontFamily);
-        if (tip1 && beat1Phase < 1) penTip = tip1;
+  if (useSketch && scene.sketchDataUrl) {
+    let simg = sketchImgCache.get(scene.sketchDataUrl);
+    if (!simg) {
+      simg = new Image();
+      simg.src = scene.sketchDataUrl;
+      sketchImgCache.set(scene.sketchDataUrl, simg);
+    }
+    if (simg.complete && simg.naturalWidth > 0) {
+      const tip = drawIllustrationRevealUltra60(
+        ctx,
+        simg,
+        doodleCx,
+        doodleCy,
+        doodleR,
+        drawPhase,
+        project.surface
+      );
+      if (tip && drawPhase < 1) {
+        penTip = tip;
       }
     }
-
-    // Connecting hand-drawn curved arrow + Beat 2 timed to second half of spoken sentence!
-    if (hasTwoBeats && beat2) {
-      const cx2 = isPortrait ? w * 0.31 : w * 0.13;
-      const cy2 = doodleCy;
-      const r2 = doodleR * 0.78;
-
-      const arrowP = Math.max(0, Math.min(1, (rawProgress - 0.42) / 0.1));
-      if (arrowP > 0) {
-        const ax1 = cx1 - r1 * 0.85;
-        const ax2 = cx2 + r2 * 0.85;
-        const midX = (ax1 + ax2) / 2;
-        const arrowPts: Array<[number, number]> = [
-          [ax1, cy1 - r1 * 0.15],
-          [midX, cy1 - r1 * 0.42],
-          [ax2, cy2 - r2 * 0.15],
-          [ax2 + 12, cy2 - r2 * 0.28],
-          [ax2, cy2 - r2 * 0.15],
-          [ax2 + 12, cy2 - r2 * 0.02],
-        ];
-        ctx.strokeStyle = inkColor;
-        ctx.lineWidth = Math.max(2.5, Math.round(w * 0.0055 * strokeMult));
-        const aTip = drawPolylineProgress(ctx, arrowPts, arrowP, wobble, sceneIdx * 19 + 3);
-        if (arrowP < 1) penTip = aTip;
-      }
-
-      const beat2Phase = easeInOutCubic(Math.max(0, Math.min(1, (rawProgress - 0.5) / 0.3)));
-      if (beat2Phase > 0.01) {
-        const vec2 = getConceptVectorPaths70(beat2.id, cx2, cy2, r2);
-        if (vec2) {
-          ctx.strokeStyle = inkColor;
-          ctx.lineWidth = Math.max(3, Math.round(w * 0.0075 * strokeMult));
-          const tip2 = drawVectorStrokeSet(vec2, beat2Phase, sceneIdx * 17 + 5);
-          if (tip2 && beat2Phase < 1) penTip = tip2;
-          if (beat2Phase > 0.65) {
-            ctx.save();
-            ctx.globalAlpha = Math.min(1, (beat2Phase - 0.65) / 0.35);
-            ctx.font = `800 ${Math.max(12, Math.round(r2 * 0.22))}px ${fontFamily}`;
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillStyle = surf.ink;
-            ctx.fillText(`${beat2.emoji} ${beat2.ar}`, cx2, cy2 + r2 * 0.96);
-            ctx.restore();
-          }
-        } else {
-          const tip2 = drawConceptCard70(ctx, beat2, cx2, cy2, r2, beat2Phase, inkColor, surf.ink, fontFamily);
-          if (tip2 && beat2Phase < 1) penTip = tip2;
-        }
-      }
-    }
-  } else {
-    const paths = useChart || useDiagram || useSketch
-      ? []
-      : useCustomVec
-      ? scaleNormalizedPaths50(scene.customSketchPaths!, doodleCx, doodleCy, doodleR)
-      : useAvatar
-      ? getAvatarPaths50(scene.avatarPose as AvatarPose50, doodleCx, doodleCy, doodleR)
-      : getDoodlePaths(scene.doodle, doodleCx, doodleCy, doodleR);
-
+  } else if (useChart && scene.chartMode) {
+    const cTip = drawAnimatedChart50(
+      ctx,
+      scene.chartMode,
+      scene.chartData,
+      doodleCx,
+      doodleCy,
+      doodleR,
+      drawPhase,
+      inkColor,
+      surf.ink,
+      fontFamily
+    );
+    if (cTip && drawPhase < 1) penTip = cTip;
+  } else if (useDiagram && scene.diagramMode) {
+    const dTip = drawComposedDiagram50(
+      ctx,
+      scene.diagramMode,
+      scene.diagramLabels,
+      doodleCx,
+      doodleCy,
+      doodleR,
+      drawPhase,
+      inkColor,
+      surf.ink,
+      fontFamily
+    );
+    if (dTip && drawPhase < 1) penTip = dTip;
+  } else if (useCustomVec) {
+    const paths = scaleNormalizedPaths50(scene.customSketchPaths!, doodleCx, doodleCy, doodleR);
     const tipClassic = drawVectorStrokeSet(paths, drawPhase, sceneIdx * 7);
     if (tipClassic) penTip = tipClassic;
-
-    // Pack 13 Finale (Phases 61–62): Live Expressive Presenter Lip-Sync, Eye Blinking & Gestures
-    if (useAvatar && project.avatarLiveExpr !== false) {
+  } else if (useAvatar) {
+    const paths = getAvatarPaths50(scene.avatarPose as AvatarPose50, doodleCx, doodleCy, doodleR);
+    const tipAv = drawVectorStrokeSet(paths, drawPhase, sceneIdx * 7);
+    if (tipAv) penTip = tipAv;
+    if (project.avatarLiveExpr !== false) {
       drawAvatarLiveExpressions50(
         ctx,
         scene.avatarPose as AvatarPose50,
@@ -662,62 +606,8 @@ export function renderWhiteboardFrame50(
         surf.bg
       );
     }
-
-    if (useChart && scene.chartMode) {
-      const cTip = drawAnimatedChart50(
-        ctx,
-        scene.chartMode,
-        scene.chartData,
-        doodleCx,
-        doodleCy,
-        doodleR,
-        drawPhase,
-        inkColor,
-        surf.ink,
-        fontFamily
-      );
-      if (cTip && drawPhase < 1) penTip = cTip;
-    }
-
-    if (useDiagram && scene.diagramMode) {
-      const dTip = drawComposedDiagram50(
-        ctx,
-        scene.diagramMode,
-        scene.diagramLabels,
-        doodleCx,
-        doodleCy,
-        doodleR,
-        drawPhase,
-        inkColor,
-        surf.ink,
-        fontFamily
-      );
-      if (dTip && drawPhase < 1) penTip = dTip;
-    }
-
-    if (useSketch && scene.sketchDataUrl) {
-      let simg = sketchImgCache.get(scene.sketchDataUrl);
-      if (!simg) {
-        simg = new Image();
-        simg.src = scene.sketchDataUrl;
-        sketchImgCache.set(scene.sketchDataUrl, simg);
-      }
-      if (simg.complete && simg.naturalWidth > 0) {
-        const tip = drawIllustrationRevealUltra60(
-          ctx,
-          simg,
-          doodleCx,
-          doodleCy,
-          doodleR,
-          drawPhase,
-          project.surface
-        );
-        if (tip && drawPhase < 1) {
-          penTip = tip;
-        }
-      }
-    }
   }
+  // When no AI sketch/chart/diagram exists yet, keep board clean & crisp (no ugly stick figures or emoji circles!)
 
   // 3. PRO-MAX 8.0: Smooth Connected Arabic RTL/LTR Clip-Mask Calligraphy Reveal (ZERO broken Arabic letters!)
   // Starts immediately at 0.04 so voiceover & writing move together from the first millisecond!

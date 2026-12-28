@@ -15,6 +15,7 @@ import {
 import { ChartMode50 } from "../lib/whiteboardCharts50";
 import { NormalizedStroke50, SceneDiagramMode50 } from "../lib/whiteboardComposer50";
 import { SCENE_LAYOUTS_60, SceneLayoutMode60 } from "../lib/whiteboardLayoutsUltra60";
+import { preloadRealHandImage90 } from "../lib/whiteboardHandUltra60";
 import { extractVisualBeats70 } from "../lib/whiteboardVisualBrain70";
 import {
   computeTimelineSegments50,
@@ -89,7 +90,7 @@ export default function WhiteboardAnimationStudio({
   const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
   const [voiceDuration, setVoiceDuration] = useState(0);
   const [recording, setRecording] = useState(false);
-  const [penSfxOn, setPenSfxOn] = useState(true);
+  const [penSfxOn, setPenSfxOn] = useState(false);
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const mediaRecRef = useRef<MediaRecorder | null>(null);
   const lastTickRef = useRef(0);
@@ -142,8 +143,9 @@ export default function WhiteboardAnimationStudio({
     flash(isEn ? "Undid last change" : "تم التراجع عن آخر تعديل");
   };
 
-  // Phase 5: Auto-load & persist project locally
+  // Phase 5: Auto-load & persist project locally + Preload photorealistic hand PNG
   useEffect(() => {
+    preloadRealHandImage90();
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -310,6 +312,7 @@ export default function WhiteboardAnimationStudio({
 
       // Step 2/3: Generate crisp AI VideoScribe Line-Art for EVERY scene from its exact words
       const illustratedScenes: WbScene50[] = [...baseScenes];
+      let artSuccessCount = 0;
       for (let i = 0; i < illustratedScenes.length; i++) {
         const sc = illustratedScenes[i];
         const beats = extractVisualBeats70(sc.title, sc.subtitle);
@@ -329,6 +332,7 @@ export default function WhiteboardAnimationStudio({
           if (res.ok && data?.ok && data?.dataUrl) {
             const cleanUrl = await prepareLineArtDataUrl(data.dataUrl, Boolean(data.needsSketchFilter));
             illustratedScenes[i] = { ...sc, sketchDataUrl: cleanUrl };
+            artSuccessCount++;
           }
         } catch {
           // keep resilient fallback
@@ -399,7 +403,9 @@ export default function WhiteboardAnimationStudio({
       flash(
         isEn
           ? `Script converted into ${finalScenes.length} synced animated scenes!`
-          : `تم تحويل الاسكربت لـ ${finalScenes.length} مشاهد بالرسومات والصوت المتزامن!`
+          : artSuccessCount > 0
+            ? `تم تحويل الاسكربت لـ ${finalScenes.length} مشاهد (${artSuccessCount} صورة AI + صوت متزامن)!`
+            : `تم تقسيم ${finalScenes.length} مشاهد بالصوت المتزامن (لم تتوفر صور AI حالياً — تأكد من مفتاح Gemini API)`
       );
     } finally {
       setScriptLoading(false);
@@ -1164,7 +1170,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD PRO-MAX 8.0 • استوديو الكتابة والرسومات 🎬
+              WHITEBOARD REAL-HAND 9.0 • يد حقيقية + صور AI ✍️
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}

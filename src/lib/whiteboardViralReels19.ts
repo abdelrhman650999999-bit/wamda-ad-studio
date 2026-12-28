@@ -8,6 +8,7 @@ export type ViralTemplate22 = "polaroid" | "quote" | "myth_fact" | "timeline" | 
 export type MascotStyle23 = "casual" | "doctor" | "teacher" | "founder";
 export type CaptionStyle25 = "classic" | "neon" | "minimal";
 export type CaptionSize25 = "sm" | "md" | "lg";
+export type SceneTransition26 = "fade" | "slide" | "zoom";
 import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
 
 const SCENE_THEMES = [
@@ -420,6 +421,48 @@ function drawKaraokeSubtitlePill(
   ctx.restore();
 }
 
+function drawSceneExitTransition26(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  p: number,
+  sceneDurSec: number,
+  bg: string,
+  accent: string,
+  mode: SceneTransition26 = "fade"
+) {
+  const tFrac = Math.min(0.08, 0.4 / sceneDurSec);
+  if (p <= 1 - tFrac) return;
+  const tp = easeOutCubic((p - (1 - tFrac)) / Math.max(0.001, tFrac));
+
+  if (mode === "slide") {
+    const wipeW = w * tp;
+    ctx.save();
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, wipeW, h);
+    ctx.fillStyle = accent;
+    ctx.fillRect(Math.max(0, wipeW - 8), 0, 8, h);
+    ctx.restore();
+  } else if (mode === "zoom") {
+    // Dynamic radial burst iris + clean fade for punchy Reels energy
+    ctx.save();
+    ctx.fillStyle = accent;
+    ctx.globalAlpha = tp * 0.22;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, Math.max(w, h) * 0.85 * tp, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = bg;
+    ctx.globalAlpha = Math.pow(tp, 1.35);
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = bg;
+    ctx.globalAlpha = tp;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+  }
+}
+
 export function renderViralReelsFrame19(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -574,6 +617,7 @@ export function renderViralReelsFrame19(
   const activeMascot: MascotStyle23 = ((project as { mascotStyle?: MascotStyle23 }).mascotStyle) || "casual";
   const activeCapStyle: CaptionStyle25 = ((project as { captionStyle?: CaptionStyle25 }).captionStyle) || "classic";
   const activeCapSize: CaptionSize25 = ((project as { captionSize?: CaptionSize25 }).captionSize) || "md";
+  const activeTransition: SceneTransition26 = ((project as { sceneTransition?: SceneTransition26 }).sceneTransition) || "fade";
 
   if (activeTpl === "quote") {
     // v22.0 Template 2: Dramatic Editorial Quote Card
@@ -634,13 +678,7 @@ export function renderViralReelsFrame19(
     drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleQ, theme.accent, theme.bubble, p, activeMascot);
     drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
     drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent, activeCapStyle, activeCapSize);
-    const tFracQ = Math.min(0.06, 0.35 / sceneDurSec);
-    if (p > 1 - tFracQ) {
-      ctx.fillStyle = bg;
-      ctx.globalAlpha = easeOutCubic((p - (1 - tFracQ)) / Math.max(0.001, tFracQ));
-      ctx.fillRect(0, 0, w, h);
-      ctx.globalAlpha = 1;
-    }
+    drawSceneExitTransition26(ctx, w, h, p, sceneDurSec, bg, theme.accent, activeTransition);
     return;
   }
 
@@ -718,13 +756,7 @@ export function renderViralReelsFrame19(
     drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleMF, theme.accent, theme.bubble, p, activeMascot);
     drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
     drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent, activeCapStyle, activeCapSize);
-    const tFracMF = Math.min(0.06, 0.35 / sceneDurSec);
-    if (p > 1 - tFracMF) {
-      ctx.fillStyle = bg;
-      ctx.globalAlpha = easeOutCubic((p - (1 - tFracMF)) / Math.max(0.001, tFracMF));
-      ctx.fillRect(0, 0, w, h);
-      ctx.globalAlpha = 1;
-    }
+    drawSceneExitTransition26(ctx, w, h, p, sceneDurSec, bg, theme.accent, activeTransition);
     return;
   }
 
@@ -814,13 +846,7 @@ export function renderViralReelsFrame19(
     drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleTL, theme.accent, theme.bubble, p, activeMascot);
     drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
     drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent, activeCapStyle, activeCapSize);
-    const tFracTL = Math.min(0.06, 0.35 / sceneDurSec);
-    if (p > 1 - tFracTL) {
-      ctx.fillStyle = bg;
-      ctx.globalAlpha = easeOutCubic((p - (1 - tFracTL)) / Math.max(0.001, tFracTL));
-      ctx.fillRect(0, 0, w, h);
-      ctx.globalAlpha = 1;
-    }
+    drawSceneExitTransition26(ctx, w, h, p, sceneDurSec, bg, theme.accent, activeTransition);
     return;
   }
 
@@ -894,13 +920,7 @@ export function renderViralReelsFrame19(
     drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleDI, theme.accent, theme.bubble, p, activeMascot);
     drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
     drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent, activeCapStyle, activeCapSize);
-    const tFracDI = Math.min(0.06, 0.35 / sceneDurSec);
-    if (p > 1 - tFracDI) {
-      ctx.fillStyle = bg;
-      ctx.globalAlpha = easeOutCubic((p - (1 - tFracDI)) / Math.max(0.001, tFracDI));
-      ctx.fillRect(0, 0, w, h);
-      ctx.globalAlpha = 1;
-    }
+    drawSceneExitTransition26(ctx, w, h, p, sceneDurSec, bg, theme.accent, activeTransition);
     return;
   }
 
@@ -1158,13 +1178,6 @@ export function renderViralReelsFrame19(
   const fullNarration = `${scene.title || ""} ${scene.subtitle || ""}`.trim();
   drawKaraokeSubtitlePill(ctx, w, h, fullNarration, p, theme.accent, activeCapStyle, activeCapSize);
 
-  // 8. Clean crisp crossfade only on the last <=0.35s
-  const transFrac = Math.min(0.06, 0.35 / sceneDurSec);
-  if (p > 1 - transFrac) {
-    const tp = (p - (1 - transFrac)) / Math.max(0.001, transFrac);
-    ctx.fillStyle = bg;
-    ctx.globalAlpha = easeOutCubic(tp);
-    ctx.fillRect(0, 0, w, h);
-    ctx.globalAlpha = 1;
-  }
+  // 8. v26.0 Cinematic Scene Exit Transition (fade | slide | zoom)
+  drawSceneExitTransition26(ctx, w, h, p, sceneDurSec, bg, theme.accent, activeTransition);
 }

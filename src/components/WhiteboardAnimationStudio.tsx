@@ -129,6 +129,7 @@ export default function WhiteboardAnimationStudio({
   const [mascotStyle, setMascotStyle] = useState<"casual" | "doctor" | "teacher" | "founder">("casual");
   const [captionStyle, setCaptionStyle] = useState<"classic" | "neon" | "minimal">("classic");
   const [captionSize, setCaptionSize] = useState<"sm" | "md" | "lg">("md");
+  const [sceneTransition, setSceneTransition] = useState<"fade" | "slide" | "zoom">("fade");
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -960,6 +961,25 @@ export default function WhiteboardAnimationStudio({
     flash(isEn ? "📝 .SRT subtitles downloaded!" : "📝 تم تحميل ملف الترجمة .SRT بنجاح!");
   };
 
+  // v26.0 Mega-Pack 5: 1-Tap PNG Cover / Thumbnail Export
+  const handleExportThumbnail = () => {
+    const cv = canvasRef.current;
+    if (!cv) {
+      flash(isEn ? "Open Preview first" : "افتح المعاينة أولاً لتحميل الغلاف");
+      return;
+    }
+    try {
+      const url = cv.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `wamda-thumbnail-${new Date().toISOString().slice(0, 10)}.png`;
+      a.click();
+      flash(isEn ? "🖼️ Thumbnail PNG saved!" : "🖼️ تم حفظ صورة الغلاف PNG بنجاح!");
+    } catch {
+      flash(isEn ? "Could not export thumbnail" : "تعذر حفظ صورة الغلاف");
+    }
+  };
+
   const canvasW = project.aspect === "9:16" ? 540 : 960;
   const canvasH = project.aspect === "9:16" ? 960 : 540;
 
@@ -969,7 +989,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 25.0 ✨
+            WAMDA VIRAL STUDIO • 26.0 🎬
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -1295,6 +1315,36 @@ export default function WhiteboardAnimationStudio({
                   }`}
                 >
                   {isEn ? cs.en : cs.ar}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 2.8 v26.0: Cinematic Scene Transitions */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-black text-white/75">
+              {isEn ? "Scene Transition:" : "حركة الانتقال بين المشاهد:"}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([
+                { id: "fade", ar: "🌫️ تلاشي ناعم", en: "🌫️ Fade" },
+                { id: "slide", ar: "➡️ انزلاق سريع", en: "➡️ Slide" },
+                { id: "zoom", ar: "💥 نبضة زووم", en: "💥 Zoom Pulse" },
+              ] as const).map((tr) => (
+                <button
+                  key={tr.id}
+                  type="button"
+                  onClick={() => {
+                    setSceneTransition(tr.id);
+                    setProject((p) => ({ ...p, sceneTransition: tr.id } as WbProject50));
+                  }}
+                  className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border transition ${
+                    sceneTransition === tr.id
+                      ? "bg-emerald-400 text-slate-950 border-emerald-300 shadow"
+                      : "bg-white/[0.03] text-white/75 border-white/10"
+                  }`}
+                >
+                  {isEn ? tr.en : tr.ar}
                 </button>
               ))}
             </div>
@@ -1756,6 +1806,13 @@ export default function WhiteboardAnimationStudio({
                   className="px-3 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-white text-xs font-black shrink-0"
                 >
                   📝 .SRT
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportThumbnail}
+                  className="px-3 py-2.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/40 text-amber-200 text-xs font-black shrink-0"
+                >
+                  🖼️ PNG
                 </button>
               </div>
               <button

@@ -70,6 +70,7 @@ export interface WbProject50 {
   mascotStyle?: string;
   captionStyle?: string;
   captionSize?: string;
+  sceneTransition?: string;
   handStyle: HandStyle50;
   inkPreset?: InkPreset50;
   strokeWidth?: StrokeWidth50;

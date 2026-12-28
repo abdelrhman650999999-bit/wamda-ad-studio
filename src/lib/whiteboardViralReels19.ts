@@ -141,17 +141,31 @@ function drawMascotPresenter(
   ctx.arc(0, -40 * scale, 22 * scale, Math.PI, Math.PI * 2);
   ctx.fill();
 
-  // Eyes & smile
+  // v20.0: Natural blinking eyes & animated lip-sync talking mouth!
+  const isBlink = Math.sin(phase * 11) > 0.96;
   ctx.fillStyle = "#0f172a";
-  ctx.beginPath();
-  ctx.arc(-7 * scale, -37 * scale, 2.7 * scale, 0, Math.PI * 2);
-  ctx.arc(7 * scale, -37 * scale, 2.7 * scale, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#9a3412";
-  ctx.lineWidth = 2.2 * scale;
-  ctx.beginPath();
-  ctx.arc(0, -31 * scale, 7 * scale, 0.2, Math.PI - 0.2);
-  ctx.stroke();
+  if (isBlink) {
+    ctx.fillRect(-10 * scale, -37.5 * scale, 6 * scale, 1.8 * scale);
+    ctx.fillRect(4 * scale, -37.5 * scale, 6 * scale, 1.8 * scale);
+  } else {
+    ctx.beginPath();
+    ctx.arc(-7 * scale, -37 * scale, 2.7 * scale, 0, Math.PI * 2);
+    ctx.arc(7 * scale, -37 * scale, 2.7 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const talkOpen = phase > 0.02 && phase < 0.96 ? Math.abs(Math.sin(phase * 42)) * 4.5 * scale : 0;
+  if (talkOpen > 1.8 * scale) {
+    ctx.fillStyle = "#9a3412";
+    ctx.beginPath();
+    ctx.ellipse(0, -29 * scale, 5.5 * scale, talkOpen * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = "#9a3412";
+    ctx.lineWidth = 2.2 * scale;
+    ctx.beginPath();
+    ctx.arc(0, -31 * scale, 7 * scale, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+  }
 
   // Legs
   ctx.fillStyle = "#0f172a";
@@ -169,7 +183,9 @@ function drawAvatarBadgeRing(
   cy: number,
   r: number,
   accent: string,
-  progress: number
+  progress: number,
+  logoDataUrl?: string,
+  sketchImgCache?: Map<string, HTMLImageElement>
 ) {
   ctx.save();
   // Outer white card glow
@@ -189,19 +205,39 @@ function drawAvatarBadgeRing(
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  // Mini clean portrait bust
-  ctx.fillStyle = accent;
-  ctx.beginPath();
-  ctx.arc(cx, cy + r * 0.42, r * 0.48, Math.PI, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#fed7aa";
-  ctx.beginPath();
-  ctx.arc(cx, cy - r * 0.08, r * 0.28, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#1e293b";
-  ctx.beginPath();
-  ctx.arc(cx, cy - r * 0.14, r * 0.28, Math.PI, Math.PI * 2);
-  ctx.fill();
+  let drewLogo = false;
+  if (logoDataUrl && sketchImgCache) {
+    let limg = sketchImgCache.get(logoDataUrl);
+    if (!limg) {
+      limg = new Image();
+      limg.src = logoDataUrl;
+      sketchImgCache.set(logoDataUrl, limg);
+    }
+    if (limg.complete && limg.naturalWidth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(limg, cx - r, cy - r, r * 2, r * 2);
+      ctx.restore();
+      drewLogo = true;
+    }
+  }
+  if (!drewLogo) {
+    // Mini clean portrait bust
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(cx, cy + r * 0.42, r * 0.48, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fed7aa";
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.08, r * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(cx, cy - r * 0.14, r * 0.28, Math.PI, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Animated progress ring
   ctx.strokeStyle = "rgba(15,23,42,0.1)";
@@ -344,6 +380,20 @@ export function renderViralReelsFrame19(
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, w, h);
 
+  // v20.0: Subtle floating ambient accent particles for high-retention Reels energy
+  ctx.save();
+  for (let i = 0; i < 10; i++) {
+    const px = ((i * 197 + 40) % 100) / 100 * w + Math.sin(p * Math.PI * 2 + i) * 14;
+    const py = (((i * 131 + 15) % 100) / 100 * h - p * 46 + h) % h;
+    const pr = 2.5 + (i % 3) * 1.8;
+    ctx.fillStyle = i % 2 === 0 ? theme.accent : "#facc15";
+    ctx.globalAlpha = 0.08 + (i % 3) * 0.04;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
   // 2. Top Segmented Progress Bars + Header Bar (@Handle | Mini Waveform | Scene Pill)
   const n = Math.max(1, project.scenes.length);
   const padX = Math.round(w * 0.045);
@@ -436,13 +486,13 @@ export function renderViralReelsFrame19(
   const cardH = cardW * 0.84;
   const cardCx = isPortrait ? w / 2 : w * 0.24;
   const cardCy = isPortrait ? h * 0.27 : h * 0.44;
-  const cardTilt = (sceneIdx % 2 === 0 ? -1 : 1) * 0.022;
+  const cardTilt = (sceneIdx % 2 === 0 ? -1 : 1) * 0.022 + Math.sin(p * Math.PI * 2) * 0.008;
   const entryScale = 0.88 + 0.12 * easeOutCubic(Math.min(1, p / 0.18));
 
   let penTip: [number, number] | null = null;
 
   ctx.save();
-  ctx.translate(cardCx, cardCy);
+  ctx.translate(cardCx, cardCy + Math.sin(p * Math.PI * 2) * 4);
   ctx.rotate(cardTilt);
   ctx.scale(entryScale, entryScale);
 
@@ -540,6 +590,25 @@ export function renderViralReelsFrame19(
   }
 
   ctx.restore();
+
+  // v20.0: Quick subtle sparkle pop right when the Polaroid finishes drawing!
+  if (p > drawFrac && p < drawFrac + 0.14) {
+    const sp = (p - drawFrac) / 0.14;
+    ctx.save();
+    ctx.fillStyle = "#facc15";
+    ctx.globalAlpha = Math.max(0, 1 - sp);
+    for (let s = 0; s < 6; s++) {
+      const ang = (Math.PI * 2 * s) / 6 + 0.3;
+      const dist = cardW * (0.48 + sp * 0.22);
+      const sx = cardCx + Math.cos(ang) * dist;
+      const sy = cardCy + Math.sin(ang) * dist * 0.72;
+      const sr = (1 - sp) * 6 + 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 
   // 4. Bold Highlighter Headline + Animated Checkbox Bullets!
   const textAreaX = isPortrait ? w / 2 : w * 0.68;
@@ -651,7 +720,9 @@ export function renderViralReelsFrame19(
     h - Math.round(h * 0.185),
     ringR,
     theme.accent,
-    p
+    p,
+    project.logoDataUrl,
+    sketchImgCache
   );
 
   // 6. Real Photorealistic Hand Cursor (active while tracing Polaroid or checking bullets!)

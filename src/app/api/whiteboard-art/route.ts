@@ -1,6 +1,5 @@
-// Whiteboard Signature Clean 10.0 — Multi-Style AI Illustration Generator (/api/whiteboard-art)
-// Tier 1: Gemini Image Chain (Crisp editorial line-art, vintage sketch, or vibrant storybook illustration)
-// Tier 2: Openverse free stock fallback (auto-converted to clean sketch on client)
+// Whiteboard Signature Elite 11.0 — 6-Style AI Illustration Generator (/api/whiteboard-art)
+// Styles: whiteboard | kraft | storybook | pixar3d | comic | chalkboard
 
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -41,15 +40,24 @@ export async function POST(req: NextRequest) {
 
     const keys = getGeminiApiKeys();
 
-    const styleDirective =
-      artStyle === "storybook"
-        ? "Style: Expressive, warm editorial storybook watercolor & ink illustration with rich colors and clean edges on a pure solid #FFFFFF white background."
-        : artStyle === "kraft"
-        ? "Style: Classic vintage sepia & black ink pen engraving illustration on a pure solid #FFFFFF white background, fine artistic cross-hatching."
-        : "Style: Studio-grade VideoScribe whiteboard marker black-ink illustration on a pure solid #FFFFFF white background, bold expressive outlines, minimal shading.";
+    let styleDirective =
+      "Style: Studio-grade VideoScribe whiteboard marker black-ink illustration on a pure solid #FFFFFF white background, bold expressive outlines, minimal shading.";
+    if (artStyle === "storybook") {
+      styleDirective =
+        "Style: Expressive, warm editorial storybook watercolor & ink illustration with rich colors and clean edges on a pure solid #FFFFFF white background.";
+    } else if (artStyle === "kraft") {
+      styleDirective =
+        "Style: Classic vintage sepia & black ink pen engraving illustration on a pure solid #FFFFFF white background, fine artistic cross-hatching.";
+    } else if (artStyle === "pixar3d") {
+      styleDirective =
+        "Style: Charming, expressive Pixar-inspired 3D stylized character & object render with soft studio lighting, isolated cleanly on a pure solid #FFFFFF white background.";
+    } else if (artStyle === "comic") {
+      styleDirective =
+        "Style: Bold graphic-novel comic-book black ink & dynamic halftone illustration with dramatic storytelling pose, isolated on a pure solid #FFFFFF white background.";
+    }
 
     const artPrompt = [
-      `Create a single crisp, highly expressive visual illustration representing: ${prompt}.`,
+      `Create a single crisp, unforgettable, highly expressive visual illustration representing: ${prompt}.`,
       styleDirective,
       "CRITICAL RULES: Pure solid #FFFFFF white background, centered subject with clean white margin, ZERO text, ZERO words, ZERO Arabic or English letters, ZERO numbers, ZERO watermark, ZERO border frame.",
     ].join(" ");
@@ -104,7 +112,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Tier 2: Openverse free Creative Commons fallback (auto-converted to sketch on client)
+    // Tier 2: Openverse free Creative Commons fallback
     try {
       const ovRes = await fetch(
         `https://api.openverse.org/v1/images/?q=${encodeURIComponent(prompt)}&page_size=5&mature=false`,
@@ -121,7 +129,7 @@ export async function POST(req: NextRequest) {
               return NextResponse.json({
                 ok: true,
                 source: "openverse-sketch",
-                needsSketchFilter: artStyle !== "storybook",
+                needsSketchFilter: artStyle !== "storybook" && artStyle !== "pixar3d",
                 dataUrl,
               });
             }

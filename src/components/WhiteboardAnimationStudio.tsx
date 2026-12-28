@@ -36,7 +36,7 @@ import {
 const STORAGE_KEY = "wamda_wb_signature_v10";
 
 type StudioStep = "script" | "preview";
-type SignatureArtStyle = "whiteboard" | "kraft" | "storybook" | "chalkboard";
+type SignatureArtStyle = "whiteboard" | "kraft" | "storybook" | "pixar3d" | "comic" | "chalkboard";
 
 const SIGNATURE_STYLES: Array<{
   id: SignatureArtStyle;
@@ -46,8 +46,10 @@ const SIGNATURE_STYLES: Array<{
   subAr: string;
 }> = [
   { id: "whiteboard", surface: "whiteboard", ar: "✍️ سبورة بيضاء", en: "✍️ Whiteboard", subAr: "حبر أسود + يد حقيقية" },
+  { id: "pixar3d", surface: "whiteboard", ar: "🧊 كرتون 3D بيكسار", en: "🧊 Pixar 3D Art", subAr: "شخصيات 3D جذابة جداً" },
+  { id: "storybook", surface: "whiteboard", ar: "🎨 رسم قصصي ملون", en: "🎨 Storybook Art", subAr: "رسومات ألوان مائية" },
   { id: "kraft", surface: "kraft", ar: "📜 ورق كرافت", en: "📜 Vintage Kraft", subAr: "ستايل قصصي كلاسيك" },
-  { id: "storybook", surface: "whiteboard", ar: "🎨 رسم قصصي ملون", en: "🎨 Storybook Art", subAr: "رسومات ملونة مبهرة" },
+  { id: "comic", surface: "whiteboard", ar: "📰 كوميكس حبر", en: "📰 Graphic Comic", subAr: "ستايل روايات مصورة" },
   { id: "chalkboard", surface: "chalkboard", ar: "⬛ سبورة سوداء", en: "⬛ Chalkboard", subAr: "تباين عالي وفخم" },
 ];
 
@@ -541,7 +543,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA SIGNATURE STUDIO • 10.0
+            WAMDA SIGNATURE ELITE • 11.0 👑
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Real-Hand Whiteboard Studio" : "استوديو السبورة والرسومات (يد حقيقية)"}
@@ -709,6 +711,19 @@ export default function WhiteboardAnimationStudio({
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* 3.5 Clean Channel Signature Watermark */}
+          <div className="flex items-center gap-2 rounded-xl bg-white/[0.03] border border-white/10 px-3 py-2">
+            <span className="text-[11px] font-black text-amber-300 shrink-0">
+              🏷️ {isEn ? "Channel Tag:" : "توقيع قناتك:"}
+            </span>
+            <input
+              value={project.brandTag}
+              onChange={(e) => setProject((p) => ({ ...p, brandTag: e.target.value }))}
+              placeholder={isEn ? "@YourChannel" : "@اسم_قناتك (يظهر كتوقيع أنيق على الفيديو)"}
+              className="flex-1 bg-transparent outline-none text-xs text-white placeholder:text-white/35"
+            />
           </div>
 
           {/* 4. ONE Hero Action Button */}

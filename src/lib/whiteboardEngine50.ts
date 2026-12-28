@@ -544,12 +544,14 @@ export function renderWhiteboardFrame50(
       sketchImgCache.set(scene.sketchDataUrl, simg);
     }
     if (simg.complete && simg.naturalWidth > 0) {
+      // Signature Elite 11.0: Subtle Ken Burns cinematic breathing after drawing finishes
+      const breathR = doodleR * (1 + Math.max(0, rawProgress - 0.45) * 0.085);
       const tip = drawIllustrationRevealUltra60(
         ctx,
         simg,
         doodleCx,
         doodleCy,
-        doodleR,
+        breathR,
         drawPhase,
         project.surface
       );
@@ -698,6 +700,19 @@ export function renderWhiteboardFrame50(
         ctx.globalAlpha = Math.min(1, lineP * 1.8);
       }
 
+      // Signature Elite 11.0: Glowing Karaoke Marker Highlight Pill following the active spoken word!
+      if (lineP > 0.04 && lineP < 0.99) {
+        const pillW = Math.min(fullW * 0.34, titleFont * 2.8);
+        const pillX = isArabicLine
+          ? Math.max(leftEdge - 4, rightEdge - lineRevealW - pillW * 0.15)
+          : Math.min(rightEdge - pillW + 4, leftEdge + lineRevealW - pillW * 0.85);
+        ctx.fillStyle = project.surface === "chalkboard" || project.surface === "blueprint"
+          ? "rgba(56, 189, 248, 0.32)"
+          : "rgba(250, 204, 21, 0.44)";
+        ctx.beginPath();
+        safeRoundRect(ctx, pillX, textY - titleFont * 0.46, pillW, titleFont * 0.92, 10);
+        ctx.fill();
+      }
       if (scene.highlightWord.trim() && line.includes(scene.highlightWord.trim())) {
         ctx.fillStyle = activeHighlight;
         ctx.fillRect(leftEdge - 6, textY - titleFont * 0.44, fullW + 12, titleFont * 0.88);
@@ -778,6 +793,28 @@ export function renderWhiteboardFrame50(
     }
     ctx.globalAlpha = 1;
     ctx.textAlign = "center";
+  }
+
+  // Signature Elite 11.0: Minimalist Studio Voice Waveform Bar (pure visual voice energy!)
+  if (rawProgress > 0.02 && rawProgress < 0.94) {
+    ctx.save();
+    const bars = 19;
+    const barW = Math.max(3, Math.round(w * 0.006));
+    const gap = Math.max(3, Math.round(w * 0.0065));
+    const totalWaveW = bars * barW + (bars - 1) * gap;
+    const startX = w / 2 - totalWaveW / 2;
+    const baseY = h - Math.round(h * 0.088);
+    ctx.fillStyle = inkColor;
+    for (let b = 0; b < bars; b++) {
+      const distCenter = 1 - Math.abs(b - (bars - 1) / 2) / ((bars - 1) / 2);
+      const wave = 0.25 + 0.75 * Math.abs(Math.sin(rawProgress * 28 + b * 0.85));
+      const bh = Math.max(4, Math.round(distCenter * wave * Math.min(w, h) * 0.042));
+      ctx.globalAlpha = 0.28 + distCenter * 0.42;
+      ctx.beginPath();
+      safeRoundRect(ctx, startX + b * (barW + gap), baseY - bh / 2, barW, bh, 99);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   // 4. Footer Brand Tag

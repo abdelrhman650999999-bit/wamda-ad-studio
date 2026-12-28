@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-38.2-android-mp4-fix";
+const CACHE_NAME = "wamda-quran-6.0-pro-fixes";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -40,12 +40,20 @@ function pad3(n: number): string {
   return String(n).padStart(3, "0");
 }
 
+// v6.0 Fix: Normalize Uthmani Alif Wasla (ٱ), Tatweel (ـ), Farsi Yeh (ی), BOM, and all diacritics
+// so leading Basmalah is ALWAYS cleanly stripped from Ayah 1 (zero duplicate Basmalah!).
 function stripLeadingBasmalahClean(raw: string, surahNum: number, ayahNum: number): string {
-  const txt = raw.trim();
+  const txt = raw.replace(/^\uFEFF/, "").trim();
   if (surahNum === 1 || surahNum === 9 || ayahNum !== 1) return txt;
-  // Remove leading Uthmani Basmalah (first 4 Arabic words when it starts with بسم)
-  const cleanProbe = txt.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, "");
-  if (cleanProbe.startsWith("بسم الله الرحمن الرحيم") || cleanProbe.startsWith("بسم ٱلله ٱلرحمن ٱلرحيم")) {
+
+  const cleanProbe = txt
+    .replace(/[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06D6-\u06ED\uFEFF]/g, "")
+    .replace(/\u0671/g, "ا")
+    .replace(/[\u06CC\u0649]/g, "ي")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (cleanProbe.startsWith("بسم الله الرحمن الرحيم")) {
     const words = txt.split(/\s+/);
     if (words.length > 4) {
       return words.slice(4).join(" ").trim();
@@ -76,13 +84,13 @@ export async function GET(req: NextRequest) {
     try {
       const apiUrl = `https://api.alquran.cloud/v1/search/${encodeURIComponent(q)}/all/quran-simple-clean`;
       const res = await fetch(apiUrl, {
-        headers: { "User-Agent": "WamdaQuranStudio/5.0" },
+        headers: { "User-Agent": "WamdaQuranStudio/6.0" },
         next: { revalidate: 3600 },
       });
       if (!res.ok) return NextResponse.json({ matches: [] });
       const json = await res.json();
       const rawMatches = json?.data?.matches && Array.isArray(json.data.matches) ? json.data.matches : [];
-      const matches = rawMatches.slice(0, 15).map((m: Record<string, unknown>) => {
+      const matches = rawMatches.slice(0, 18).map((m: Record<string, unknown>) => {
         const sObj = (m.surah as Record<string, unknown>) || {};
         return {
           surahNumber: Number(sObj.number || 1),
@@ -105,7 +113,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // CORS-Safe Audio Proxy for guaranteed browser AudioContext decoding & video export
+  // CORS-Safe Audio Proxy for guaranteed browser AudioContext decoding & MP4 export
   try {
     const rawUrl = req.nextUrl.searchParams.get("audioUrl") || "";
     if (!rawUrl) return NextResponse.json({ error: "Missing audioUrl" }, { status: 400 });
@@ -114,7 +122,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Audio host not allowed" }, { status: 403 });
     }
     const upstream = await fetch(parsed.toString(), {
-      headers: { "User-Agent": "WamdaQuranStudio/5.0" },
+      headers: { "User-Agent": "WamdaQuranStudio/6.0" },
     });
     if (!upstream.ok) {
       return NextResponse.json({ error: "Upstream audio unavailable" }, { status: 502 });
@@ -141,7 +149,7 @@ export async function POST(req: NextRequest) {
 
     const fromAyah = Math.max(1, Math.min(meta.ayahs, Math.floor(Number(body.fromAyah) || 1)));
     const requestedTo = Math.max(fromAyah, Math.min(meta.ayahs, Math.floor(Number(body.toAyah) || fromAyah)));
-    const toAyah = Math.min(requestedTo, fromAyah + 19);
+    const toAyah = Math.min(requestedTo, fromAyah + 29);
 
     const ALLOWED_TRANS = ["en.sahih", "fr.hamidullah", "tr.diyanet", "id.indonesian", "ur.jalandhry"];
     const reqTrans = String(body.transEdition || "en.sahih");
@@ -153,7 +161,7 @@ export async function POST(req: NextRequest) {
     // Fetch verbatim Madinah Mushaf Uthmani + Al-Muyassar Tafsir + Full Authentic Translation
     const apiUrl = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,ar.muyassar,${transEdition}`;
     const res = await fetch(apiUrl, {
-      headers: { "User-Agent": "WamdaQuranStudio/5.0" },
+      headers: { "User-Agent": "WamdaQuranStudio/6.0" },
       next: { revalidate: 86400 },
     });
     if (!res.ok) {

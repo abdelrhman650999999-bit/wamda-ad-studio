@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-20.0-viral-pro";
+const CACHE_NAME = "wamda-wb-21.0-natural-voice";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

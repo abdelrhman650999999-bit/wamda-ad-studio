@@ -45,17 +45,14 @@ function masterPcm16Studio(raw: Uint8Array): Uint8Array {
     if (v > peak) peak = v;
   }
 
-  // Target ~84% of full scale (-1.5 dBFS), cap max gain at 2.4x so silence isn't boosted
-  const targetPeak = 27500;
-  const gain = Math.min(2.4, Math.max(1.0, targetPeak / peak));
+  // v21.0: Gentle transparent normalization (-2.5 dBFS, max 1.5x) — ZERO harsh compression or metallic clipping!
+  const targetPeak = 24500;
+  const gain = Math.min(1.5, Math.max(0.85, targetPeak / peak));
 
   for (let i = 0; i < sampleCount; i++) {
     let s = (view.getInt16(i * 2, true) - dc) * gain;
-    // Soft knee limiter for warm radio sound
-    if (s > 30000) s = 30000 + (s - 30000) * 0.25;
-    if (s < -30000) s = -30000 + (s + 30000) * 0.25;
-    if (s > 32767) s = 32767;
-    if (s < -32768) s = -32768;
+    if (s > 32000) s = 32000;
+    if (s < -32000) s = -32000;
     view.setInt16(i * 2, Math.round(s), true);
   }
   return out;
@@ -323,7 +320,7 @@ async function fetchGeminiHumanWav(
 
   const geminiVoice = resolveGeminiVoiceName(wamdaVoice);
   const directedPrompt = buildHumanDirectorPrompt(cleanText, style);
-  const models = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"];
+  const models = ["gemini-2.5-flash-preview-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
 
   for (let k = 0; k < keys.length; k++) {
     const apiKey = keys[k];

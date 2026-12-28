@@ -66,6 +66,7 @@ export interface WbProject50 {
   aspect: AspectMode50;
   surface: BoardSurface50;
   artStyle?: string;
+  viralTemplate?: string;
   handStyle: HandStyle50;
   inkPreset?: InkPreset50;
   strokeWidth?: StrokeWidth50;

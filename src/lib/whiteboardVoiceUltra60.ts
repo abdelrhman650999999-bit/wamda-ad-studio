@@ -96,6 +96,66 @@ function applyCosineFades(samples: Float32Array, sampleRate: number): Float32Arr
   return out;
 }
 
+
+// v22.0: Real RMS Energy Silence-Based Scene Boundary Snapper
+// Snaps phonetic target scene cuts to the nearest actual human breath/pause trough (±1.1s) so scenes NEVER cut mid-word!
+function detectSilenceSplitDurations22(
+  samples: Float32Array,
+  sampleRate: number,
+  weights: number[]
+): number[] {
+  const n = weights.length;
+  const totalDur = samples.length / sampleRate;
+  if (n <= 1) return [Math.max(1.8, Math.round(totalDur * 10) / 10)];
+
+  const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+  const winSize = Math.max(1, Math.round(sampleRate * 0.025)); // 25ms RMS window
+  const numWins = Math.floor(samples.length / winSize);
+  const rms = new Float32Array(numWins);
+  for (let w = 0; w < numWins; w++) {
+    let sumSq = 0;
+    const base = w * winSize;
+    for (let i = 0; i < winSize; i++) {
+      const s = samples[base + i];
+      sumSq += s * s;
+    }
+    rms[w] = Math.sqrt(sumSq / winSize);
+  }
+
+  const cutTimes: number[] = [0];
+  let accW = 0;
+  for (let idx = 0; idx < n - 1; idx++) {
+    accW += weights[idx];
+    const targetSec = totalDur * (accW / totalW);
+    const minSec = cutTimes[cutTimes.length - 1] + 1.4;
+    const maxSec = totalDur - 1.4 * (n - 1 - idx);
+    const clampedTarget = Math.max(minSec, Math.min(maxSec, targetSec));
+    const searchStart = Math.max(minSec, clampedTarget - 1.1);
+    const searchEnd = Math.min(maxSec, clampedTarget + 1.1);
+    const wStart = Math.max(0, Math.floor((searchStart * sampleRate) / winSize));
+    const wEnd = Math.min(numWins - 1, Math.ceil((searchEnd * sampleRate) / winSize));
+
+    let bestWin = Math.round((clampedTarget * sampleRate) / winSize);
+    let bestScore = Infinity;
+    for (let w = wStart; w <= wEnd; w++) {
+      const distPenalty = Math.abs((w * winSize) / sampleRate - clampedTarget) * 0.015;
+      const score = rms[w] + distPenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        bestWin = w;
+      }
+    }
+    cutTimes.push(Math.max(minSec, Math.min(maxSec, (bestWin * winSize) / sampleRate)));
+  }
+  cutTimes.push(totalDur);
+
+  const durations: number[] = [];
+  for (let i = 0; i < n; i++) {
+    durations.push(Math.max(1.4, Math.round((cutTimes[i + 1] - cutTimes[i]) * 10) / 10));
+  }
+  return durations;
+}
+
 function calcPhoneticWeight(text: string): number {
   const clean = text.trim();
   if (!clean) return 4;
@@ -145,16 +205,7 @@ export async function generateAllScenesAiVoiceUltra60(
             const pcm = applyCosineFades(await resampleMonoStudio(decoded, targetRate), targetRate);
             const totalDurationSec = pcm.length / targetRate;
             const weights = sceneTexts.map(calcPhoneticWeight);
-            const totalW = weights.reduce((a, b) => a + b, 0) || 1;
-            const sceneDurations = weights.map((wt) =>
-              Math.max(1.8, Math.round((totalDurationSec * (wt / totalW)) * 10) / 10)
-            );
-            // Adjust final scene so sum matches exact audio duration
-            const sumOthers = sceneDurations.slice(0, -1).reduce((a, b) => a + b, 0);
-            sceneDurations[sceneDurations.length - 1] = Math.max(
-              1.8,
-              Math.round((totalDurationSec - sumOthers) * 10) / 10
-            );
+            const sceneDurations = detectSilenceSplitDurations22(pcm, targetRate, weights);
             const wavBlob = encodeFloat32ToWavBlob(pcm, targetRate);
             const masterUrl = URL.createObjectURL(wavBlob);
             onProgress?.(scenes.length, scenes.length);

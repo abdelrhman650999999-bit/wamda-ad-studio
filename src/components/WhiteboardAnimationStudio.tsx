@@ -96,6 +96,8 @@ export default function WhiteboardAnimationStudio({
   const [regenIdx, setRegenIdx] = useState<number | null>(null);
   const [voiceSyncing, setVoiceSyncing] = useState(false);
   const [fillingArt, setFillingArt] = useState(false);
+  const [previewingVoice, setPreviewingVoice] = useState(false);
+  const [viralTemplate, setViralTemplate] = useState<"polaroid" | "quote" | "myth_fact">("polaroid");
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -472,6 +474,33 @@ export default function WhiteboardAnimationStudio({
     }
   };
 
+
+  // v22.0: 1-Tap Live Voice Sample Preview before building the full video
+  const handlePreviewVoice = async () => {
+    if (previewingVoice) return;
+    setPreviewingVoice(true);
+    try {
+      const sampleText = isEn
+        ? "Welcome! Here is a quick preview of this natural voice."
+        : "أهلاً بيك! ده نموذج سريع لنبرة الصوت قبل ما نعمل الفيديو الكامل.";
+      const res = await fetch("/api/voiceover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: sampleText, voice: aiVoiceId, style: aiVoiceStyle }),
+      });
+      if (!res.ok) throw new Error("fail");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = new Audio(url);
+      a.onended = () => URL.revokeObjectURL(url);
+      await a.play();
+    } catch {
+      flash(isEn ? "Could not preview voice right now" : "تعذر تشغيل معاينة الصوت حالياً");
+    } finally {
+      setPreviewingVoice(false);
+    }
+  };
+
   const handleRegenerateVoiceOnly = async () => {
     if (voiceSyncing || building || project.scenes.length === 0) return;
     pausePlayback();
@@ -792,7 +821,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA NATURAL VOICE • 21.0 🎙️
+            WAMDA VIRAL STUDIO • 22.0 🚀
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -911,7 +940,7 @@ export default function WhiteboardAnimationStudio({
                   type="button"
                   onClick={() => {
                     setArtStyle(st.id);
-                    setProject((p) => ({ ...p, surface: st.surface, artStyle: st.id }));
+                    setProject((p) => ({ ...p, surface: st.surface, artStyle: st.id, ...(viralTemplate ? { viralTemplate } : {}) }));
                   }}
                   className={`p-2.5 rounded-xl border text-start transition ${
                     artStyle === st.id
@@ -926,6 +955,36 @@ export default function WhiteboardAnimationStudio({
             </div>
           </div>
 
+          {/* 2.5 v22.0: 1-Tap Viral Video Layout Templates */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-black text-white/75">
+              {isEn ? "Video Layout Template:" : "قالب إخراج الفيديو:"}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([
+                { id: "polaroid", ar: "📸 بولارويد ومهام", en: "📸 Polaroid" },
+                { id: "quote", ar: "💬 اقتباس سينمائي", en: "💬 Quote Card" },
+                { id: "myth_fact", ar: "⚖️ خطأ / صح", en: "⚖️ Myth / Fact" },
+              ] as const).map((tp) => (
+                <button
+                  key={tp.id}
+                  type="button"
+                  onClick={() => {
+                    setViralTemplate(tp.id);
+                    setProject((p) => ({ ...p, viralTemplate: tp.id } as WbProject50));
+                  }}
+                  className={`py-2 px-2 rounded-xl text-[10.5px] font-black border transition ${
+                    viralTemplate === tp.id
+                      ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                      : "bg-white/[0.03] text-white/75 border-white/10"
+                  }`}
+                >
+                  {isEn ? tp.en : tp.ar}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* 3. Clean Human Voiceover Picker (ZERO Music / ZERO Pen Noise) */}
           <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -933,6 +992,14 @@ export default function WhiteboardAnimationStudio({
                 🎙️ {isEn ? "Voiceover (Pure Human Voice)" : "التعليق الصوتي (صوت بشري نقي بدون موسيقى)"}
               </span>
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={previewingVoice}
+                  onClick={handlePreviewVoice}
+                  className="px-2.5 py-1 rounded-lg text-[10.5px] font-black border bg-cyan-400/20 text-cyan-200 border-cyan-400/40 disabled:opacity-50"
+                >
+                  {previewingVoice ? "⏳" : isEn ? "🎧 Sample" : "🎧 جرّب"}
+                </button>
                 <label className="px-2.5 py-1 rounded-lg text-[10.5px] font-black border bg-white/[0.06] text-white/80 border-white/15 cursor-pointer">
                   📂 {isEn ? "Upload Audio" : "ارفع صوت"}
                   <input type="file" accept="audio/*" onChange={handleUploadVoiceAudio} className="hidden" />

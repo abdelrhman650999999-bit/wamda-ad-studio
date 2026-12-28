@@ -3,6 +3,8 @@
 // Pure Human Voiceover ONLY — ZERO Music, ZERO Synthetic Pen SFX.
 
 import { WbProject50, WbScene50 } from "./whiteboardEngine50";
+
+export type ViralTemplate22 = "polaroid" | "quote" | "myth_fact";
 import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
 
 const SCENE_THEMES = [
@@ -480,6 +482,161 @@ export function renderViralReelsFrame19(
   ctx.textBaseline = "middle";
   ctx.fillText(String(sceneIdx + 1).padStart(2, "0"), badgeCx, badgeCy + 1);
   ctx.restore();
+
+  const activeTpl: ViralTemplate22 = ((project as { viralTemplate?: ViralTemplate22 }).viralTemplate) || "polaroid";
+
+  if (activeTpl === "quote") {
+    // v22.0 Template 2: Dramatic Editorial Quote Card
+    const qCardW = isPortrait ? w * 0.84 : w * 0.66;
+    const qCardH = isPortrait ? h * 0.39 : h * 0.48;
+    const qCx = w / 2;
+    const qCy = isPortrait ? h * 0.41 : h * 0.45;
+    const popS = 0.9 + 0.1 * easeOutCubic(Math.min(1, p / 0.2));
+
+    ctx.save();
+    ctx.translate(qCx, qCy + Math.sin(p * Math.PI * 2) * 4);
+    ctx.scale(popS, popS);
+    ctx.shadowColor = "rgba(15,23,42,0.18)";
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = isDark ? "#1e293b" : "#ffffff";
+    rr(ctx, -qCardW / 2, -qCardH / 2, qCardW, qCardH, 24);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+
+    // Top accent strip
+    ctx.fillStyle = theme.accent;
+    rr(ctx, -qCardW / 2, -qCardH / 2, qCardW, 10, 10);
+    ctx.fill();
+
+    // Giant quote glyph
+    ctx.fillStyle = theme.accent;
+    ctx.globalAlpha = 0.16;
+    ctx.font = `900 ${Math.round(Math.min(w, h) * 0.22)}px Georgia, serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("“", 0, -qCardH * 0.27);
+    ctx.globalAlpha = 1;
+
+    // Headline quote text
+    const qFont = Math.round(Math.min(w, h) * 0.056);
+    ctx.font = `900 ${qFont}px Cairo, sans-serif`;
+    ctx.fillStyle = ink;
+    const qHead = (scene.title || "").trim();
+    ctx.fillText(qHead, 0, -qCardH * 0.06, qCardW - 48);
+
+    // Accent bar
+    ctx.fillStyle = theme.accent;
+    rr(ctx, -44, qCardH * 0.1, 88, 5, 99);
+    ctx.fill();
+
+    // Subtitle takeaway
+    if (scene.subtitle) {
+      const qsFont = Math.round(Math.min(w, h) * 0.036);
+      ctx.font = `700 ${qsFont}px Cairo, sans-serif`;
+      ctx.fillStyle = isDark ? "rgba(248,250,252,0.85)" : "rgba(15,23,42,0.78)";
+      ctx.fillText(scene.subtitle.trim().slice(0, 72), 0, qCardH * 0.25, qCardW - 54);
+    }
+    ctx.restore();
+
+    // Mascot, avatar ring, karaoke captions & transition
+    const mascotScaleQ = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
+    drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleQ, theme.accent, theme.bubble, p);
+    drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
+    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent);
+    const tFracQ = Math.min(0.06, 0.35 / sceneDurSec);
+    if (p > 1 - tFracQ) {
+      ctx.fillStyle = bg;
+      ctx.globalAlpha = easeOutCubic((p - (1 - tFracQ)) / Math.max(0.001, tFracQ));
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
+
+  if (activeTpl === "myth_fact") {
+    // v22.0 Template 3: Split Myth vs Fact (خطأ ❌ / صح ✅) Comparison Card
+    const cW = isPortrait ? w * 0.84 : w * 0.38;
+    const cH = isPortrait ? h * 0.18 : h * 0.34;
+    const bulletsMF = extractChecklistBullets(scene);
+    const mythTxt = bulletsMF[0] || (scene.title || "").trim();
+    const factTxt = bulletsMF[1] || (scene.subtitle || "").trim() || "ابدأ بخطوة صغيرة اليوم";
+
+    const popM = easeOutCubic(Math.min(1, p / 0.22));
+    const popF = easeOutCubic(Math.max(0, Math.min(1, (p - 0.24) / 0.24)));
+
+    // Header title
+    ctx.save();
+    ctx.font = `900 ${Math.round(Math.min(w, h) * 0.048)}px Cairo, sans-serif`;
+    ctx.fillStyle = ink;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText((scene.title || "").trim(), w / 2, isPortrait ? h * 0.185 : h * 0.2, w * 0.86);
+    ctx.restore();
+
+    // Myth Card (Red)
+    const mCx = isPortrait ? w / 2 : w * 0.72;
+    const mCy = isPortrait ? h * 0.325 : h * 0.45;
+    ctx.save();
+    ctx.globalAlpha = popM;
+    ctx.translate(mCx, mCy + (1 - popM) * 20);
+    ctx.shadowColor = "rgba(239,68,68,0.18)";
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = isDark ? "rgba(127,29,29,0.45)" : "#fef2f2";
+    rr(ctx, -cW / 2, -cH / 2, cW, cH, 20);
+    ctx.fill();
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = "#ef4444";
+    ctx.font = `900 ${Math.round(Math.min(w, h) * 0.036)}px Cairo, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText("❌ الاعتقاد الخاطئ", 0, -cH * 0.22);
+    ctx.fillStyle = ink;
+    ctx.font = `800 ${Math.round(Math.min(w, h) * 0.034)}px Cairo, sans-serif`;
+    ctx.fillText(mythTxt, 0, cH * 0.14, cW - 36);
+    ctx.restore();
+
+    // Fact Card (Green)
+    const fCx = isPortrait ? w / 2 : w * 0.28;
+    const fCy = isPortrait ? h * 0.545 : h * 0.45;
+    if (popF > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = popF;
+      ctx.translate(fCx, fCy + (1 - popF) * 20);
+      ctx.shadowColor = "rgba(16,185,129,0.2)";
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = isDark ? "rgba(6,78,59,0.5)" : "#ecfdf5";
+      rr(ctx, -cW / 2, -cH / 2, cW, cH, 20);
+      ctx.fill();
+      ctx.strokeStyle = "#10b981";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.shadowColor = "transparent";
+      ctx.fillStyle = "#10b981";
+      ctx.font = `900 ${Math.round(Math.min(w, h) * 0.036)}px Cairo, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText("✅ الحقيقة العملية", 0, -cH * 0.22);
+      ctx.fillStyle = ink;
+      ctx.font = `800 ${Math.round(Math.min(w, h) * 0.034)}px Cairo, sans-serif`;
+      ctx.fillText(factTxt, 0, cH * 0.14, cW - 36);
+      ctx.restore();
+    }
+
+    const mascotScaleMF = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
+    drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleMF, theme.accent, theme.bubble, p);
+    drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
+    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent);
+    const tFracMF = Math.min(0.06, 0.35 / sceneDurSec);
+    if (p > 1 - tFracMF) {
+      ctx.fillStyle = bg;
+      ctx.globalAlpha = easeOutCubic((p - (1 - tFracMF)) / Math.max(0.001, tFracMF));
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
 
   // 3. Polaroid Photo Card with Yellow Masking Tape & Sticky-Note Caption!
   const cardW = isPortrait ? w * 0.56 : w * 0.34;

@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-9.0-real-photo-hand";
+const CACHE_NAME = "wamda-wb-10.0-signature-clean";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

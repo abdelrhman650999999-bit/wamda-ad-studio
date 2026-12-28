@@ -1,7 +1,6 @@
-// Whiteboard ULTRA 6.0 — Upgrade Pack 1 of 5
-// AI Studio-Grade VideoScribe Line-Art Illustration Generator (/api/whiteboard-art)
-// Tier 1: Gemini Image Chain (Pure black ink on solid #FFFFFF white background)
-// Tier 2: Openverse/Wikimedia free stock fallback (auto-converted to sketch on client)
+// Whiteboard Signature Clean 10.0 — Multi-Style AI Illustration Generator (/api/whiteboard-art)
+// Tier 1: Gemini Image Chain (Crisp editorial line-art, vintage sketch, or vibrant storybook illustration)
+// Tier 2: Openverse free stock fallback (auto-converted to clean sketch on client)
 
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -34,16 +33,25 @@ async function fetchStockAsDataUrl(url: string): Promise<string | null> {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const prompt = String(body?.prompt || "").trim().slice(0, 140);
+    const prompt = String(body?.prompt || "").trim().slice(0, 160);
+    const artStyle = String(body?.artStyle || "whiteboard");
     if (!prompt) {
       return NextResponse.json({ error: "Missing illustration prompt" }, { status: 400 });
     }
 
     const keys = getGeminiApiKeys();
+
+    const styleDirective =
+      artStyle === "storybook"
+        ? "Style: Expressive, warm editorial storybook watercolor & ink illustration with rich colors and clean edges on a pure solid #FFFFFF white background."
+        : artStyle === "kraft"
+        ? "Style: Classic vintage sepia & black ink pen engraving illustration on a pure solid #FFFFFF white background, fine artistic cross-hatching."
+        : "Style: Studio-grade VideoScribe whiteboard marker black-ink illustration on a pure solid #FFFFFF white background, bold expressive outlines, minimal shading.";
+
     const artPrompt = [
-      `Create a crisp, professional whiteboard animation marker line-art illustration of: ${prompt}.`,
-      "Style: VideoScribe and Doodly editorial black-ink hand-drawn illustration.",
-      "CRITICAL RULES: Pure solid #FFFFFF white background, clean bold black ink outlines with minimal light gray cross-hatching, centered subject with comfortable white margin, NO text, NO words, NO letters, NO numbers, NO watermark, NO frame border.",
+      `Create a single crisp, highly expressive visual illustration representing: ${prompt}.`,
+      styleDirective,
+      "CRITICAL RULES: Pure solid #FFFFFF white background, centered subject with clean white margin, ZERO text, ZERO words, ZERO Arabic or English letters, ZERO numbers, ZERO watermark, ZERO border frame.",
     ].join(" ");
 
     // Tier 1: Gemini Image Models
@@ -96,7 +104,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Tier 2: Openverse free Creative Commons fallback (client converts to crisp ink sketch)
+    // Tier 2: Openverse free Creative Commons fallback (auto-converted to sketch on client)
     try {
       const ovRes = await fetch(
         `https://api.openverse.org/v1/images/?q=${encodeURIComponent(prompt)}&page_size=5&mature=false`,
@@ -113,7 +121,7 @@ export async function POST(req: NextRequest) {
               return NextResponse.json({
                 ok: true,
                 source: "openverse-sketch",
-                needsSketchFilter: true,
+                needsSketchFilter: artStyle !== "storybook",
                 dataUrl,
               });
             }
@@ -121,14 +129,11 @@ export async function POST(req: NextRequest) {
         }
       }
     } catch {
-      // ignore
+      // fall through
     }
 
-    return NextResponse.json(
-      { ok: false, error: "Could not generate line-art illustration right now." },
-      { status: 200 }
-    );
+    return NextResponse.json({ ok: false, error: "Could not generate illustration right now" }, { status: 200 });
   } catch {
-    return NextResponse.json({ ok: false, error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Illustration service error" }, { status: 500 });
   }
 }

@@ -817,6 +817,35 @@ export function renderWhiteboardFrame50(
     ctx.restore();
   }
 
+  // Signature Master 12.0: Sleek Top Reels/YouTube Chapter Progress Bars
+  if (project.scenes.length > 1) {
+    ctx.save();
+    const n = project.scenes.length;
+    const padX = Math.round(w * 0.045);
+    const gap = Math.max(4, Math.round(w * 0.01));
+    const segW = (w - padX * 2 - gap * (n - 1)) / n;
+    const barY = Math.round(h * 0.022);
+    const barH = Math.max(4, Math.round(Math.min(w, h) * 0.008));
+    for (let i = 0; i < n; i++) {
+      const bx = padX + i * (segW + gap);
+      ctx.fillStyle = project.surface === "chalkboard" || project.surface === "blueprint"
+        ? "rgba(255,255,255,0.22)"
+        : "rgba(15,23,42,0.14)";
+      ctx.beginPath();
+      safeRoundRect(ctx, bx, barY, segW, barH, 99);
+      ctx.fill();
+
+      const fillRatio = i < sceneIdx ? 1 : i === sceneIdx ? Math.min(1, rawProgress) : 0;
+      if (fillRatio > 0) {
+        ctx.fillStyle = inkColor;
+        ctx.beginPath();
+        safeRoundRect(ctx, bx, barY, Math.max(barH, segW * fillRatio), barH, 99);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   // 4. Footer Brand Tag
   ctx.fillStyle = surf.ink;
   ctx.globalAlpha = 0.55;

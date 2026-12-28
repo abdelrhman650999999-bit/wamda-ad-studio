@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-11.0-signature-elite";
+const CACHE_NAME = "wamda-wb-12.0-signature-master";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

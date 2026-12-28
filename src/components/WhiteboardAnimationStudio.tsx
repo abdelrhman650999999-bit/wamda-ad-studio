@@ -19,7 +19,9 @@ import {
 } from "../lib/whiteboardExport50";
 import {
   ULTRA_VOICES_60,
+  ULTRA_VOICE_STYLES_60,
   UltraVoiceId60,
+  UltraVoiceStyle60,
   generateAllScenesAiVoiceUltra60,
 } from "../lib/whiteboardVoiceUltra60";
 import { preloadRealHandImage90 } from "../lib/whiteboardHandUltra60";
@@ -75,6 +77,8 @@ export default function WhiteboardAnimationStudio({
   const [ideaLoading, setIdeaLoading] = useState(false);
 
   const [aiVoiceId, setAiVoiceId] = useState<UltraVoiceId60>("Charon");
+  const [aiVoiceStyle, setAiVoiceStyle] = useState<UltraVoiceStyle60>("storyteller");
+  const [sceneArtPrompts, setSceneArtPrompts] = useState<Record<string, string>>({});
   const [voiceUrl, setVoiceUrl] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
 
@@ -273,7 +277,7 @@ export default function WhiteboardAnimationStudio({
         const { masterUrl, sceneDurations } = await generateAllScenesAiVoiceUltra60(
           illustratedScenes,
           aiVoiceId,
-          "storyteller",
+          aiVoiceStyle,
           (idx, total) => {
             setBuildStatus(isEn ? `3/3 Voice scene ${idx}/${total}...` : `3/3 صوت مشهد ${idx} من ${total}...`);
           }
@@ -336,8 +340,9 @@ export default function WhiteboardAnimationStudio({
     if (!sc || regenIdx !== null) return;
     setRegenIdx(idx);
     try {
+      const customQ = (sceneArtPrompts[sc.id] || "").trim();
       const beats = extractVisualBeats70(sc.title, sc.subtitle);
-      const q = beats.beat1?.enPrompt || `${sc.title} ${sc.subtitle}`.slice(0, 100);
+      const q = customQ || beats.beat1?.enPrompt || `${sc.title} ${sc.subtitle}`.slice(0, 100);
       const imgUrl = await fetchSceneIllustration(q, artStyle);
       if (imgUrl) {
         setProject((prev) => ({
@@ -385,6 +390,52 @@ export default function WhiteboardAnimationStudio({
     } catch {
       flash(isEn ? "Microphone permission denied" : "يرجى السماح بصلاحية الميكروفون");
     }
+  };
+
+  const handleUploadScenePhoto = (idx: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      if (!dataUrl) return;
+      setProject((prev) => ({
+        ...prev,
+        scenes: prev.scenes.map((item, i) => (i === idx ? { ...item, sketchDataUrl: dataUrl } : item)),
+      }));
+      flash(isEn ? `Photo added to Scene ${idx + 1}!` : `تمت إضافة صورتك لمشهد ${idx + 1}!`);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleUploadVoiceAudio = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const dur = await getAudioDurationFromUrl50(url);
+    setVoiceUrl(url);
+    voiceUrlRef.current = url;
+    if (dur > 1 && project.scenes.length > 0) {
+      const per = Math.max(2, Math.round(dur / project.scenes.length));
+      setProject((prev) => ({ ...prev, scenes: prev.scenes.map((s) => ({ ...s, durationSec: per })) }));
+    }
+    flash(isEn ? "Audio file uploaded & synced!" : "تم رفع ملف الصوت ومزامنته مع المشاهد!");
+    e.target.value = "";
+  };
+
+  const handleDownloadThumbnail = () => {
+    const off = document.createElement("canvas");
+    off.width = project.aspect === "9:16" ? 1080 : 1920;
+    off.height = project.aspect === "9:16" ? 1920 : 1080;
+    const ctx = off.getContext("2d");
+    if (!ctx) return;
+    renderWhiteboardFrame50(ctx, off.width, off.height, { ...project, handStyle: "none" }, safeIdx, 0.94);
+    const a = document.createElement("a");
+    a.download = `wamda-thumbnail-scene-${safeIdx + 1}.png`;
+    a.href = off.toDataURL("image/png");
+    a.click();
+    flash(isEn ? "HD Thumbnail PNG downloaded!" : "تم تحميل الصورة المصغّرة HD بنجاح!");
   };
 
   // Static frame render when paused
@@ -543,7 +594,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA SIGNATURE ELITE • 11.0 👑
+            WAMDA SIGNATURE MASTER • 12.0 👑
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Real-Hand Whiteboard Studio" : "استوديو السبورة والرسومات (يد حقيقية)"}
@@ -683,9 +734,14 @@ export default function WhiteboardAnimationStudio({
               <span className="text-[11px] font-black text-white/80">
                 🎙️ {isEn ? "Voiceover (Pure Human Voice)" : "التعليق الصوتي (صوت بشري نقي بدون موسيقى)"}
               </span>
-              <button
-                type="button"
-                onClick={toggleMicRecord}
+              <div className="flex items-center gap-1.5">
+                <label className="px-2.5 py-1 rounded-lg text-[10.5px] font-black border bg-white/[0.06] text-white/80 border-white/15 cursor-pointer">
+                  📂 {isEn ? "Upload Audio" : "ارفع صوت"}
+                  <input type="file" accept="audio/*" onChange={handleUploadVoiceAudio} className="hidden" />
+                </label>
+                <button
+                  type="button"
+                  onClick={toggleMicRecord}
                 className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black border ${
                   recording
                     ? "bg-rose-500 text-white border-rose-400 animate-pulse"
@@ -694,6 +750,7 @@ export default function WhiteboardAnimationStudio({
               >
                 {recording ? (isEn ? "⏹ Stop Mic" : "⏹ إيقاف التسجيل") : isEn ? "🎤 Record My Voice" : "🎤 سجّل بصوتك"}
               </button>
+              </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
               {ULTRA_VOICES_60.map((v) => (
@@ -708,6 +765,22 @@ export default function WhiteboardAnimationStudio({
                   }`}
                 >
                   {isEn ? v.en : v.ar}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 pt-1">
+              {ULTRA_VOICE_STYLES_60.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setAiVoiceStyle(st.id)}
+                  className={`py-1 px-2 rounded-lg text-[10px] font-black border transition ${
+                    aiVoiceStyle === st.id
+                      ? "bg-amber-400 text-slate-950 border-amber-300"
+                      : "bg-black/40 text-white/65 border-white/10"
+                  }`}
+                >
+                  {isEn ? st.en : st.ar}
                 </button>
               ))}
             </div>
@@ -809,15 +882,25 @@ export default function WhiteboardAnimationStudio({
                       className="w-full rounded-lg bg-black/35 border border-white/10 px-2.5 py-1 text-[11px] text-white/80"
                       placeholder={isEn ? "Continuation text (optional)..." : "تكملة الكلام (اختياري)..."}
                     />
-                    <div className="flex items-center gap-1.5">
+                    <input
+                      value={sceneArtPrompts[sc.id] || ""}
+                      onChange={(e) => setSceneArtPrompts((prev) => ({ ...prev, [sc.id]: e.target.value }))}
+                      className="w-full rounded-lg bg-black/30 border border-cyan-400/20 px-2.5 py-1 text-[10.5px] text-cyan-100 placeholder:text-white/35"
+                      placeholder={isEn ? "Optional custom drawing description..." : "وصف رسمة مخصصة للمشهد (مثلاً: دكتور بيفحص مريض)..."}
+                    />
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <button
                         type="button"
                         disabled={regenIdx === i}
                         onClick={() => handleRegenerateSceneArt(i)}
                         className="px-2.5 py-1 rounded-lg bg-cyan-400/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-black disabled:opacity-50"
                       >
-                        {regenIdx === i ? "⏳ جاري الرسم..." : isEn ? "🎨 New AI Art" : "🎨 غيّر الرسمة"}
+                        {regenIdx === i ? "⏳ جاري الرسم..." : isEn ? "🎨 Draw AI Art" : "🎨 ارسم/غيّر الرسمة"}
                       </button>
+                      <label className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-white/85 text-[10px] font-black cursor-pointer">
+                        📷 {isEn ? "Photo" : "ارفع صورة"}
+                        <input type="file" accept="image/*" onChange={(e) => handleUploadScenePhoto(i, e)} className="hidden" />
+                      </label>
                       {project.scenes.length > 1 && (
                         <button
                           type="button"
@@ -969,13 +1052,20 @@ export default function WhiteboardAnimationStudio({
               </button>
               <button
                 type="button"
+                onClick={handleDownloadThumbnail}
+                className="py-2.5 px-3 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 text-xs font-black border border-amber-400/40"
+              >
+                📸 {isEn ? "Download HD Thumbnail" : "تحميل صورة مصغّرة HD"}
+              </button>
+              <button
+                type="button"
                 onClick={async () => {
                   const cnt = await exportAllScenesCarouselPng50(project);
                   flash(isEn ? `Downloaded ${cnt} HD slides!` : `تم تحميل ${cnt} صور شرائح HD!`);
                 }}
-                className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-black border border-white/15"
+                className="sm:col-span-2 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-black border border-white/15"
               >
-                🖼️ {isEn ? "Download All Slides (PNG)" : "تحميل كل المشاهد كصور HD"}
+                🖼️ {isEn ? "Download All Slides (HD PNG)" : "تحميل كل المشاهد كصور شرائح HD"}
               </button>
             </div>
           </div>

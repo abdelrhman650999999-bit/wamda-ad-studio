@@ -26,7 +26,17 @@ import {
   generateAllScenesAiVoiceUltra60,
 } from "../lib/whiteboardVoiceUltra60";
 import { preloadRealHandImage90 } from "../lib/whiteboardHandUltra60";
-import { loadStudioStateIdb14, loadVoiceBlobIdb15, saveStudioStateIdb14, saveVoiceBlobIdb15 } from "../lib/whiteboardStorage14";
+import {
+  loadStudioStateIdb14,
+  loadVoiceBlobIdb15,
+  saveStudioStateIdb14,
+  saveVoiceBlobIdb15,
+  listSavedProjectsIdb24,
+  saveProjectToLibraryIdb24,
+  loadProjectFromLibraryIdb24,
+  deleteProjectFromLibraryIdb24,
+  SavedProjectMeta24,
+} from "../lib/whiteboardStorage14";
 import { extractVisualBeats70 } from "../lib/whiteboardVisualBrain70";
 import {
   AspectMode50,
@@ -113,7 +123,9 @@ export default function WhiteboardAnimationStudio({
   const [voiceSyncing, setVoiceSyncing] = useState(false);
   const [fillingArt, setFillingArt] = useState(false);
   const [previewingVoice, setPreviewingVoice] = useState(false);
-  const [viralTemplate, setViralTemplate] = useState<"polaroid" | "quote" | "myth_fact">("polaroid");
+  const [viralTemplate, setViralTemplate] = useState<"polaroid" | "quote" | "myth_fact" | "timeline" | "data_insight">("polaroid");
+  const [savedProjects, setSavedProjects] = useState<SavedProjectMeta24[]>([]);
+  const [showLibrary, setShowLibrary] = useState(false);
   const [mascotStyle, setMascotStyle] = useState<"casual" | "doctor" | "teacher" | "founder">("casual");
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
@@ -829,6 +841,94 @@ export default function WhiteboardAnimationStudio({
     }
   };
 
+  // v24.0 Mega-Pack 3: Multi-Project Library + JSON Backup/Restore
+  useEffect(() => {
+    listSavedProjectsIdb24().then(setSavedProjects).catch(() => {});
+  }, []);
+
+  const handleSaveToLibrary = async () => {
+    const firstTitle = project.scenes?.[0]?.title?.trim() || (isEn ? "Untitled Project" : "مشروع ومضة جديد");
+    const id = `wb_${Date.now()}`;
+    const updated = await saveProjectToLibraryIdb24(
+      id,
+      firstTitle,
+      { project, fullScript, characterLock, viralTemplate, mascotStyle },
+      {
+        sceneCount: project.scenes.length,
+        viralTemplate,
+        mascotStyle,
+      }
+    );
+    setSavedProjects(updated);
+    showToast(isEn ? "💾 Saved to your project library!" : "💾 اتحفظ المشروع في مكتبتك!");
+  };
+
+  const handleLoadFromLibrary = async (id: string) => {
+    const loaded = await loadProjectFromLibraryIdb24<{
+      project?: WbProject50;
+      fullScript?: string;
+      characterLock?: string;
+      viralTemplate?: "polaroid" | "quote" | "myth_fact" | "timeline" | "data_insight";
+      mascotStyle?: "casual" | "doctor" | "teacher" | "founder";
+    }>(id);
+    if (!loaded?.project) return;
+    setProject(loaded.project);
+    if (typeof loaded.fullScript === "string") setFullScript(loaded.fullScript);
+    if (typeof loaded.characterLock === "string") setCharacterLock(loaded.characterLock);
+    if (loaded.viralTemplate) setViralTemplate(loaded.viralTemplate);
+    if (loaded.mascotStyle) setMascotStyle(loaded.mascotStyle);
+    setActiveSceneIdx(0);
+    setProgress(0.85);
+    setShowLibrary(false);
+    showToast(isEn ? "✅ Project loaded!" : "✅ تم فتح المشروع بنجاح!");
+  };
+
+  const handleDeleteFromLibrary = async (id: string) => {
+    const updated = await deleteProjectFromLibraryIdb24(id);
+    setSavedProjects(updated);
+    showToast(isEn ? "🗑️ Removed from library" : "🗑️ تم حذف المشروع من المكتبة");
+  };
+
+  const handleExportProjectJson = () => {
+    try {
+      const payload = JSON.stringify({ version: "24.0", project, fullScript, characterLock, viralTemplate, mascotStyle }, null, 2);
+      const blob = new Blob([payload], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `wamda-project-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(isEn ? "⬇️ JSON backup downloaded!" : "⬇️ تم تحميل نسخة احتياطية JSON!");
+    } catch {
+      showToast(isEn ? "Export failed" : "تعذر تصدير النسخة الاحتياطية");
+    }
+  };
+
+  const handleImportProjectJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || "{}"));
+        if (!parsed?.project?.scenes) throw new Error("Invalid");
+        setProject(parsed.project);
+        if (typeof parsed.fullScript === "string") setFullScript(parsed.fullScript);
+        if (typeof parsed.characterLock === "string") setCharacterLock(parsed.characterLock);
+        if (parsed.viralTemplate) setViralTemplate(parsed.viralTemplate);
+        if (parsed.mascotStyle) setMascotStyle(parsed.mascotStyle);
+        setActiveSceneIdx(0);
+        setProgress(0.85);
+        showToast(isEn ? "⬆️ Project restored from JSON!" : "⬆️ تم استيراد المشروع من JSON بنجاح!");
+      } catch {
+        showToast(isEn ? "Invalid JSON backup file" : "ملف النسخة الاحتياطية غير صالح");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
   const canvasW = project.aspect === "9:16" ? 540 : 960;
   const canvasH = project.aspect === "9:16" ? 960 : 540;
 
@@ -838,7 +938,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 23.0 🔥
+            WAMDA VIRAL STUDIO • 24.0 🚀
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -863,6 +963,69 @@ export default function WhiteboardAnimationStudio({
             </button>
           ))}
         </div>
+      </div>
+
+      {/* v24.0 Compact Project Library & JSON Backup Bar */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={handleSaveToLibrary}
+            className="px-2.5 py-1.5 rounded-xl text-[10.5px] font-black bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 transition"
+          >
+            💾 {isEn ? "Save" : "حفظ في مكتبتي"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowLibrary((v) => !v)}
+            className="px-2.5 py-1.5 rounded-xl text-[10.5px] font-black bg-white/[0.05] border border-white/15 text-white/85 hover:bg-white/[0.1] transition"
+          >
+            📚 {isEn ? `Library (${savedProjects.length})` : `مشاريعي (${savedProjects.length})`}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportProjectJson}
+            className="px-2.5 py-1.5 rounded-xl text-[10.5px] font-black bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 hover:bg-cyan-500/25 transition"
+          >
+            ⬇️ JSON
+          </button>
+          <label className="px-2.5 py-1.5 rounded-xl text-[10.5px] font-black bg-white/[0.05] border border-white/15 text-white/85 hover:bg-white/[0.1] transition cursor-pointer">
+            ⬆️ {isEn ? "Import" : "استيراد"}
+            <input type="file" accept="application/json,.json" className="hidden" onChange={handleImportProjectJson} />
+          </label>
+        </div>
+
+        {showLibrary && (
+          <div className="rounded-2xl bg-white/[0.04] border border-white/15 p-2.5 space-y-1.5 max-h-52 overflow-y-auto">
+            {savedProjects.length === 0 ? (
+              <div className="text-[11px] text-white/50 text-center py-2">
+                {isEn ? "No saved projects yet — tap Save above!" : "لسه مفيش مشاريع محفوظة — اضغط «حفظ في مكتبتي» فوق!"}
+              </div>
+            ) : (
+              savedProjects.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] px-2.5 py-2 border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => handleLoadFromLibrary(item.id)}
+                    className="flex-1 text-right text-[11px] font-black text-white/90 hover:text-amber-300 truncate"
+                  >
+                    {item.title}{" "}
+                    <span className="text-white/45 font-normal">
+                      ({item.sceneCount} {isEn ? "scenes" : "مشاهد"})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteFromLibrary(item.id)}
+                    className="text-[10px] font-black px-2 py-1 rounded-lg bg-red-500/20 text-red-200 hover:bg-red-500/35"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </div>
 
       {/* 2-Step Minimal Navigation */}
@@ -993,11 +1156,13 @@ export default function WhiteboardAnimationStudio({
             <div className="text-[11px] font-black text-white/75">
               {isEn ? "Video Layout Template:" : "قالب إخراج الفيديو:"}
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
               {([
-                { id: "polaroid", ar: "📸 بولارويد ومهام", en: "📸 Polaroid" },
-                { id: "quote", ar: "💬 اقتباس سينمائي", en: "💬 Quote Card" },
+                { id: "polaroid", ar: "📸 بولارويد", en: "📸 Polaroid" },
+                { id: "quote", ar: "💬 اقتباس", en: "💬 Quote" },
                 { id: "myth_fact", ar: "⚖️ خطأ / صح", en: "⚖️ Myth / Fact" },
+                { id: "timeline", ar: "🕒 خط زمني", en: "🕒 Timeline" },
+                { id: "data_insight", ar: "📊 إحصائية", en: "📊 KPI Stat" },
               ] as const).map((tp) => (
                 <button
                   key={tp.id}

@@ -4,7 +4,7 @@
 
 import { WbProject50, WbScene50 } from "./whiteboardEngine50";
 
-export type ViralTemplate22 = "polaroid" | "quote" | "myth_fact";
+export type ViralTemplate22 = "polaroid" | "quote" | "myth_fact" | "timeline" | "data_insight";
 export type MascotStyle23 = "casual" | "doctor" | "teacher" | "founder";
 import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
 
@@ -683,6 +683,182 @@ export function renderViralReelsFrame19(
     if (p > 1 - tFracMF) {
       ctx.fillStyle = bg;
       ctx.globalAlpha = easeOutCubic((p - (1 - tFracMF)) / Math.max(0.001, tFracMF));
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
+
+  if (activeTpl === "timeline") {
+    // v24.0 Template 4: Vertical Story Timeline with Animated Step Nodes
+    const stepsTL = extractChecklistBullets(scene);
+    const itemsTL = stepsTL.length > 0 ? stepsTL.slice(0, 3) : [(scene.title || "").trim(), (scene.subtitle || "").trim() || "طبّق الخطوة اليوم"];
+
+    ctx.save();
+    ctx.font = `900 ${Math.round(Math.min(w, h) * 0.048)}px Cairo, sans-serif`;
+    ctx.fillStyle = ink;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText((scene.title || "").trim(), w / 2, isPortrait ? h * 0.17 : h * 0.19, w * 0.86);
+    ctx.restore();
+
+    const startY = isPortrait ? h * 0.255 : h * 0.295;
+    const stepGap = isPortrait ? h * 0.125 : h * 0.145;
+    const spineX = isPortrait ? w * 0.84 : w * 0.8;
+    const cardWTL = isPortrait ? w * 0.68 : w * 0.6;
+    const cardHTL = isPortrait ? h * 0.092 : h * 0.112;
+
+    // Animated vertical timeline spine
+    const spineProg = easeOutCubic(Math.min(1, p / 0.62));
+    const totalSpineH = stepGap * Math.max(1, itemsTL.length - 1);
+    ctx.save();
+    ctx.strokeStyle = isDark ? "rgba(255,255,255,0.16)" : "rgba(15,23,42,0.14)";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(spineX, startY);
+    ctx.lineTo(spineX, startY + totalSpineH);
+    ctx.stroke();
+
+    ctx.strokeStyle = theme.accent;
+    ctx.beginPath();
+    ctx.moveTo(spineX, startY);
+    ctx.lineTo(spineX, startY + totalSpineH * spineProg);
+    ctx.stroke();
+    ctx.restore();
+
+    itemsTL.forEach((txt, idx) => {
+      const revealAt = 0.06 + idx * 0.2;
+      const alpha = easeOutCubic(Math.max(0, Math.min(1, (p - revealAt) / 0.2)));
+      if (alpha <= 0.01) return;
+      const cy = startY + idx * stepGap;
+      const nodeR = Math.round(Math.min(w, h) * 0.03);
+
+      // Node circle
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(spineX, cy, nodeR + 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = theme.accent;
+      ctx.beginPath();
+      ctx.arc(spineX, cy, nodeR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `900 ${Math.round(nodeR * 0.9)}px Cairo, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(idx + 1), spineX, cy + 1);
+
+      // Step card to the left of node
+      const cx = spineX - nodeR - 14 - cardWTL;
+      ctx.translate((1 - alpha) * -18, 0);
+      ctx.shadowColor = "rgba(15,23,42,0.12)";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = isDark ? "#1e293b" : "#ffffff";
+      rr(ctx, cx, cy - cardHTL / 2, cardWTL, cardHTL, 16);
+      ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.fillStyle = theme.accent;
+      rr(ctx, cx + cardWTL - 7, cy - cardHTL / 2 + 10, 5, cardHTL - 20, 99);
+      ctx.fill();
+      ctx.fillStyle = ink;
+      ctx.font = `800 ${Math.round(Math.min(w, h) * 0.032)}px Cairo, sans-serif`;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(txt, cx + cardWTL - 20, cy + 1, cardWTL - 36);
+      ctx.restore();
+    });
+
+    const mascotScaleTL = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
+    drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleTL, theme.accent, theme.bubble, p, activeMascot);
+    drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
+    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent);
+    const tFracTL = Math.min(0.06, 0.35 / sceneDurSec);
+    if (p > 1 - tFracTL) {
+      ctx.fillStyle = bg;
+      ctx.globalAlpha = easeOutCubic((p - (1 - tFracTL)) / Math.max(0.001, tFracTL));
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
+
+  if (activeTpl === "data_insight") {
+    // v24.0 Template 5: Hero KPI Stat / Data Insight Card
+    const rawCombined = `${scene.title || ""} ${scene.subtitle || ""}`;
+    const numMatch = rawCombined.match(/(\d+(?:[.,]\d+)?\s*%?)/);
+    const heroNum = numMatch ? numMatch[1].replace(/\s+/g, "") : `${(sceneIdx + 1) * 25}%`;
+    const pctVal = Math.max(15, Math.min(100, parseFloat(heroNum.replace(/[^0-9.]/g, "")) || 75));
+    const popD = easeOutCubic(Math.min(1, p / 0.25));
+    const ringFill = (pctVal / 100) * easeOutCubic(Math.min(1, p / 0.55));
+
+    const dW = isPortrait ? w * 0.84 : w * 0.66;
+    const dH = isPortrait ? h * 0.43 : h * 0.5;
+    const dCx = w / 2;
+    const dCy = isPortrait ? h * 0.41 : h * 0.45;
+
+    ctx.save();
+    ctx.translate(dCx, dCy + Math.sin(p * Math.PI * 2) * 3);
+    ctx.scale(0.92 + 0.08 * popD, 0.92 + 0.08 * popD);
+    ctx.shadowColor = "rgba(15,23,42,0.18)";
+    ctx.shadowBlur = 26;
+    ctx.fillStyle = isDark ? "#1e293b" : "#ffffff";
+    rr(ctx, -dW / 2, -dH / 2, dW, dH, 26);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+
+    // Circular KPI Ring
+    const rKpi = Math.round(Math.min(dW, dH) * 0.25);
+    const kpiCy = -dH * 0.14;
+    ctx.lineWidth = Math.max(8, Math.round(rKpi * 0.16));
+    ctx.strokeStyle = isDark ? "rgba(255,255,255,0.12)" : "rgba(15,23,42,0.09)";
+    ctx.beginPath();
+    ctx.arc(0, kpiCy, rKpi, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = theme.accent;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(0, kpiCy, rKpi, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ringFill);
+    ctx.stroke();
+
+    ctx.fillStyle = theme.accent;
+    ctx.font = `900 ${Math.round(rKpi * 0.66)}px Cairo, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(heroNum, 0, kpiCy + 2, rKpi * 1.7);
+
+    // Title & insight summary
+    ctx.fillStyle = ink;
+    ctx.font = `900 ${Math.round(Math.min(w, h) * 0.044)}px Cairo, sans-serif`;
+    ctx.fillText((scene.title || "").trim(), 0, dH * 0.17, dW - 44);
+
+    if (scene.subtitle) {
+      ctx.fillStyle = isDark ? "rgba(248,250,252,0.82)" : "rgba(15,23,42,0.74)";
+      ctx.font = `700 ${Math.round(Math.min(w, h) * 0.032)}px Cairo, sans-serif`;
+      ctx.fillText(scene.subtitle.trim().slice(0, 68), 0, dH * 0.3, dW - 48);
+    }
+
+    // Horizontal progress bar
+    const barW = dW * 0.7;
+    ctx.fillStyle = isDark ? "rgba(255,255,255,0.14)" : "rgba(15,23,42,0.1)";
+    rr(ctx, -barW / 2, dH * 0.4, barW, 8, 99);
+    ctx.fill();
+    ctx.fillStyle = theme.accent;
+    rr(ctx, -barW / 2, dH * 0.4, Math.max(8, barW * ringFill), 8, 99);
+    ctx.fill();
+    ctx.restore();
+
+    const mascotScaleDI = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
+    drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleDI, theme.accent, theme.bubble, p, activeMascot);
+    drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
+    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent);
+    const tFracDI = Math.min(0.06, 0.35 / sceneDurSec);
+    if (p > 1 - tFracDI) {
+      ctx.fillStyle = bg;
+      ctx.globalAlpha = easeOutCubic((p - (1 - tFracDI)) / Math.max(0.001, tFracDI));
       ctx.fillRect(0, 0, w, h);
       ctx.globalAlpha = 1;
     }

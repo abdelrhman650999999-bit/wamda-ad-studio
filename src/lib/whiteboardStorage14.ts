@@ -107,3 +107,97 @@ export async function loadVoiceBlobIdb15(): Promise<Blob | null> {
     return null;
   }
 }
+
+// v24.0 Mega-Pack 3: Multi-Project Library (stored safely inside the existing IndexedDB object store)
+const LIBRARY_KEY_V24 = "project_library_v24";
+
+export interface SavedProjectMeta24 {
+  id: string;
+  title: string;
+  updatedAt: number;
+  sceneCount: number;
+  viralTemplate?: string;
+  mascotStyle?: string;
+}
+
+export interface SavedProjectEntry24<T = unknown> {
+  meta: SavedProjectMeta24;
+  state: T;
+}
+
+async function readLibraryMap24<T = unknown>(): Promise<Record<string, SavedProjectEntry24<T>>> {
+  const db = await openDb();
+  if (!db) return {};
+  try {
+    const res = await new Promise<Record<string, SavedProjectEntry24<T>> | null>((resolve) => {
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const req = tx.objectStore(STORE_NAME).get(LIBRARY_KEY_V24);
+      req.onsuccess = () => resolve((req.result as Record<string, SavedProjectEntry24<T>>) || null);
+      req.onerror = () => resolve(null);
+    });
+    return res && typeof res === "object" ? res : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeLibraryMap24<T = unknown>(map: Record<string, SavedProjectEntry24<T>>): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  try {
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).put(map, LIBRARY_KEY_V24);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export async function listSavedProjectsIdb24(): Promise<SavedProjectMeta24[]> {
+  const map = await readLibraryMap24();
+  return Object.values(map)
+    .map((entry) => entry.meta)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export async function saveProjectToLibraryIdb24<T>(
+  id: string,
+  title: string,
+  state: T,
+  extra?: { sceneCount?: number; viralTemplate?: string; mascotStyle?: string }
+): Promise<SavedProjectMeta24[]> {
+  const map = await readLibraryMap24<T>();
+  const cleanTitle = (title || "مشروع بدون عنوان").trim().slice(0, 64);
+  map[id] = {
+    meta: {
+      id,
+      title: cleanTitle,
+      updatedAt: Date.now(),
+      sceneCount: extra?.sceneCount ?? 0,
+      viralTemplate: extra?.viralTemplate,
+      mascotStyle: extra?.mascotStyle,
+    },
+    state,
+  };
+  await writeLibraryMap24(map);
+  return Object.values(map)
+    .map((entry) => entry.meta)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export async function loadProjectFromLibraryIdb24<T>(id: string): Promise<T | null> {
+  const map = await readLibraryMap24<T>();
+  return map[id]?.state ?? null;
+}
+
+export async function deleteProjectFromLibraryIdb24(id: string): Promise<SavedProjectMeta24[]> {
+  const map = await readLibraryMap24();
+  delete map[id];
+  await writeLibraryMap24(map);
+  return Object.values(map)
+    .map((entry) => entry.meta)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+}

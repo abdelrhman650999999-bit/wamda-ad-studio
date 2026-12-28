@@ -61,6 +61,18 @@ const VIRAL_SCRIPTS_23: Array<{ id: string; label: string; text: string }> = [
   { id: "study", label: "📚 مذاكرة", text: "أفضل طريقة للمذاكرة بدون ملل\nذاكر 25 دقيقة بتركيز كامل بدون أي موبايل\nخد 5 دقايق راحة تقوم تتحرك فيها بعيد عن المكتب\n4 جلسات بالطريقة دي تعادل يوم مذاكرة مشتت" },
   { id: "story", label: "🌟 قصة نجاح", text: "كل بداية كبيرة كانت خطوة صغيرة\nمحدش وصل للقمة وهو مستني اللحظة المثالية\nالمهم تستمر حتى لو خطواتك بطيئة في الأول\nكمل النهاردة ونسختك القادمة هتشكرك" },
   { id: "start", label: "🚀 ابدأ الآن", text: "أكتر قرار بيأخر نجاحك\nالتأجيل بحجة إنك لسه مش جاهز مية في المية\nالتعلم الحقيقي بيحصل وإنت شغال مش وإنت بتتفرج\nخد أول خطوة بسيطة دلوقتي حالاً" },
+  { id: "health", label: "🥗 صحة وطاقة", text: "ليه بتصحى تعبان كل يوم؟\nقلة المية أول ما تصحى بتقلل تركيزك النص\nاشرب كوبايتين مية وامشي عشر دقايق في الشمس\nهتحس بفرق واضح في طاقتك خلال أسبوع" },
+  { id: "finance", label: "💰 ادخار ذكي", text: "قاعدة بسيطة تحفظ فلوسك\nلو بتستنى آخر الشهر عشان تحوش عمرك ما هتحوش\nاقسم دخلك أول ما يوصلك وخلي الادخار أوتوماتيك\nالقليل المستمر بيصنع أمان مالي حقيقي" },
+  { id: "sales", label: "🤝 إغلاق البيع", text: "ليه العميل بيقولك هفكر؟\nالسبب مش السعر زي ما إنت فاكر\nالعميل لسه مش شايف القيمة الواضحة للنتيجة\nاسأله عن مشكلته الأول وبعدين اعرض الحل" },
+  { id: "quran", label: "🕌 تأمل قصير", text: "رسالة طمأنينة لقلبك النهارده\nربنا مابيضيعش تعب حد بيسعى بإخلاص\nكل تأخير وراه حكمة إنت لسه ما شوفتهاش\nاطمئن وكمّل سعيك بيقين" },
+  { id: "parent", label: "👨‍👩‍👧 تربية هادية", text: "كلمة واحدة بتبني ثقة ابنك\nالنقد المستمر بيقتل المبادرة والخوف بيكبر\nامدح المحاولة والمجهود مش بس النتيجة النهائية\nالطفل اللي بيتشجع بيبدع دايماً" },
+  { id: "focus", label: "🎯 علاج التشتت", text: "إزاي تشتغل ساعة بتركيز كامل؟\nالموبايل جنبك بيقطع تركيزك كل عشر دقايق\nاقفل الإشعارات وحط تايمر خمسة وعشرين دقيقة\nهتنجز في ساعة اللي كنت بتعمله في يوم" },
+  { id: "cv", label: "📄 مقابلة عمل", text: "غلطتين بيضيعوا الإنترفيو\nالكلام العام بدون أرقام أو نتائج حقيقية\nركز على المشاكل اللي حليتها والفرق اللي عملته\nالثقة والوضوح هما سر القبول" },
+  { id: "phone", label: "📱 موبايلك استثمار", text: "حول موبايلك لأداة دخل\nبدل ما تضيع أربع ساعات سكرول يومياً\nاتعلم مهارة واحدة وطبقها في مشروع صغير\nالوقت هو أغلى رأس مال معاك" },
+  { id: "freelance", label: "🌍 عمل حر", text: "أول خطوة للعمل الحر\nمتتعلمش عشر مهارات في نفس الوقت\nاختار مهارة مطلوبة واعمل بيها تلات نماذج شغل\nاعرضهم بوضوح وهيجيلك أول عميل" },
+  { id: "brand", label: "⭐ براند شخصي", text: "ليه البراند الشخصي أهم من الإعلانات؟\nالناس بتثق في الأشخاص مش في الشعارات\nشارك خبرتك اليومية وتجاربك الحقيقية بانتظام\nمع الوقت العملاء هما اللي هيطلبوك" },
+  { id: "books", label: "📚 ملخص كتاب", text: "فكرة من أهم كتب تطوير الذات\nتغيير واحد في المية يومياً بيعمل نتيجة ضخمة\nركز على تحسين النظام اليومي مش الأهداف البعيدة\nالاستمرارية بتغلب الحماس المؤقت" },
+  { id: "ramadan", label: "🌙 عادة روحانية", text: "أبسط عادة بتغير يومك\nدقيقتين ذكر وهدوء قبل ما تمسك موبايلك الصبح\nبداية اليوم الهادئة بتديك بركة وتركيز طول اليوم\nجرّبها بكرة الصبح وشوف الفرق" },
 ];
 
 const STORAGE_KEY = "wamda_wb_signature_v10";
@@ -996,6 +1008,37 @@ export default function WhiteboardAnimationStudio({
     e.target.value = "";
   };
 
+  // v28.0 Mega-Pack 7: 1-Tap Duplicate Scene & Storyboard TXT Export
+  const handleDuplicateScene = (idx: number) => {
+    setProject((prev) => {
+      const target = prev.scenes[idx];
+      if (!target) return prev;
+      const copy = {
+        ...target,
+        id: `sc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      };
+      const nextScenes = [...prev.scenes];
+      nextScenes.splice(idx + 1, 0, copy);
+      return { ...prev, scenes: nextScenes };
+    });
+    flash(isEn ? "📋 Scene duplicated!" : "📋 تم تكرار المشهد بنجاح!");
+  };
+
+  const handleExportScriptTxt = () => {
+    const lines = project.scenes.map(
+      (sc, idx) => `--- مشهد ${idx + 1} (${sc.durationSec || 4}ث) ---\n${sc.title || ""}\n${sc.subtitle || ""}`.trim()
+    );
+    const header = `مشروع: ${project.brandTag || "@WamdaWai"} | عدد المشاهد: ${project.scenes.length}\n\n`;
+    const blob = new Blob([header + lines.join("\n\n") + "\n"], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `wamda-script-${new Date().toISOString().slice(0, 10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flash(isEn ? "📄 Script TXT exported!" : "📄 تم تحميل ملف الاسكربت TXT!");
+  };
+
   const canvasW = project.aspect === "9:16" ? 540 : 960;
   const canvasH = project.aspect === "9:16" ? 960 : 540;
 
@@ -1005,7 +1048,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 27.0 🎨
+            WAMDA VIRAL STUDIO • 28.0 💎
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -1589,6 +1632,13 @@ export default function WhiteboardAnimationStudio({
               >
                 + {isEn ? "Add Scene" : "مشهد جديد"}
                 </button>
+                <button
+                  type="button"
+                  onClick={handleExportScriptTxt}
+                  className="px-2.5 py-1 rounded-xl bg-white/[0.08] border border-white/15 text-white/85 text-[10.5px] font-black"
+                >
+                  📄 TXT
+                </button>
               </div>
             </div>
 
@@ -1681,6 +1731,14 @@ export default function WhiteboardAnimationStudio({
                           +
                         </button>
                       </div>
+                      <button
+                        type="button"
+                        title={isEn ? "Duplicate scene" : "تكرار المشهد"}
+                        onClick={() => handleDuplicateScene(i)}
+                        className="px-1.5 py-1 rounded-lg bg-amber-400/20 text-amber-200 text-[10px] font-black"
+                      >
+                        📋
+                      </button>
                       {i > 0 && (
                         <button
                           type="button"

@@ -68,6 +68,8 @@ export interface WbProject50 {
   artStyle?: string;
   viralTemplate?: string;
   mascotStyle?: string;
+  captionStyle?: string;
+  captionSize?: string;
   handStyle: HandStyle50;
   inkPreset?: InkPreset50;
   strokeWidth?: StrokeWidth50;

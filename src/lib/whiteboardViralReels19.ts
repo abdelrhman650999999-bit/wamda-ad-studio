@@ -6,6 +6,8 @@ import { WbProject50, WbScene50 } from "./whiteboardEngine50";
 
 export type ViralTemplate22 = "polaroid" | "quote" | "myth_fact" | "timeline" | "data_insight";
 export type MascotStyle23 = "casual" | "doctor" | "teacher" | "founder";
+export type CaptionStyle25 = "classic" | "neon" | "minimal";
+export type CaptionSize25 = "sm" | "md" | "lg";
 import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
 
 const SCENE_THEMES = [
@@ -312,7 +314,9 @@ function drawKaraokeSubtitlePill(
   h: number,
   fullText: string,
   progress: number,
-  accent: string
+  accent: string,
+  captionStyle: CaptionStyle25 = "classic",
+  captionSize: CaptionSize25 = "md"
 ) {
   const words = fullText.split(/\s+/).filter(Boolean);
   if (words.length === 0) return;
@@ -335,7 +339,8 @@ function drawKaraokeSubtitlePill(
   const localActive = activeIdx - startIdx;
   const isArabic = /[\u0600-\u06FF]/.test(fullText);
 
-  const fontSize = Math.round(Math.min(w, h) * 0.044);
+  const sizeMult = captionSize === "sm" ? 0.86 : captionSize === "lg" ? 1.15 : 1.0;
+  const fontSize = Math.round(Math.min(w, h) * 0.044 * sizeMult);
   ctx.save();
   ctx.font = `900 ${fontSize}px Cairo, sans-serif`;
   const gap = Math.round(fontSize * 0.52);
@@ -347,14 +352,26 @@ function drawKaraokeSubtitlePill(
   const pillX = w / 2 - pillW / 2;
   const pillY = h - Math.round(h * 0.088) - pillH / 2;
 
-  // Dark sleek caption pill
-  ctx.shadowColor = "rgba(0,0,0,0.28)";
-  ctx.shadowBlur = 16;
-  ctx.shadowOffsetY = 6;
-  ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-  rr(ctx, pillX, pillY, pillW, pillH, Math.round(pillH * 0.42));
-  ctx.fill();
-  ctx.shadowColor = "transparent";
+  // v25.0: 3 Karaoke Caption Styles (classic | neon | minimal)
+  if (captionStyle === "classic") {
+    ctx.shadowColor = "rgba(0,0,0,0.28)";
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+    rr(ctx, pillX, pillY, pillW, pillH, Math.round(pillH * 0.42));
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+  } else if (captionStyle === "neon") {
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = "rgba(2, 6, 23, 0.92)";
+    rr(ctx, pillX, pillY, pillW, pillH, Math.round(pillH * 0.42));
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.shadowColor = "transparent";
+  }
 
   // Draw each word discretely (RTL order for Arabic -> zero overlap, crisp active pill!)
   const ordered = isArabic ? [...chunk].reverse() : chunk;
@@ -369,15 +386,35 @@ function drawKaraokeSubtitlePill(
   for (let i = 0; i < ordered.length; i++) {
     const ww = orderedWidths[i];
     if (i === activePos) {
-      const hpX = 8;
-      ctx.fillStyle = accent;
-      rr(ctx, cursorX - hpX, pillY + Math.round(pillH * 0.16), ww + hpX * 2, Math.round(pillH * 0.68), 10);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
+      if (captionStyle === "minimal") {
+        ctx.shadowColor = "rgba(0,0,0,0.65)";
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = "#facc15";
+      } else if (captionStyle === "neon") {
+        const hpX = 8;
+        ctx.fillStyle = "#facc15";
+        ctx.shadowColor = "#facc15";
+        ctx.shadowBlur = 12;
+        rr(ctx, cursorX - hpX, pillY + Math.round(pillH * 0.16), ww + hpX * 2, Math.round(pillH * 0.68), 10);
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        ctx.fillStyle = "#020617";
+      } else {
+        const hpX = 8;
+        ctx.fillStyle = accent;
+        rr(ctx, cursorX - hpX, pillY + Math.round(pillH * 0.16), ww + hpX * 2, Math.round(pillH * 0.68), 10);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+      }
     } else {
-      ctx.fillStyle = "rgba(255,255,255,0.88)";
+      if (captionStyle === "minimal") {
+        ctx.shadowColor = "rgba(0,0,0,0.72)";
+        ctx.shadowBlur = 9;
+      }
+      ctx.fillStyle = captionStyle === "minimal" ? "#ffffff" : "rgba(255,255,255,0.88)";
     }
     ctx.fillText(ordered[i], cursorX, textMidY);
+    ctx.shadowColor = "transparent";
     cursorX += ww + gap;
   }
   ctx.restore();
@@ -535,6 +572,8 @@ export function renderViralReelsFrame19(
 
   const activeTpl: ViralTemplate22 = ((project as { viralTemplate?: ViralTemplate22 }).viralTemplate) || "polaroid";
   const activeMascot: MascotStyle23 = ((project as { mascotStyle?: MascotStyle23 }).mascotStyle) || "casual";
+  const activeCapStyle: CaptionStyle25 = ((project as { captionStyle?: CaptionStyle25 }).captionStyle) || "classic";
+  const activeCapSize: CaptionSize25 = ((project as { captionSize?: CaptionSize25 }).captionSize) || "md";
 
   if (activeTpl === "quote") {
     // v22.0 Template 2: Dramatic Editorial Quote Card
@@ -594,7 +633,7 @@ export function renderViralReelsFrame19(
     const mascotScaleQ = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
     drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleQ, theme.accent, theme.bubble, p, activeMascot);
     drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
-    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent);
+    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent, activeCapStyle, activeCapSize);
     const tFracQ = Math.min(0.06, 0.35 / sceneDurSec);
     if (p > 1 - tFracQ) {
       ctx.fillStyle = bg;
@@ -678,7 +717,7 @@ export function renderViralReelsFrame19(
     const mascotScaleMF = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
     drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleMF, theme.accent, theme.bubble, p, activeMascot);
     drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
-    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent);
+    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent, activeCapStyle, activeCapSize);
     const tFracMF = Math.min(0.06, 0.35 / sceneDurSec);
     if (p > 1 - tFracMF) {
       ctx.fillStyle = bg;
@@ -774,7 +813,7 @@ export function renderViralReelsFrame19(
     const mascotScaleTL = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
     drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleTL, theme.accent, theme.bubble, p, activeMascot);
     drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
-    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent);
+    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent, activeCapStyle, activeCapSize);
     const tFracTL = Math.min(0.06, 0.35 / sceneDurSec);
     if (p > 1 - tFracTL) {
       ctx.fillStyle = bg;
@@ -854,7 +893,7 @@ export function renderViralReelsFrame19(
     const mascotScaleDI = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
     drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleDI, theme.accent, theme.bubble, p, activeMascot);
     drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
-    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent);
+    drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent, activeCapStyle, activeCapSize);
     const tFracDI = Math.min(0.06, 0.35 / sceneDurSec);
     if (p > 1 - tFracDI) {
       ctx.fillStyle = bg;
@@ -1117,7 +1156,7 @@ export function renderViralReelsFrame19(
 
   // 7. Bottom Dark Rounded Karaoke Subtitle Pill (Reels/TikTok Captions!)
   const fullNarration = `${scene.title || ""} ${scene.subtitle || ""}`.trim();
-  drawKaraokeSubtitlePill(ctx, w, h, fullNarration, p, theme.accent);
+  drawKaraokeSubtitlePill(ctx, w, h, fullNarration, p, theme.accent, activeCapStyle, activeCapSize);
 
   // 8. Clean crisp crossfade only on the last <=0.35s
   const transFrac = Math.min(0.06, 0.35 / sceneDurSec);

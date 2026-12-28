@@ -127,6 +127,8 @@ export default function WhiteboardAnimationStudio({
   const [savedProjects, setSavedProjects] = useState<SavedProjectMeta24[]>([]);
   const [showLibrary, setShowLibrary] = useState(false);
   const [mascotStyle, setMascotStyle] = useState<"casual" | "doctor" | "teacher" | "founder">("casual");
+  const [captionStyle, setCaptionStyle] = useState<"classic" | "neon" | "minimal">("classic");
+  const [captionSize, setCaptionSize] = useState<"sm" | "md" | "lg">("md");
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -860,7 +862,7 @@ export default function WhiteboardAnimationStudio({
       }
     );
     setSavedProjects(updated);
-    showToast(isEn ? "💾 Saved to your project library!" : "💾 اتحفظ المشروع في مكتبتك!");
+    flash(isEn ? "💾 Saved to your project library!" : "💾 اتحفظ المشروع في مكتبتك!");
   };
 
   const handleLoadFromLibrary = async (id: string) => {
@@ -880,13 +882,13 @@ export default function WhiteboardAnimationStudio({
     setActiveSceneIdx(0);
     setProgress(0.85);
     setShowLibrary(false);
-    showToast(isEn ? "✅ Project loaded!" : "✅ تم فتح المشروع بنجاح!");
+    flash(isEn ? "✅ Project loaded!" : "✅ تم فتح المشروع بنجاح!");
   };
 
   const handleDeleteFromLibrary = async (id: string) => {
     const updated = await deleteProjectFromLibraryIdb24(id);
     setSavedProjects(updated);
-    showToast(isEn ? "🗑️ Removed from library" : "🗑️ تم حذف المشروع من المكتبة");
+    flash(isEn ? "🗑️ Removed from library" : "🗑️ تم حذف المشروع من المكتبة");
   };
 
   const handleExportProjectJson = () => {
@@ -899,9 +901,9 @@ export default function WhiteboardAnimationStudio({
       a.download = `wamda-project-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast(isEn ? "⬇️ JSON backup downloaded!" : "⬇️ تم تحميل نسخة احتياطية JSON!");
+      flash(isEn ? "⬇️ JSON backup downloaded!" : "⬇️ تم تحميل نسخة احتياطية JSON!");
     } catch {
-      showToast(isEn ? "Export failed" : "تعذر تصدير النسخة الاحتياطية");
+      flash(isEn ? "Export failed" : "تعذر تصدير النسخة الاحتياطية");
     }
   };
 
@@ -920,13 +922,42 @@ export default function WhiteboardAnimationStudio({
         if (parsed.mascotStyle) setMascotStyle(parsed.mascotStyle);
         setActiveSceneIdx(0);
         setProgress(0.85);
-        showToast(isEn ? "⬆️ Project restored from JSON!" : "⬆️ تم استيراد المشروع من JSON بنجاح!");
+        flash(isEn ? "⬆️ Project restored from JSON!" : "⬆️ تم استيراد المشروع من JSON بنجاح!");
       } catch {
-        showToast(isEn ? "Invalid JSON backup file" : "ملف النسخة الاحتياطية غير صالح");
+        flash(isEn ? "Invalid JSON backup file" : "ملف النسخة الاحتياطية غير صالح");
       }
     };
     reader.readAsText(file);
     e.target.value = "";
+  };
+
+  // v25.0 Mega-Pack 4: Export standards-compliant UTF-8 .srt subtitle file
+  const handleExportSrt = () => {
+    const fmt = (sec: number) => {
+      const totalMs = Math.max(0, Math.round(sec * 1000));
+      const hh = String(Math.floor(totalMs / 3600000)).padStart(2, "0");
+      const mm = String(Math.floor((totalMs % 3600000) / 60000)).padStart(2, "0");
+      const ss = String(Math.floor((totalMs % 60000) / 1000)).padStart(2, "0");
+      const ms = String(totalMs % 1000).padStart(3, "0");
+      return `${hh}:${mm}:${ss},${ms}`;
+    };
+    let cursor = 0;
+    const blocks = project.scenes.map((sc, idx) => {
+      const dur = Math.max(1.5, sc.durationSec || 4);
+      const start = fmt(cursor);
+      cursor += dur;
+      const end = fmt(cursor);
+      const text = [sc.title, sc.subtitle].filter(Boolean).join("\n").trim() || `Scene ${idx + 1}`;
+      return `${idx + 1}\n${start} --> ${end}\n${text}`;
+    });
+    const blob = new Blob([blocks.join("\n\n") + "\n"], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `wamda-subtitles-${new Date().toISOString().slice(0, 10)}.srt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flash(isEn ? "📝 .SRT subtitles downloaded!" : "📝 تم تحميل ملف الترجمة .SRT بنجاح!");
   };
 
   const canvasW = project.aspect === "9:16" ? 540 : 960;
@@ -938,7 +969,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 24.0 🚀
+            WAMDA VIRAL STUDIO • 25.0 ✨
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -1209,6 +1240,61 @@ export default function WhiteboardAnimationStudio({
                   }`}
                 >
                   {isEn ? mc.en : mc.ar}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 2.7 v25.0: Karaoke Caption Style & Size */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-white/75">
+                {isEn ? "Karaoke Caption Style:" : "ستايل وحجم الترجمة (كاريوكي):"}
+              </span>
+              <div className="flex items-center gap-1">
+                {([
+                  { id: "sm", label: isEn ? "S" : "صغير" },
+                  { id: "md", label: isEn ? "M" : "وسط" },
+                  { id: "lg", label: isEn ? "L" : "كبير" },
+                ] as const).map((sz) => (
+                  <button
+                    key={sz.id}
+                    type="button"
+                    onClick={() => {
+                      setCaptionSize(sz.id);
+                      setProject((p) => ({ ...p, captionSize: sz.id } as WbProject50));
+                    }}
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-black border transition ${
+                      captionSize === sz.id
+                        ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                        : "bg-white/[0.04] text-white/70 border-white/10"
+                    }`}
+                  >
+                    {sz.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([
+                { id: "classic", ar: "🎬 كلاسيك", en: "🎬 Classic" },
+                { id: "neon", ar: "⚡ نيون", en: "⚡ Neon" },
+                { id: "minimal", ar: "✨ مينيمال", en: "✨ Minimal" },
+              ] as const).map((cs) => (
+                <button
+                  key={cs.id}
+                  type="button"
+                  onClick={() => {
+                    setCaptionStyle(cs.id);
+                    setProject((p) => ({ ...p, captionStyle: cs.id } as WbProject50));
+                  }}
+                  className={`py-1.5 px-2 rounded-xl text-[10.5px] font-black border transition ${
+                    captionStyle === cs.id
+                      ? "bg-amber-400 text-slate-950 border-amber-300 shadow"
+                      : "bg-white/[0.03] text-white/75 border-white/10"
+                  }`}
+                >
+                  {isEn ? cs.en : cs.ar}
                 </button>
               ))}
             </div>
@@ -1664,6 +1750,13 @@ export default function WhiteboardAnimationStudio({
                     {isEn ? "✖ Cancel" : "✖ إلغاء"}
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={handleExportSrt}
+                  className="px-3 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-white text-xs font-black shrink-0"
+                >
+                  📝 .SRT
+                </button>
               </div>
               <button
                 type="button"

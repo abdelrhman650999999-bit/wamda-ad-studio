@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-31.0-human-voice";
+const CACHE_NAME = "wamda-wb-32.0-real-fixes";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

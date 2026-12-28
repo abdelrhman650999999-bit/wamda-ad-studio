@@ -113,7 +113,7 @@ function organizeSpeechText(rawText: string): string {
     .replace(/([.,،!؟?])([^\s.,،!؟?])/g, "$1 $2")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 750);
+    .slice(0, 1800);
 }
 
 // Map any requested voice label to a guaranteed valid Gemini 2.5 Studio Prebuilt Voice
@@ -572,7 +572,7 @@ export async function POST(req: NextRequest) {
 
     // TIER 4: Free Edge Neural Human Voices (ar-EG-ShakirNeural / SalmaNeural)
     try {
-      const neuralMp3 = await synthesizeEdgeNeuralMp3(cleanText, voice, 9500);
+      const neuralMp3 = await synthesizeEdgeNeuralMp3(cleanText, voice, 11000);
       if (neuralMp3 && neuralMp3.length > 300) {
         return new Response(neuralMp3.buffer as ArrayBuffer, {
           status: 200,

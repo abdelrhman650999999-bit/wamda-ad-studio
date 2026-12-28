@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
           try {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
             const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 24_000);
+            const timer = setTimeout(() => ctrl.abort(), 10_000);
             const res = await fetch(url, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -131,9 +131,9 @@ export async function POST(req: NextRequest) {
           ? "vintage sepia ink engraving illustration on white background, no text"
           : artStyle === "comic"
           ? "black ink comic illustration on pure white background, no text"
-          : "minimalist black ink whiteboard marker line art drawing on pure solid white background, bold outlines, no text, no words",
+          : "minimalist black ink whiteboard marker line art drawing on pure solid white background, bold outlines, no text, no words, no letters, no watermark, clean centered icon",
       ].join(", ");
-      const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(shortPrompt)}?width=768&height=768&nologo=true&seed=${seed}`;
+      const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(shortPrompt)}?width=512&height=512&model=turbo&nologo=true&seed=${seed}`;
       const pollDataUrl = await fetchStockAsDataUrl(pollUrl);
       if (pollDataUrl) {
         return NextResponse.json({

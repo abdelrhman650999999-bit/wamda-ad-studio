@@ -206,8 +206,8 @@ export async function generateAllScenesAiVoiceUltra60(
     const combinedText = sceneTexts.filter(Boolean).join("، ").trim();
 
     // v21.0 SINGLE-TAKE NATURAL NARRATION:
-    // Generate full script in ONE seamless API call when <= 680 chars so pitch, tone, warmth & breathing NEVER jump between scenes!
-    if (combinedText.length > 1 && combinedText.length <= 680) {
+    // Generate full script in ONE seamless API call when <= 1700 chars so pitch, tone, warmth & breathing NEVER jump between scenes!
+    if (combinedText.length > 1 && combinedText.length <= 1700) {
       try {
         onProgress?.(1, scenes.length);
         const res = await fetch("/api/voiceover", {
@@ -235,7 +235,7 @@ export async function generateAllScenesAiVoiceUltra60(
       }
     }
 
-    // Fallback for very long scripts (> 680 chars): parallel batches of 3 with studio resampling & cosine fades
+    // Fallback for very long scripts (> 1700 chars): parallel batches of 3 with studio resampling & cosine fades
     const pcmList: Array<Float32Array | null> = new Array(scenes.length).fill(null);
     let completed = 0;
     let lastEngine = "studio-tts";

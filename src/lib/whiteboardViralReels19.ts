@@ -5,6 +5,7 @@
 import { WbProject50, WbScene50 } from "./whiteboardEngine50";
 
 export type ViralTemplate22 = "polaroid" | "quote" | "myth_fact";
+export type MascotStyle23 = "casual" | "doctor" | "teacher" | "founder";
 import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
 
 const SCENE_THEMES = [
@@ -62,7 +63,8 @@ function drawMascotPresenter(
   scale: number,
   accent: string,
   bubbleText: string,
-  phase: number
+  phase: number,
+  mascotStyle: MascotStyle23 = "casual"
 ) {
   const bob = Math.sin(phase * 14) * 3.5 * scale;
   ctx.save();
@@ -93,17 +95,52 @@ function drawMascotPresenter(
   ctx.fillText(bubbleText, 0, by + bh / 2 + 0.5);
   ctx.restore();
 
-  // Body (dark blazer + bright collar)
-  ctx.fillStyle = "#1e293b";
+  // v23.0: 4 Distinct Mascot Presenter Outfits (casual | doctor | teacher | founder)
+  const coatColor =
+    mascotStyle === "doctor"
+      ? "#f8fafc"
+      : mascotStyle === "teacher"
+      ? "#78350f"
+      : mascotStyle === "founder"
+      ? "#0f172a"
+      : "#1e293b";
+  ctx.fillStyle = coatColor;
   rr(ctx, -26 * scale, -18 * scale, 52 * scale, 48 * scale, 16 * scale);
   ctx.fill();
-  ctx.fillStyle = accent;
-  ctx.beginPath();
-  ctx.moveTo(-10 * scale, -18 * scale);
-  ctx.lineTo(10 * scale, -18 * scale);
-  ctx.lineTo(0, 2 * scale);
-  ctx.closePath();
-  ctx.fill();
+  if (mascotStyle === "doctor") {
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 2 * scale;
+    ctx.stroke();
+    // Stethoscope loop
+    ctx.strokeStyle = "#0284c7";
+    ctx.lineWidth = 2.6 * scale;
+    ctx.beginPath();
+    ctx.arc(0, -10 * scale, 11 * scale, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(0, 4 * scale, 4 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (mascotStyle === "founder") {
+    ctx.fillStyle = "#fbbf24";
+    ctx.beginPath();
+    ctx.moveTo(-10 * scale, -18 * scale);
+    ctx.lineTo(10 * scale, -18 * scale);
+    ctx.lineTo(0, 2 * scale);
+    ctx.closePath();
+    ctx.fill();
+    // Gold pocket square
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(10 * scale, -6 * scale, 8 * scale, 5 * scale);
+  } else {
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(-10 * scale, -18 * scale);
+    ctx.lineTo(10 * scale, -18 * scale);
+    ctx.lineTo(0, 2 * scale);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   // Waving arms
   const wave = Math.sin(phase * 18) * 0.22;
@@ -142,6 +179,19 @@ function drawMascotPresenter(
   ctx.beginPath();
   ctx.arc(0, -40 * scale, 22 * scale, Math.PI, Math.PI * 2);
   ctx.fill();
+  if (mascotStyle === "teacher") {
+    // Crisp round glasses
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2 * scale;
+    ctx.beginPath();
+    ctx.arc(-7 * scale, -37 * scale, 6 * scale, 0, Math.PI * 2);
+    ctx.arc(7 * scale, -37 * scale, 6 * scale, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-1 * scale, -37 * scale);
+    ctx.lineTo(1 * scale, -37 * scale);
+    ctx.stroke();
+  }
 
   // v20.0: Natural blinking eyes & animated lip-sync talking mouth!
   const isBlink = Math.sin(phase * 11) > 0.96;
@@ -484,6 +534,7 @@ export function renderViralReelsFrame19(
   ctx.restore();
 
   const activeTpl: ViralTemplate22 = ((project as { viralTemplate?: ViralTemplate22 }).viralTemplate) || "polaroid";
+  const activeMascot: MascotStyle23 = ((project as { mascotStyle?: MascotStyle23 }).mascotStyle) || "casual";
 
   if (activeTpl === "quote") {
     // v22.0 Template 2: Dramatic Editorial Quote Card
@@ -541,7 +592,7 @@ export function renderViralReelsFrame19(
 
     // Mascot, avatar ring, karaoke captions & transition
     const mascotScaleQ = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
-    drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleQ, theme.accent, theme.bubble, p);
+    drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleQ, theme.accent, theme.bubble, p, activeMascot);
     drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
     drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent);
     const tFracQ = Math.min(0.06, 0.35 / sceneDurSec);
@@ -625,7 +676,7 @@ export function renderViralReelsFrame19(
     }
 
     const mascotScaleMF = isPortrait ? Math.min(w, h) / 560 : Math.min(w, h) / 680;
-    drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleMF, theme.accent, theme.bubble, p);
+    drawMascotPresenter(ctx, isPortrait ? w * 0.19 : w * 0.1, h - Math.round(h * 0.195), mascotScaleMF, theme.accent, theme.bubble, p, activeMascot);
     drawAvatarBadgeRing(ctx, isPortrait ? w * 0.85 : w * 0.92, h - Math.round(h * 0.185), Math.round(Math.min(w, h) * 0.068), theme.accent, p, project.logoDataUrl, sketchImgCache);
     drawKaraokeSubtitlePill(ctx, w, h, `${scene.title || ""} ${scene.subtitle || ""}`.trim(), p, theme.accent);
     const tFracMF = Math.min(0.06, 0.35 / sceneDurSec);
@@ -867,7 +918,8 @@ export function renderViralReelsFrame19(
     mascotScale,
     theme.accent,
     theme.bubble,
-    p
+    p,
+    activeMascot
   );
 
   const ringR = Math.round(Math.min(w, h) * 0.068);

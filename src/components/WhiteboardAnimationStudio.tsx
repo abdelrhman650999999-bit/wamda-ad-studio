@@ -37,6 +37,22 @@ import {
   renderWhiteboardFrame50,
 } from "../lib/whiteboardEngine50";
 
+
+const VIRAL_SCRIPTS_23: Array<{ id: string; label: string; text: string }> = [
+  { id: "will", label: "🔥 الإرادة", text: "أكبر كذبة صدقناها عن الإرادة\nإنك لازم تكون متحمس عشان تبدأ، الحماس شعور مؤقت\nالإرادة الحقيقية بتبدأ لما تكمل وإنت مكسل\nاكتب خطوة النهاردة في التعليقات كعهد على نفسك" },
+  { id: "mkt", label: "💰 مبيعات", text: "ليه إعلانك مش بيجيب مبيعات\nأول 3 ثواني هما اللي بيحددوا المشاهد هيكمل ولا لأ\nاعرض المشكلة بوضوح قبل ما تتكلم عن منتجك\nجرب القاعدة دي في إعلانك الجاي وشوف الفرق" },
+  { id: "sleep", label: "😴 النوم", text: "أكبر غلطة بتدمر نومك كل يوم\nالإضاءة الزرقاء من الموبايل بتمنع هرمون النوم\nاقفل الشاشات قبل ما تنام بنص ساعة فقط\nابدأ من الليلة وهتصحى بنشاط مضاعف" },
+  { id: "eng", label: "🇺🇸 إنجليزي", text: "ليه بتنسى الكلمات الإنجليزي بسرعة\nالحفظ بالورقة والقلم بيضيع وقتك بدون نتيجة\nاحفظ كل كلمة جوه جملة حقيقية وانطقها بصوت عالي\nاحفظ الفيديو ده وابدأ بـ 5 جمل بس اليوم" },
+  { id: "prod", label: "⚡ 80/20", text: "قاعدة الـ 20 في المية اللي بتضاعف شغلك\nمفيش داعي تخلص 10 مهام صغيرة طول اليوم\nركز على أهم مهمتين بيجيبوا 80 في المية من النتيجة\nاكتب أهم مهمة عندك النهاردة وابدأ بيها فوراً" },
+  { id: "ai", label: "🤖 ذكاء اصطناعي", text: "هل الذكاء الاصطناعي هياخد شغلك\nالـ AI مش هياخد مكانك لكن اللي بيستخدمه أسرع منك هياخده\nاتعلم تستخدم أداة واحدة ذكية في مجالك كل أسبوع\nخلي التكنولوجيا تشتغل لصالحك من النهاردة" },
+  { id: "hab", label: "☀️ الصباح", text: "سر أول ساعة في يومك\nلو بدأت يومك بالموبايل عقلك بيدخل وضع التشتت فوراً\nاشرب مياه وحدد 3 أولويات قبل ما تفتح أي تطبيق\nجربها 7 أيام وهتلاحظ فرق ضخم في تركيزك" },
+  { id: "pers", label: "🗣️ إقناع", text: "سر الإقناع الهادئ بدون جدال\nالناس مش بتقتنع بالصوت العالي لكن بتقتنع باللي بيسمعها\nاسأل أسئلة ذكية تخلي الشخص يوصل للفكرة بنفسه\nجرب تسمع أكتر ما تتكلم في حوارك الجاي" },
+  { id: "ecom", label: "🛒 تجارة", text: "ليه العميل بيسيب السلة ومش بيشتري\nالتردد بيحصل لما يلاقي مصاريف مخفية أو خطوات معقدة\nوضّح السعر النهائي وميزة الضمان في سطر واحد بسيط\nالتسهيل بيضاعف معدل الشراء فوراً" },
+  { id: "study", label: "📚 مذاكرة", text: "أفضل طريقة للمذاكرة بدون ملل\nذاكر 25 دقيقة بتركيز كامل بدون أي موبايل\nخد 5 دقايق راحة تقوم تتحرك فيها بعيد عن المكتب\n4 جلسات بالطريقة دي تعادل يوم مذاكرة مشتت" },
+  { id: "story", label: "🌟 قصة نجاح", text: "كل بداية كبيرة كانت خطوة صغيرة\nمحدش وصل للقمة وهو مستني اللحظة المثالية\nالمهم تستمر حتى لو خطواتك بطيئة في الأول\nكمل النهاردة ونسختك القادمة هتشكرك" },
+  { id: "start", label: "🚀 ابدأ الآن", text: "أكتر قرار بيأخر نجاحك\nالتأجيل بحجة إنك لسه مش جاهز مية في المية\nالتعلم الحقيقي بيحصل وإنت شغال مش وإنت بتتفرج\nخد أول خطوة بسيطة دلوقتي حالاً" },
+];
+
 const STORAGE_KEY = "wamda_wb_signature_v10";
 
 type StudioStep = "script" | "preview";
@@ -98,6 +114,7 @@ export default function WhiteboardAnimationStudio({
   const [fillingArt, setFillingArt] = useState(false);
   const [previewingVoice, setPreviewingVoice] = useState(false);
   const [viralTemplate, setViralTemplate] = useState<"polaroid" | "quote" | "myth_fact">("polaroid");
+  const [mascotStyle, setMascotStyle] = useState<"casual" | "doctor" | "teacher" | "founder">("casual");
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -821,7 +838,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 22.0 🚀
+            WAMDA VIRAL STUDIO • 23.0 🔥
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -926,6 +943,22 @@ export default function WhiteboardAnimationStudio({
                 {ideaLoading ? "⏳" : isEn ? "✨ Draft" : "✨ اكتبلي"}
               </button>
             </div>
+            {/* v23.0: 12 1-Click Viral Script Presets */}
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {VIRAL_SCRIPTS_23.map((sc) => (
+                <button
+                  key={sc.id}
+                  type="button"
+                  onClick={() => {
+                    setFullScript(sc.text);
+                    flash(`تم تحميل اسكربت: ${sc.label}`);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-emerald-400/20 border border-white/10 text-[10px] font-black text-white/85 whitespace-nowrap shrink-0"
+                >
+                  {sc.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* 2. Signature Visual Style Picker (4 Clean Looks) */}
@@ -980,6 +1013,37 @@ export default function WhiteboardAnimationStudio({
                   }`}
                 >
                   {isEn ? tp.en : tp.ar}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 2.6 v23.0: 4 Mascot Presenter Characters */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-black text-white/75">
+              {isEn ? "Mascot Character:" : "شخصية المذيع:"}
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {([
+                { id: "casual", ar: "😎 شاب", en: "😎 Casual" },
+                { id: "doctor", ar: "🩺 دكتور", en: "🩺 Doctor" },
+                { id: "teacher", ar: "🤓 مدرّس", en: "🤓 Teacher" },
+                { id: "founder", ar: "💼 رائد أعمال", en: "💼 Founder" },
+              ] as const).map((mc) => (
+                <button
+                  key={mc.id}
+                  type="button"
+                  onClick={() => {
+                    setMascotStyle(mc.id);
+                    setProject((p) => ({ ...p, mascotStyle: mc.id } as WbProject50));
+                  }}
+                  className={`py-1.5 px-1 rounded-xl text-[10px] font-black border transition ${
+                    mascotStyle === mc.id
+                      ? "bg-emerald-400 text-slate-950 border-emerald-300 shadow"
+                      : "bg-white/[0.03] text-white/75 border-white/10"
+                  }`}
+                >
+                  {isEn ? mc.en : mc.ar}
                 </button>
               ))}
             </div>

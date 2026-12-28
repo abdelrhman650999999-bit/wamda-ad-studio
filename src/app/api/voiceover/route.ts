@@ -345,7 +345,7 @@ async function fetchGeminiHumanWav(
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 14_000);
+        const timer = setTimeout(() => ctrl.abort(), 20_000);
         const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },

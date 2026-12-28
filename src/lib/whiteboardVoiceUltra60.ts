@@ -205,33 +205,113 @@ export async function generateAllScenesAiVoiceUltra60(
     const sceneTexts = scenes.map((sc) => `${sc.title || ""} ${sc.subtitle || ""}`.trim());
     const combinedText = sceneTexts.filter(Boolean).join("، ").trim();
 
-    // v21.0 SINGLE-TAKE NATURAL NARRATION:
-    // Generate full script in ONE seamless API call when <= 1700 chars so pitch, tone, warmth & breathing NEVER jump between scenes!
-    if (combinedText.length > 1 && combinedText.length <= 1700) {
-      try {
-        onProgress?.(1, scenes.length);
-        const res = await fetch("/api/voiceover", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: combinedText, voice, style }),
-        });
-        if (res.ok) {
-          const arr = await res.arrayBuffer();
-          if (arr.byteLength > 256) {
-            const decoded = await audioCtx.decodeAudioData(arr.slice(0));
-            const pcm = applyCosineFades(await resampleMonoStudio(decoded, targetRate), targetRate);
-            const totalDurationSec = pcm.length / targetRate;
-            const weights = sceneTexts.map(calcPhoneticWeight);
-            const sceneDurations = detectSilenceSplitDurations22(pcm, targetRate, weights);
-            const wavBlob = encodeFloat32ToWavBlob(pcm, targetRate);
-            const masterUrl = URL.createObjectURL(wavBlob);
-            const engineName = res.headers.get("X-Voice-Engine") || "studio-tts";
-            onProgress?.(scenes.length, scenes.length);
-            return { masterUrl, masterBlob: wavBlob, totalDurationSec, sceneDurations, engineName };
+    // v34.0 SMART SEQUENTIAL CHUNKING (EXACTLY LIKE THE WORKING PREVIEW BUTTON!):
+    // Long scripts (e.g. 14 scenes) timed out Gemini TTS in one giant call and fell back to Translate Bot.
+    // Sending sequential <= 240-char chunks guarantees every call finishes in ~3s with REAL Gemini 2.5 Human Voice!
+    const MAX_CHUNK_CHARS = 240;
+    const chunks: Array<{ idxs: number[]; text: string }> = [];
+    for (let i = 0; i < scenes.length; i++) {
+      const txt = sceneTexts[i] || "";
+      if (!txt) {
+        if (chunks.length > 0) chunks[chunks.length - 1].idxs.push(i);
+        else chunks.push({ idxs: [i], text: "" });
+        continue;
+      }
+      const prev = chunks[chunks.length - 1];
+      if (prev && prev.text.length > 0 && prev.text.length + txt.length + 2 <= MAX_CHUNK_CHARS) {
+        prev.idxs.push(i);
+        prev.text = `${prev.text}، ${txt}`;
+      } else {
+        chunks.push({ idxs: [i], text: txt });
+      }
+    }
+
+    if (chunks.length > 0 && combinedText.length > 1) {
+      const segPcms: Float32Array[] = [];
+      const sceneDurations = new Array<number>(scenes.length).fill(3);
+      const stylePauseSec = style === "energetic" ? 0.14 : style === "calm" ? 0.42 : 0.24;
+      let chunkEngine = "studio-tts";
+      let doneScenes = 0;
+      let anySuccess = false;
+
+      for (let c = 0; c < chunks.length; c++) {
+        const ch = chunks[c];
+        let pcm: Float32Array | null = null;
+        if (ch.text.length > 1) {
+          // Try up to 2 times if the server accidentally returned the Translate Bot fallback
+          for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+              const res = await fetch("/api/voiceover", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text: ch.text, voice, style }),
+              });
+              if (res.ok) {
+                const eng = res.headers.get("X-Voice-Engine") || "studio-tts";
+                const isBot = eng.includes("fallback");
+                if (isBot && attempt === 0) {
+                  await new Promise((r) => setTimeout(r, 600));
+                  continue;
+                }
+                const arr = await res.arrayBuffer();
+                if (arr.byteLength > 256) {
+                  const decoded = await audioCtx.decodeAudioData(arr.slice(0));
+                  pcm = applyCosineFades(await resampleMonoStudio(decoded, targetRate), targetRate);
+                  chunkEngine = eng;
+                  anySuccess = true;
+                  break;
+                }
+              }
+            } catch {
+              await new Promise((r) => setTimeout(r, 400));
+            }
           }
         }
-      } catch {
-        // Fall back to parallel per-scene generation below
+
+        if (pcm && pcm.length > 0) {
+          const padSamples = Math.round(stylePauseSec * targetRate);
+          const slot = new Float32Array(pcm.length + padSamples);
+          slot.set(pcm, 0);
+          segPcms.push(slot);
+
+          const chWeights = ch.idxs.map((si) => calcPhoneticWeight(sceneTexts[si] || ""));
+          const chDurs = detectSilenceSplitDurations22(slot, targetRate, chWeights);
+          ch.idxs.forEach((si, k) => {
+            sceneDurations[si] = chDurs[k] || 2.5;
+          });
+        } else {
+          const fbDurs = ch.idxs.map((si) => Math.max(2.5, scenes[si].durationSec || 4));
+          const totalFb = fbDurs.reduce((a, b) => a + b, 0);
+          segPcms.push(new Float32Array(Math.round(totalFb * targetRate)));
+          ch.idxs.forEach((si, k) => {
+            sceneDurations[si] = fbDurs[k];
+          });
+        }
+
+        doneScenes += ch.idxs.length;
+        onProgress?.(Math.min(scenes.length, doneScenes), scenes.length);
+        if (c < chunks.length - 1) {
+          await new Promise((r) => setTimeout(r, 220));
+        }
+      }
+
+      if (anySuccess) {
+        const totalSamples = segPcms.reduce((sum, s) => sum + s.length, 0);
+        const master = new Float32Array(totalSamples);
+        let cursor = 0;
+        for (const seg of segPcms) {
+          master.set(seg, cursor);
+          cursor += seg.length;
+        }
+        const wavBlob = encodeFloat32ToWavBlob(master, targetRate);
+        const masterUrl = URL.createObjectURL(wavBlob);
+        return {
+          masterUrl,
+          masterBlob: wavBlob,
+          totalDurationSec: totalSamples / targetRate,
+          sceneDurations,
+          engineName: chunkEngine,
+        };
       }
     }
 

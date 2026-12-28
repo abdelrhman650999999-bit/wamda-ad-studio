@@ -46,8 +46,8 @@ function masterPcm16Studio(raw: Uint8Array): Uint8Array {
   }
 
   // v21.0: Gentle transparent normalization (-2.5 dBFS, max 1.5x) — ZERO harsh compression or metallic clipping!
-  const targetPeak = 24500;
-  const gain = Math.min(1.5, Math.max(0.85, targetPeak / peak));
+  const targetPeak = 23000;
+  const gain = Math.min(1.35, Math.max(0.85, targetPeak / peak));
 
   for (let i = 0; i < sampleCount; i++) {
     let s = (view.getInt16(i * 2, true) - dc) * gain;
@@ -104,7 +104,11 @@ function organizeSpeechText(rawText: string): string {
     .replace(/https?:\/\/\S+/gi, "")
     .replace(/[#*_~`>|•✦★☆🔥⚡🎬🎙️✅❌⚠️🌍🪐🗺️🎭✨💡⏰🚀🧠🏆🎯📖]/g, " ")
     .replace(/\s*[-–—]\s*/g, "، ")
-    .replace(/\n+/g, ". ")
+    .replace(/\n+/g, "، ")
+    .replace(/[،,]{2,}/g, "،")
+    .replace(/\.{2,}/g, ".")
+    .replace(/،\s*\./g, ".")
+    .replace(/\.\s*،/g, ".")
     .replace(/\s+([.,،!؟?])/g, "$1")
     .replace(/([.,،!؟?])([^\s.,،!؟?])/g, "$1 $2")
     .replace(/\s+/g, " ")
@@ -320,7 +324,7 @@ async function fetchGeminiHumanWav(
 
   const geminiVoice = resolveGeminiVoiceName(wamdaVoice);
   const directedPrompt = buildHumanDirectorPrompt(cleanText, style);
-  const models = ["gemini-2.5-flash-preview-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+  const models = ["gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"];
 
   for (let k = 0; k < keys.length; k++) {
     const apiKey = keys[k];
@@ -329,6 +333,7 @@ async function fetchGeminiHumanWav(
       const payload = {
         contents: [{ role: "user", parts: [{ text: directedPrompt }] }],
         generationConfig: {
+          temperature: style === "energetic" ? 1.05 : style === "calm" ? 0.72 : 0.9,
           responseModalities: ["AUDIO"],
           speechConfig: {
             voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoice } },
@@ -567,7 +572,7 @@ export async function POST(req: NextRequest) {
 
     // TIER 4: Free Edge Neural Human Voices (ar-EG-ShakirNeural / SalmaNeural)
     try {
-      const neuralMp3 = await synthesizeEdgeNeuralMp3(cleanText, voice, 6500);
+      const neuralMp3 = await synthesizeEdgeNeuralMp3(cleanText, voice, 9500);
       if (neuralMp3 && neuralMp3.length > 300) {
         return new Response(neuralMp3.buffer as ArrayBuffer, {
           status: 200,

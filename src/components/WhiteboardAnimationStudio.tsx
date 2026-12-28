@@ -145,6 +145,7 @@ export default function WhiteboardAnimationStudio({
   const [paletteId, setPaletteId] = useState<"classic" | "neon_night" | "royal_gold" | "medical_calm">("classic");
   const [voiceSpeed, setVoiceSpeed] = useState<number>(1.0);
   const [bgPattern, setBgPattern] = useState<"grid" | "dots" | "clean">("grid");
+  const [activeVoiceEngine, setActiveVoiceEngine] = useState<string>("");
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -538,6 +539,8 @@ export default function WhiteboardAnimationStudio({
         body: JSON.stringify({ text: sampleText, voice: aiVoiceId, style: aiVoiceStyle }),
       });
       if (!res.ok) throw new Error("fail");
+      const eng = res.headers.get("X-Voice-Engine") || "studio-tts";
+      setActiveVoiceEngine(eng);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = new Audio(url);
@@ -1097,7 +1100,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 30.0 🏆
+            WAMDA VIRAL STUDIO • 31.0 🎙️
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -1566,6 +1569,23 @@ export default function WhiteboardAnimationStudio({
 
           {/* 3. Clean Human Voiceover Picker (ZERO Music / ZERO Pen Noise) */}
           <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
+            {activeVoiceEngine && (
+              <div className={`text-[10px] font-black px-2.5 py-1 rounded-xl border ${
+                activeVoiceEngine.includes("fallback")
+                  ? "bg-rose-500/20 border-rose-400/40 text-rose-200"
+                  : "bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
+              }`}>
+                {activeVoiceEngine.includes("fallback")
+                  ? "⚠️ تنبيه: اشتغل بديل الطوارئ (Google Translate Bot) لأن محركات الذكاء الاصطناعي كانت مشغولة — جرّب تاني بعد ثواني!"
+                  : activeVoiceEngine.includes("elevenlabs")
+                  ? "🎙️ المحرك النشط: ElevenLabs استوديو بشري"
+                  : activeVoiceEngine.includes("gemini")
+                  ? `🎙️ المحرك النشط: ${activeVoiceEngine.replace("gemini-human-studio-", "")} (صوت استوديو بشري)`
+                  : activeVoiceEngine.includes("edge")
+                  ? "🎙️ المحرك النشط: صوت مصري طبيعي (Edge Neural)"
+                  : `🎙️ المحرك النشط: ${activeVoiceEngine}`}
+              </div>
+            )}
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[11px] font-black text-white/80">
                 🎙️ {isEn ? "Voiceover (Pure Human Voice)" : "التعليق الصوتي (صوت بشري نقي بدون موسيقى)"}

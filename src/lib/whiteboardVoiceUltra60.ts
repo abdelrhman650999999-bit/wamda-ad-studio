@@ -59,7 +59,23 @@ async function resampleMonoStudio(buf: AudioBuffer, targetRate: number): Promise
       const offline = new OfflineAudioContext(1, length, targetRate);
       const src = offline.createBufferSource();
       src.buffer = buf;
-      src.connect(offline.destination);
+      // v31.0 Studio Vocal Warmth Chain (subtle, transparent, zero harsh distortion):
+      const hp = offline.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 70;
+      const warm = offline.createBiquadFilter();
+      warm.type = "lowshelf";
+      warm.frequency.value = 185;
+      warm.gain.value = 2.0;
+      const presence = offline.createBiquadFilter();
+      presence.type = "peaking";
+      presence.frequency.value = 3200;
+      presence.Q.value = 1.1;
+      presence.gain.value = 1.6;
+      src.connect(hp);
+      hp.connect(warm);
+      warm.connect(presence);
+      presence.connect(offline.destination);
       src.start(0);
       const rendered = await offline.startRendering();
       return new Float32Array(rendered.getChannelData(0));
@@ -173,6 +189,7 @@ export async function generateAllScenesAiVoiceUltra60(
   masterBlob: Blob;
   totalDurationSec: number;
   sceneDurations: number[];
+  engineName?: string;
 }> {
   const AudioCtxCtor =
     window.AudioContext ||
@@ -181,12 +198,12 @@ export async function generateAllScenesAiVoiceUltra60(
     throw new Error("Web Audio API unavailable");
   }
 
-  const targetRate = 24000;
+  const targetRate = 44100;
   const audioCtx = new AudioCtxCtor();
 
   try {
     const sceneTexts = scenes.map((sc) => `${sc.title || ""} ${sc.subtitle || ""}`.trim());
-    const combinedText = sceneTexts.filter(Boolean).join(". ").trim();
+    const combinedText = sceneTexts.filter(Boolean).join("، ").trim();
 
     // v21.0 SINGLE-TAKE NATURAL NARRATION:
     // Generate full script in ONE seamless API call when <= 680 chars so pitch, tone, warmth & breathing NEVER jump between scenes!
@@ -208,8 +225,9 @@ export async function generateAllScenesAiVoiceUltra60(
             const sceneDurations = detectSilenceSplitDurations22(pcm, targetRate, weights);
             const wavBlob = encodeFloat32ToWavBlob(pcm, targetRate);
             const masterUrl = URL.createObjectURL(wavBlob);
+            const engineName = res.headers.get("X-Voice-Engine") || "studio-tts";
             onProgress?.(scenes.length, scenes.length);
-            return { masterUrl, masterBlob: wavBlob, totalDurationSec, sceneDurations };
+            return { masterUrl, masterBlob: wavBlob, totalDurationSec, sceneDurations, engineName };
           }
         }
       } catch {
@@ -220,6 +238,7 @@ export async function generateAllScenesAiVoiceUltra60(
     // Fallback for very long scripts (> 680 chars): parallel batches of 3 with studio resampling & cosine fades
     const pcmList: Array<Float32Array | null> = new Array(scenes.length).fill(null);
     let completed = 0;
+    let lastEngine = "studio-tts";
     const BATCH = 3;
     for (let start = 0; start < scenes.length; start += BATCH) {
       const slice = scenes.slice(start, start + BATCH);
@@ -237,6 +256,7 @@ export async function generateAllScenesAiVoiceUltra60(
               if (res.ok) {
                 const arr = await res.arrayBuffer();
                 if (arr.byteLength > 256) {
+                  lastEngine = res.headers.get("X-Voice-Engine") || lastEngine;
                   const decoded = await audioCtx.decodeAudioData(arr.slice(0));
                   pcmList[idx] = applyCosineFades(await resampleMonoStudio(decoded, targetRate), targetRate);
                 }
@@ -284,7 +304,7 @@ export async function generateAllScenesAiVoiceUltra60(
     const masterUrl = URL.createObjectURL(wavBlob);
     const totalDurationSec = totalSamples / targetRate;
 
-    return { masterUrl, masterBlob: wavBlob, totalDurationSec, sceneDurations };
+    return { masterUrl, masterBlob: wavBlob, totalDurationSec, sceneDurations, engineName: lastEngine };
   } finally {
     audioCtx.close().catch(() => {});
   }

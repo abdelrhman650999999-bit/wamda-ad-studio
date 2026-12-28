@@ -11,6 +11,7 @@ import {
   getGlobalTimeFromScene50,
   getTotalDurationSec50,
   locateTimeOnTimeline50,
+  reorderScene50,
 } from "../lib/whiteboardTimeline50";
 import {
   ExportQuality50,
@@ -263,8 +264,18 @@ export default function WhiteboardAnimationStudio({
             : `2/3 جاري رسم صورة مشهد ${i + 1} من ${illustratedScenes.length}...`
         );
         const imgUrl = await fetchSceneIllustration(promptQ, artStyle);
+        let imgUrl2: string | undefined = undefined;
+        if (beats.beat2 && beats.beat2.id !== beats.beat1?.id) {
+          setBuildStatus(
+            isEn
+              ? `2/3 Drawing 2nd visual for scene ${i + 1}/${illustratedScenes.length}...`
+              : `2/3 رسم اللقطة الثانية لمشهد ${i + 1} من ${illustratedScenes.length}...`
+          );
+          const second = await fetchSceneIllustration(beats.beat2.enPrompt, artStyle);
+          if (second) imgUrl2 = second;
+        }
         if (imgUrl) {
-          illustratedScenes[i] = { ...sc, sketchDataUrl: imgUrl };
+          illustratedScenes[i] = { ...sc, sketchDataUrl: imgUrl, sketchDataUrl2: imgUrl2 };
           artOk++;
         }
       }
@@ -438,6 +449,48 @@ export default function WhiteboardAnimationStudio({
     flash(isEn ? "HD Thumbnail PNG downloaded!" : "تم تحميل الصورة المصغّرة HD بنجاح!");
   };
 
+  const handleUploadChannelLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      if (dataUrl) {
+        setProject((p) => ({ ...p, logoDataUrl: dataUrl }));
+        flash(isEn ? "Channel logo added!" : "تم رفع لوجو قناتك على الفيديو!");
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleDownloadSrt = () => {
+    const fmtSrt = (sec: number) => {
+      const ms = Math.round(sec * 1000);
+      const h = Math.floor(ms / 3600000);
+      const m = Math.floor((ms % 3600000) / 60000);
+      const s = Math.floor((ms % 60000) / 1000);
+      const r = ms % 1000;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(r).padStart(3, "0")}`;
+    };
+    const segs = computeTimelineSegments50(project.scenes);
+    const srt = project.scenes
+      .map((sc, idx) => {
+        const seg = segs[idx];
+        const text = `${sc.title}${sc.subtitle ? "\n" + sc.subtitle : ""}`.trim();
+        return `${idx + 1}\n${fmtSrt(seg?.startSec || 0)} --> ${fmtSrt(seg?.endSec || 4)}\n${text}`;
+      })
+      .join("\n\n");
+    const blob = new Blob([srt], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.download = "wamda-subtitles.srt";
+    a.href = url;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    flash(isEn ? "Synced SRT subtitles downloaded!" : "تم تحميل ملف الترجمة المتزامن SRT!");
+  };
+
   // Static frame render when paused
   useEffect(() => {
     if (isPlaying || step !== "preview") return;
@@ -594,7 +647,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA SIGNATURE MASTER • 12.0 👑
+            WAMDA CINEMA DIRECTOR • 13.0 👑
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Real-Hand Whiteboard Studio" : "استوديو السبورة والرسومات (يد حقيقية)"}
@@ -797,6 +850,10 @@ export default function WhiteboardAnimationStudio({
               placeholder={isEn ? "@YourChannel" : "@اسم_قناتك (يظهر كتوقيع أنيق على الفيديو)"}
               className="flex-1 bg-transparent outline-none text-xs text-white placeholder:text-white/35"
             />
+            <label className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-[10px] font-black text-white/90 cursor-pointer shrink-0">
+              {project.logoDataUrl ? (isEn ? "✓ Logo" : "✓ اللوجو") : isEn ? "🖼️ Logo" : "🖼️ لوجو"}
+              <input type="file" accept="image/*" onChange={handleUploadChannelLogo} className="hidden" />
+            </label>
           </div>
 
           {/* 4. ONE Hero Action Button */}
@@ -901,6 +958,65 @@ export default function WhiteboardAnimationStudio({
                         📷 {isEn ? "Photo" : "ارفع صورة"}
                         <input type="file" accept="image/*" onChange={(e) => handleUploadScenePhoto(i, e)} className="hidden" />
                       </label>
+                      <div className="flex items-center gap-0.5 rounded-lg bg-black/50 border border-white/10 px-1 py-0.5 text-[10px] font-black text-amber-200">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProject((prev) => ({
+                              ...prev,
+                              scenes: prev.scenes.map((item, idx) =>
+                                idx === i ? { ...item, durationSec: Math.max(2, (item.durationSec || 4) - 1) } : item
+                              ),
+                            }))
+                          }
+                          className="px-1 hover:text-white"
+                        >
+                          −
+                        </button>
+                        <span>⏱ {sc.durationSec || 4}s</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProject((prev) => ({
+                              ...prev,
+                              scenes: prev.scenes.map((item, idx) =>
+                                idx === i ? { ...item, durationSec: Math.min(20, (item.durationSec || 4) + 1) } : item
+                              ),
+                            }))
+                          }
+                          className="px-1 hover:text-white"
+                        >
+                          +
+                        </button>
+                      </div>
+                      {i > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProject((prev) => ({
+                              ...prev,
+                              scenes: reorderScene50(prev.scenes, i, -1).scenes,
+                            }))
+                          }
+                          className="px-1.5 py-1 rounded-lg bg-white/10 text-white text-[10px] font-black"
+                        >
+                          ⬆️
+                        </button>
+                      )}
+                      {i < project.scenes.length - 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setProject((prev) => ({
+                              ...prev,
+                              scenes: reorderScene50(prev.scenes, i, 1).scenes,
+                            }))
+                          }
+                          className="px-1.5 py-1 rounded-lg bg-white/10 text-white text-[10px] font-black"
+                        >
+                          ⬇️
+                        </button>
+                      )}
                       {project.scenes.length > 1 && (
                         <button
                           type="button"
@@ -1063,9 +1179,16 @@ export default function WhiteboardAnimationStudio({
                   const cnt = await exportAllScenesCarouselPng50(project);
                   flash(isEn ? `Downloaded ${cnt} HD slides!` : `تم تحميل ${cnt} صور شرائح HD!`);
                 }}
-                className="sm:col-span-2 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-black border border-white/15"
+                className="py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-black border border-white/15"
               >
-                🖼️ {isEn ? "Download All Slides (HD PNG)" : "تحميل كل المشاهد كصور شرائح HD"}
+                🖼️ {isEn ? "All Slides (PNG)" : "كل المشاهد (PNG)"}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadSrt}
+                className="py-2 px-3 rounded-xl bg-cyan-400/15 hover:bg-cyan-400/25 text-cyan-200 text-xs font-black border border-cyan-400/35"
+              >
+                📝 {isEn ? "Download SRT Subtitles" : "تحميل ملف ترجمة SRT"}
               </button>
             </div>
           </div>

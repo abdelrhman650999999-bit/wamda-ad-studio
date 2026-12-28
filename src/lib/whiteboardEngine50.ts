@@ -48,6 +48,7 @@ export interface WbScene50 {
   avatarPose?: AvatarPose50;
   callout?: CalloutStyle50;
   sketchDataUrl?: string;
+  sketchDataUrl2?: string;
   badgeText?: string;
   chartMode?: ChartMode50;
   chartData?: string;
@@ -78,6 +79,7 @@ export interface WbProject50 {
   infiniteBoard?: boolean;
   autoVisuals?: boolean;
   brandTag: string;
+  logoDataUrl?: string;
   scenes: WbScene50[];
 }
 
@@ -537,14 +539,61 @@ export function renderWhiteboardFrame50(
   };
 
   if (useSketch && scene.sketchDataUrl) {
+    const hasSecondArt = Boolean(scene.sketchDataUrl2);
     let simg = sketchImgCache.get(scene.sketchDataUrl);
     if (!simg) {
       simg = new Image();
       simg.src = scene.sketchDataUrl;
       sketchImgCache.set(scene.sketchDataUrl, simg);
     }
-    if (simg.complete && simg.naturalWidth > 0) {
-      // Signature Elite 11.0: Subtle Ken Burns cinematic breathing after drawing finishes
+
+    if (hasSecondArt && scene.sketchDataUrl2) {
+      // Cinema Director 13.0: Dual-Beat Split AI Storytelling (2 Crisp AI Illustrations Timed to Speech!)
+      let simg2 = sketchImgCache.get(scene.sketchDataUrl2);
+      if (!simg2) {
+        simg2 = new Image();
+        simg2.src = scene.sketchDataUrl2;
+        sketchImgCache.set(scene.sketchDataUrl2, simg2);
+      }
+
+      const cx1 = isPortrait ? w * 0.71 : w * 0.35;
+      const cx2 = isPortrait ? w * 0.29 : w * 0.13;
+      const dualR = doodleR * 0.74;
+      const p1 = easeInOutCubic(Math.min(1, rawProgress / 0.4));
+      const arrowP = Math.max(0, Math.min(1, (rawProgress - 0.4) / 0.1));
+      const p2 = easeInOutCubic(Math.max(0, Math.min(1, (rawProgress - 0.48) / 0.34)));
+
+      if (simg.complete && simg.naturalWidth > 0) {
+        const b1R = dualR * (1 + Math.max(0, rawProgress - 0.42) * 0.05);
+        const t1 = drawIllustrationRevealUltra60(ctx, simg, cx1, doodleCy, b1R, p1, project.surface);
+        if (t1 && p1 < 1) penTip = t1;
+      }
+
+      if (arrowP > 0) {
+        const ax1 = cx1 - dualR * 0.92;
+        const ax2 = cx2 + dualR * 0.92;
+        const midX = (ax1 + ax2) / 2;
+        const arrowPts: Array<[number, number]> = [
+          [ax1, doodleCy - dualR * 0.12],
+          [midX, doodleCy - dualR * 0.36],
+          [ax2, doodleCy - dualR * 0.12],
+          [ax2 + 12, doodleCy - dualR * 0.25],
+          [ax2, doodleCy - dualR * 0.12],
+          [ax2 + 12, doodleCy + dualR * 0.01],
+        ];
+        ctx.strokeStyle = inkColor;
+        ctx.lineWidth = Math.max(2.5, Math.round(w * 0.0055 * strokeMult));
+        const aTip = drawPolylineProgress(ctx, arrowPts, arrowP, wobble, sceneIdx * 17 + 2);
+        if (arrowP < 1) penTip = aTip;
+      }
+
+      if (p2 > 0.01 && simg2.complete && simg2.naturalWidth > 0) {
+        const b2R = dualR * (1 + Math.max(0, rawProgress - 0.82) * 0.06);
+        const t2 = drawIllustrationRevealUltra60(ctx, simg2, cx2, doodleCy, b2R, p2, project.surface);
+        if (t2 && p2 < 1) penTip = t2;
+      }
+    } else if (simg.complete && simg.naturalWidth > 0) {
+      // Signature Elite: Subtle Ken Burns cinematic breathing after drawing finishes
       const breathR = doodleR * (1 + Math.max(0, rawProgress - 0.45) * 0.085);
       const tip = drawIllustrationRevealUltra60(
         ctx,
@@ -844,6 +893,28 @@ export function renderWhiteboardFrame50(
       }
     }
     ctx.restore();
+  }
+
+  // Cinema Director 13.0: Optional Custom Channel Logo Watermark (Top-Left Corner)
+  if (project.logoDataUrl) {
+    let limg = sketchImgCache.get(project.logoDataUrl);
+    if (!limg) {
+      limg = new Image();
+      limg.src = project.logoDataUrl;
+      sketchImgCache.set(project.logoDataUrl, limg);
+    }
+    if (limg.complete && limg.naturalWidth > 0) {
+      ctx.save();
+      const logoSize = Math.round(Math.min(w, h) * 0.095);
+      const lx = Math.round(w * 0.045);
+      const ly = Math.round(h * 0.052);
+      ctx.globalAlpha = 0.88;
+      ctx.beginPath();
+      safeRoundRect(ctx, lx, ly, logoSize, logoSize, 14);
+      ctx.clip();
+      ctx.drawImage(limg, lx, ly, logoSize, logoSize);
+      ctx.restore();
+    }
   }
 
   // 4. Footer Brand Tag

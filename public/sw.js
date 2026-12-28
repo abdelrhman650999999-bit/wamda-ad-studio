@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-12.0-signature-master";
+const CACHE_NAME = "wamda-wb-13.0-cinema-director";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

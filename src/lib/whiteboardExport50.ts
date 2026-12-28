@@ -147,12 +147,19 @@ export async function exportWhiteboardVideoWebm50(
       const startT = performance.now();
 
       await new Promise<void>((resolve) => {
-        const stepFrame = (now: number) => {
+        let done = false;
+        let rafId = 0;
+        let timerId = 0;
+        const tick = () => {
+          if (done) return;
           if (cancelRef?.cancelled) {
+            done = true;
+            cancelAnimationFrame(rafId);
+            clearTimeout(timerId);
             resolve();
             return;
           }
-          const localElapsed = now - startT;
+          const localElapsed = performance.now() - startT;
           const p = Math.min(1, localElapsed / durMs);
           renderWhiteboardFrame50(ctx, width, height, project, i, p);
 
@@ -163,12 +170,17 @@ export async function exportWhiteboardVideoWebm50(
           onProgress?.(pct, i, totalScenes);
 
           if (p >= 1) {
+            done = true;
+            cancelAnimationFrame(rafId);
+            clearTimeout(timerId);
             resolve();
           } else {
-            requestAnimationFrame(stepFrame);
+            rafId = requestAnimationFrame(tick);
+            // Safety pump in case mobile Chrome throttles requestAnimationFrame mid-export
+            timerId = window.setTimeout(tick, 45);
           }
         };
-        requestAnimationFrame(stepFrame);
+        tick();
       });
 
       elapsedTotal += durMs;

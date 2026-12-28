@@ -193,8 +193,22 @@ export function drawIllustrationRevealUltra60(
 
   const drawCleanImage = () => {
     if (preserveWhites) {
-      // Clean white-preserving rounded frame so whiteboard grid lines NEVER bleed through Pixar 3D / Storybook whites
-      const rad = Math.max(10, Math.min(dw, dh) * 0.065);
+      // Clean white-preserving rounded card with subtle studio shadow so Pixar 3D / Storybook pops cleanly
+      const rad = Math.max(12, Math.min(dw, dh) * 0.07);
+      ctx.save();
+      ctx.shadowColor = "rgba(15, 23, 42, 0.14)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") {
+        ctx.roundRect(sx, sy, dw, dh, rad);
+      } else {
+        ctx.rect(sx, sy, dw, dh);
+      }
+      ctx.fill();
+      ctx.restore();
+
       ctx.save();
       ctx.beginPath();
       if (typeof ctx.roundRect === "function") {
@@ -203,8 +217,6 @@ export function drawIllustrationRevealUltra60(
         ctx.rect(sx, sy, dw, dh);
       }
       ctx.clip();
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(sx, sy, dw, dh);
       ctx.drawImage(img, sx, sy, dw, dh);
       ctx.restore();
       return;

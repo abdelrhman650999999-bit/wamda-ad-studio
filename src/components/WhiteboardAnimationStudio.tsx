@@ -178,18 +178,21 @@ export default function WhiteboardAnimationStudio({
   };
 
   const fetchSceneIllustration = async (promptText: string, style: SignatureArtStyle): Promise<string | null> => {
-    try {
-      const res = await fetch("/api/whiteboard-art", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: promptText, artStyle: style, characterLock: characterLock.trim() }),
-      });
-      const data = await res.json();
-      if (res.ok && data?.ok && data?.dataUrl) {
-        return await prepareLineArtDataUrl(data.dataUrl, Boolean(data.needsSketchFilter));
+    const attempts = [promptText, promptText.split(/[،,.]/)[0].trim().slice(0, 70) || promptText];
+    for (let a = 0; a < attempts.length; a++) {
+      try {
+        const res = await fetch("/api/whiteboard-art", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: attempts[a], artStyle: style, characterLock: characterLock.trim() }),
+        });
+        const data = await res.json();
+        if (res.ok && data?.ok && data?.dataUrl) {
+          return await prepareLineArtDataUrl(data.dataUrl, Boolean(data.needsSketchFilter));
+        }
+      } catch {
+        // retry once with simplified prompt
       }
-    } catch {
-      // ignore
     }
     return null;
   };
@@ -743,7 +746,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA CINEMA DIRECTOR • 16.0 👑
+            WAMDA CINEMA DIRECTOR • 17.0 👑
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Real-Hand Whiteboard Studio" : "استوديو السبورة والرسومات (يد حقيقية)"}

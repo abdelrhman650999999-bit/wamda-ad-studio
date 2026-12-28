@@ -449,6 +449,13 @@ export function renderWhiteboardFrame50(
     ctx.stroke();
   }
 
+  // v17.0: Soft cinematic studio radial lighting vignette for depth & polish
+  const vig = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+  vig.addColorStop(0, "rgba(255,255,255,0)");
+  vig.addColorStop(1, project.surface === "chalkboard" || project.surface === "blueprint" ? "rgba(0,0,0,0.28)" : "rgba(15,23,42,0.065)");
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, w, h);
+
   if (!scene) return;
 
   const camMode: CameraMode50 = project.cameraMode || "zoom_in";
@@ -773,6 +780,33 @@ export function renderWhiteboardFrame50(
   const titleLineWords = titleLines.map((l) => l.split(/\s+/).filter(Boolean));
   const shownTitleWords = calcWeightedWordsShown(titleLineWords, textPhase);
 
+  // v17.0: Crisp minimalist scene number badge above headline (instant visual structure!)
+  if (project.scenes.length > 1) {
+    ctx.save();
+    const numTxt = String(sceneIdx + 1).padStart(2, "0");
+    const badgeFont = Math.max(12, Math.round(Math.min(w, h) * 0.024));
+    ctx.font = `900 ${badgeFont}px Cairo, sans-serif`;
+    const bw = Math.max(badgeFont * 2.2, ctx.measureText(numTxt).width + 18);
+    const bh = Math.round(badgeFont * 1.45);
+    const bx = textAreaX - bw / 2;
+    const by = textY - titleFont * 0.85 - bh;
+    if (by > h * 0.06) {
+      ctx.fillStyle = project.surface === "chalkboard" || project.surface === "blueprint"
+        ? "rgba(56, 189, 248, 0.2)"
+        : "rgba(15, 23, 42, 0.07)";
+      ctx.beginPath();
+      safeRoundRect(ctx, bx, by, bw, bh, 99);
+      ctx.fill();
+      ctx.fillStyle = inkColor;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(numTxt, textAreaX, by + bh / 2 + 1);
+    }
+    ctx.restore();
+    ctx.font = `900 ${titleFont}px ${fontFamily}`;
+    ctx.textBaseline = "middle";
+  }
+
   let wordCursor = 0;
   for (let li = 0; li < titleLines.length; li++) {
     const line = titleLines[li];
@@ -838,7 +872,15 @@ export function renderWhiteboardFrame50(
   const subSpan = Math.max(0.22, transStart - subStart - 0.04);
   const subPhase = Math.max(0, Math.min(1, (rawProgress - subStart) / subSpan));
   if (subPhase > 0.01 && hasSubtitle) {
-    textY += 14;
+    ctx.save();
+    ctx.fillStyle = inkColor;
+    ctx.globalAlpha = Math.min(0.6, subPhase * 1.4);
+    const divW = Math.round(Math.min(w, h) * 0.14 * Math.min(1, subPhase * 2));
+    ctx.beginPath();
+    safeRoundRect(ctx, textAreaX - divW / 2, textY - titleFont * 0.18, divW, 4, 99);
+    ctx.fill();
+    ctx.restore();
+    textY += 20;
     ctx.font = `700 ${subFont}px ${fontFamily}`;
     const subLines = subLinesPreview.length > 0 ? subLinesPreview : wrapLines(ctx, scene.subtitle, textMaxW);
     const subLineWords = subLines.map((l) => l.split(/\s+/).filter(Boolean));
@@ -972,9 +1014,14 @@ export function renderWhiteboardFrame50(
   );
   ctx.globalAlpha = 1;
 
-  // 5. Realistic Hand Cursor
+  // 5. Realistic Hand Cursor with smooth exit glide toward bottom-right
   if (penTip && rawProgress < transStart) {
     drawHandUltra60(ctx, penTip[0], penTip[1], project.handStyle, inkColor, Math.min(w, h), rawProgress);
+  } else if (project.handStyle !== "none" && rawProgress >= transStart && rawProgress < transStart + 0.04) {
+    const exitT = (rawProgress - transStart) / 0.04;
+    const ex = w * (0.72 + exitT * 0.45);
+    const ey = h * (0.72 + exitT * 0.45);
+    drawHandUltra60(ctx, ex, ey, project.handStyle, inkColor, Math.min(w, h), rawProgress);
   }
   ctx.restore();
 

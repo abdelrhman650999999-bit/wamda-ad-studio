@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-16.0-real-video-fixed";
+const CACHE_NAME = "wamda-wb-17.0-studio-polish";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

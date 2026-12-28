@@ -4,6 +4,7 @@ import {
   estimateSceneDurationSec50,
   getAudioDurationFromUrl50,
   playPenScratchTick50,
+  playPaperWhoosh80,
 } from "../lib/whiteboardAudio50";
 import {
   AVATAR_POSES_50,
@@ -122,6 +123,11 @@ export default function WhiteboardAnimationStudio({
   const [magicStatus, setMagicStatus] = useState("");
   const [batchArtLoading, setBatchArtLoading] = useState(false);
   const [batchArtStatus, setBatchArtStatus] = useState("");
+  const [fullScript, setFullScript] = useState("");
+  const [scriptLoading, setScriptLoading] = useState(false);
+  const [scriptStatus, setScriptStatus] = useState("");
+  const voiceUrlRef = useRef<string | null>(null);
+  voiceUrlRef.current = voiceUrl;
 
   const pushUndo = (snapshot: WbProject50) => {
     setUndoStack((prev) => [...prev.slice(-9), snapshot]);
@@ -238,6 +244,167 @@ export default function WhiteboardAnimationStudio({
     setProgress(0.85);
     setShowTemplates(false);
     flash(isEn ? `Applied template: ${tpl.en}` : `تم تطبيق قالب: ${tpl.ar} (${nextProj.scenes.length} مشاهد)`);
+  };
+
+  // PRO-MAX 8.0 Helper: Convert raw stock fallback to crisp black-ink sketch if needed
+  const prepareLineArtDataUrl = (dataUrl: string, needsSketchFilter: boolean): Promise<string> => {
+    if (!needsSketchFilter) return Promise.resolve(dataUrl);
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          resolve(convertImageToSketchDataUrl50(img) || dataUrl);
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  };
+
+  // PRO-MAX 8.0: Direct Full Script -> Split Scenes + AI VideoScribe Illustrations + Master-Synced Voiceover!
+  const handleBuildFromFullScript = async () => {
+    const raw = fullScript.trim();
+    if (!raw || scriptLoading || magicLoading || aiLoading) {
+      if (!raw) flash(isEn ? "Paste or write your full script first!" : "اكتب أو الصق الاسكربت الكامل في الصندوق الأول!");
+      return;
+    }
+    setIsPlaying(false);
+    setScriptLoading(true);
+    setScriptStatus(isEn ? "1/3 Splitting your script into scenes..." : "1/3 جاري تقسيم الاسكربت لمشاهد...");
+    try {
+      // Split by newlines first; if user wrote one long paragraph, split by sentence punctuation
+      let chunks = raw
+        .split(/\n+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 2);
+      if (chunks.length <= 1) {
+        chunks = raw
+          .split(/(?<=[.!؟?\n])\s+|\s*[،,]\s*(?=.{18,})/)
+          .map((s) => s.trim())
+          .filter((s) => s.length > 2);
+      }
+      if (chunks.length === 0) chunks = [raw];
+      chunks = chunks.slice(0, 12);
+
+      const baseScenes: WbScene50[] = chunks.map((chunk, i) => {
+        const words = chunk.split(/\s+/);
+        let title = chunk;
+        let subtitle = "";
+        if (words.length > 7) {
+          const splitAt = Math.min(6, Math.ceil(words.length * 0.45));
+          title = words.slice(0, splitAt).join(" ");
+          subtitle = words.slice(splitAt).join(" ");
+        }
+        return {
+          id: `sc_script_${Date.now()}_${i}`,
+          title,
+          subtitle,
+          highlightWord: "",
+          doodle: "bulb",
+          layoutMode: "classic" as SceneLayoutMode60,
+          durationSec: estimateSceneDurationSec50(title, subtitle),
+        };
+      });
+
+      // Step 2/3: Generate crisp AI VideoScribe Line-Art for EVERY scene from its exact words
+      const illustratedScenes: WbScene50[] = [...baseScenes];
+      for (let i = 0; i < illustratedScenes.length; i++) {
+        const sc = illustratedScenes[i];
+        const beats = extractVisualBeats70(sc.title, sc.subtitle);
+        const artQuery = beats.beat1?.enPrompt || `${sc.title} ${sc.subtitle}`.slice(0, 90);
+        setScriptStatus(
+          isEn
+            ? `2/3 Drawing AI art (${i + 1}/${illustratedScenes.length})...`
+            : `2/3 جاري رسم صورة مشهد ${i + 1} من ${illustratedScenes.length} بالذكاء الاصطناعي...`
+        );
+        try {
+          const res = await fetch("/api/whiteboard-art", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: artQuery }),
+          });
+          const data = await res.json();
+          if (res.ok && data?.ok && data?.dataUrl) {
+            const cleanUrl = await prepareLineArtDataUrl(data.dataUrl, Boolean(data.needsSketchFilter));
+            illustratedScenes[i] = { ...sc, sketchDataUrl: cleanUrl };
+          }
+        } catch {
+          // keep resilient fallback
+        }
+      }
+
+      // Step 3/3: Generate per-scene synced Arabic/English Voiceover and lock exact audio durations
+      setScriptStatus(
+        isEn
+          ? "3/3 Synthesizing synced voiceover..."
+          : "3/3 جاري توليد التعليق الصوتي ومزامنة كل مشهد مع الصوت..."
+      );
+      let finalScenes = illustratedScenes;
+      let nextVoiceUrl: string | null = null;
+      try {
+        const { masterUrl, totalDurationSec, sceneDurations } =
+          await generateAllScenesAiVoiceUltra60(
+            illustratedScenes,
+            aiVoiceId,
+            aiVoiceStyle,
+            (idx, total) => {
+              setScriptStatus(
+                isEn
+                  ? `3/3 Voiceover scene ${idx}/${total}...`
+                  : `3/3 تسجيل صوت مشهد ${idx} من ${total}...`
+              );
+            }
+          );
+        if (voiceUrl && voiceUrl.startsWith("blob:")) {
+          try {
+            URL.revokeObjectURL(voiceUrl);
+          } catch {
+            // ignore
+          }
+        }
+        nextVoiceUrl = masterUrl;
+        setVoiceUrl(masterUrl);
+        voiceUrlRef.current = masterUrl;
+        setVoiceDuration(totalDurationSec);
+        finalScenes = illustratedScenes.map((sc, idx) => ({
+          ...sc,
+          durationSec: sceneDurations[idx] || sc.durationSec,
+        }));
+      } catch {
+        // still launch scenes cleanly if voice API is busy
+      }
+
+      pushUndo(project);
+      setProject((prev) => ({
+        ...prev,
+        autoVisuals: true,
+        scenes: finalScenes,
+      }));
+      playStartIdxRef.current = 0;
+      playStartProgressRef.current = 0;
+      setActiveSceneIdx(0);
+      setProgress(0);
+      setStep("preview");
+      setIsPlaying(true);
+
+      if (nextVoiceUrl) {
+        if (!voiceAudioRef.current) voiceAudioRef.current = new Audio();
+        voiceAudioRef.current.src = nextVoiceUrl;
+        voiceAudioRef.current.currentTime = 0;
+        voiceAudioRef.current.play().catch(() => {});
+      }
+
+      flash(
+        isEn
+          ? `Script converted into ${finalScenes.length} synced animated scenes!`
+          : `تم تحويل الاسكربت لـ ${finalScenes.length} مشاهد بالرسومات والصوت المتزامن!`
+      );
+    } finally {
+      setScriptLoading(false);
+      setScriptStatus("");
+    }
   };
 
   // Pack 11 (Phases 51–55): 1-Tap AI Storyboard-to-Whiteboard Generator
@@ -358,7 +525,8 @@ export default function WhiteboardAnimationStudio({
           });
           const artData = await artRes.json();
           if (artRes.ok && artData?.ok && artData?.dataUrl) {
-            illustratedScenes[i] = { ...sc, sketchDataUrl: artData.dataUrl };
+            const cleanUrl = await prepareLineArtDataUrl(artData.dataUrl, Boolean(artData.needsSketchFilter));
+            illustratedScenes[i] = { ...sc, sketchDataUrl: cleanUrl };
           }
         } catch {
           // Visual Brain 7.0 built-in vector/card renders automatically as fallback
@@ -538,9 +706,10 @@ export default function WhiteboardAnimationStudio({
           });
           const data = await res.json();
           if (res.ok && data?.ok && data?.dataUrl) {
+            const cleanUrl = await prepareLineArtDataUrl(data.dataUrl, Boolean(data.needsSketchFilter));
             nextScenes[i] = {
               ...sc,
-              sketchDataUrl: data.dataUrl,
+              sketchDataUrl: cleanUrl,
               chartMode: "none",
               diagramMode: "none",
               avatarPose: "none",
@@ -647,7 +816,7 @@ export default function WhiteboardAnimationStudio({
     }
   };
 
-  // Phase 4 (Bulletproof): Uninterrupted 60fps Playback Loop using Date.now() + live refs
+  // PRO-MAX 8.0: Master Audio-Clock 60fps Playback Loop (0ms drift when voiceover is playing!)
   useEffect(() => {
     if (!isPlaying || step !== "preview") return;
     const canvas = canvasRef.current;
@@ -661,18 +830,57 @@ export default function WhiteboardAnimationStudio({
     const initDurMs = Math.max(1500, (initProj.scenes[curIdx]?.durationSec || 4) * 1000);
     let sceneStart = Date.now() - Math.max(0, Math.min(0.95, playStartProgressRef.current)) * initDurMs;
     let lastUiSync = 0;
+    let lastSceneIdxForSfx = curIdx;
 
     const loop = () => {
       if (!running) return;
       const liveProj = projectRef.current;
-      const sc = liveProj.scenes[curIdx];
-      if (!sc) {
-        setIsPlaying(false);
-        return;
-      }
       const now = Date.now();
-      const durMs = Math.max(1500, (sc.durationSec || 4) * 1000);
-      const p = Math.max(0, Math.min(1, (now - sceneStart) / durMs));
+      const audio = voiceAudioRef.current;
+      const audioMasterActive = Boolean(
+        voiceUrlRef.current && audio && !audio.paused && audio.readyState >= 2 && Number.isFinite(audio.currentTime)
+      );
+
+      let p = 0;
+      let finished = false;
+
+      if (audioMasterActive && audio) {
+        // Lock frame directly to audio.currentTime -> mathematically 0ms drift!
+        const loc = locateTimeOnTimeline50(liveProj.scenes, audio.currentTime);
+        curIdx = loc.sceneIdx;
+        p = loc.sceneProgress;
+        if (audio.ended || (audio.duration > 0 && audio.currentTime >= audio.duration - 0.04)) {
+          finished = true;
+          p = 1;
+        }
+      } else {
+        const sc = liveProj.scenes[curIdx];
+        if (!sc) {
+          setIsPlaying(false);
+          return;
+        }
+        const durMs = Math.max(1500, (sc.durationSec || 4) * 1000);
+        p = Math.max(0, Math.min(1, (now - sceneStart) / durMs));
+        if (p >= 1) {
+          if (curIdx + 1 < liveProj.scenes.length) {
+            curIdx += 1;
+            p = 0;
+            sceneStart = now;
+          } else {
+            finished = true;
+          }
+        }
+      }
+
+      if (curIdx !== lastSceneIdxForSfx) {
+        lastSceneIdxForSfx = curIdx;
+        playStartIdxRef.current = curIdx;
+        playStartProgressRef.current = 0;
+        setActiveSceneIdx(curIdx);
+        if (penSfxRef.current) {
+          playPaperWhoosh80();
+        }
+      }
 
       try {
         renderWhiteboardFrame50(ctx, canvas.width, canvas.height, liveProj, curIdx, p);
@@ -680,29 +888,21 @@ export default function WhiteboardAnimationStudio({
         // keep loop alive
       }
 
-      if (now - lastUiSync > 55 || p >= 1) {
+      if (now - lastUiSync > 55 || finished) {
         lastUiSync = now;
         setProgress(p);
       }
 
-      if (penSfxRef.current && p < 0.85 && now - lastTickRef.current > 210) {
+      // Ultra-soft felt-marker glide only while pen is actively writing/drawing
+      if (penSfxRef.current && p > 0.02 && p < 0.86 && now - lastTickRef.current > 270) {
         lastTickRef.current = now;
         playPenScratchTick50(liveProj.surface === "chalkboard");
       }
 
-      if (p >= 1) {
-        if (curIdx + 1 < liveProj.scenes.length) {
-          curIdx += 1;
-          playStartIdxRef.current = curIdx;
-          playStartProgressRef.current = 0;
-          setActiveSceneIdx(curIdx);
-          setProgress(0);
-          sceneStart = Date.now();
-        } else {
-          setProgress(1);
-          setIsPlaying(false);
-          return;
-        }
+      if (finished) {
+        setProgress(1);
+        setIsPlaying(false);
+        return;
       }
       rafRef.current = requestAnimationFrame(loop);
     };
@@ -964,7 +1164,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD ULTRA 7.0 • القصة المصورة الذكية 🎬
+              WHITEBOARD PRO-MAX 8.0 • استوديو الكتابة والرسومات 🎬
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -1032,6 +1232,40 @@ export default function WhiteboardAnimationStudio({
       {/* STEP 1: SCENES */}
       {step === "scenes" && currentScene && (
         <div className="space-y-2.5">
+          {/* PRO-MAX 8.0: Big Prominent Full Script Box at the VERY TOP */}
+          <div className="rounded-2xl bg-gradient-to-br from-emerald-500/18 via-cyan-500/14 to-indigo-500/18 border-2 border-emerald-400/50 p-3 space-y-2 shadow-lg">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-black text-emerald-200">
+                📝 {isEn ? "Write or Paste Your Full Script Here" : "اكتب أو الصق الاسكربت الكامل هنا"}
+              </span>
+              <span className="text-[10px] font-bold text-white/65">
+                {isEn ? "1 line = 1 synced animated scene" : "كل سطر أو جملة = مشهد برسومات AI وصوت متزامن"}
+              </span>
+            </div>
+            <textarea
+              rows={5}
+              value={fullScript}
+              onChange={(e) => setFullScript(e.target.value)}
+              placeholder={
+                isEn
+                  ? "Paste your full script here...\nEach line or sentence becomes an illustrated scene synced with voice!"
+                  : "اكتب أو الصق الاسكربت بتاعك هنا بالكامل...\nمثال:\nكان في راجل بيحلم يفتح مشروعه الخاص\nراح لدكتور عشان يطمن على صحته\nوالمدرس شرح للطلاب في المدرسة إزاي ينجحوا"
+              }
+              className="w-full rounded-xl bg-black/70 border border-emerald-300/35 px-3 py-2.5 text-xs leading-relaxed text-white placeholder:text-white/40"
+            />
+            <button
+              type="button"
+              disabled={scriptLoading || magicLoading || aiLoading}
+              onClick={handleBuildFromFullScript}
+              className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-400 via-cyan-300 to-amber-300 text-slate-950 text-xs font-black shadow-lg disabled:opacity-50"
+            >
+              {scriptLoading
+                ? `⏳ ${scriptStatus}`
+                : isEn
+                ? "🎬 Convert Full Script → Illustrated Synced Video (AI Art + Voice)"
+                : "🎬 حوّل الاسكربت لفيديو أنيميشن كامل (تقسيم + رسومات AI + صوت متزامن)"}
+            </button>
+          </div>
           {/* Pack 11 (Phases 51–55): 1-Tap AI Storyboard-to-Whiteboard */}
           <div className="rounded-2xl bg-gradient-to-br from-fuchsia-500/15 via-cyan-500/12 to-amber-500/15 border border-fuchsia-400/35 p-2.5 space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">

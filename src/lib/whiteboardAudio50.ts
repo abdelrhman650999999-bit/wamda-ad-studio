@@ -1,5 +1,5 @@
-// Whiteboard PRO 5.0 — Pack 4 Audio & Sync Engine (Phases 16-20)
-// Pure Human Voiceover + Synthesized Soft Marker/Chalk Pen SFX — 100% ZERO BACKGROUND MUSIC
+// Whiteboard PRO-MAX 8.0 — Clean Studio Audio & Sync Engine
+// Pure Human Voiceover + Ultra-Soft Realistic Felt-Marker Glide SFX — 100% ZERO BACKGROUND MUSIC
 
 export function estimateSceneDurationSec50(title: string, subtitle: string): number {
   const words = `${title} ${subtitle}`.trim().split(/\s+/).filter(Boolean).length;
@@ -21,42 +21,109 @@ export function getAudioDurationFromUrl50(url: string): Promise<number> {
   });
 }
 
-// Phase 19: Pure Web Audio Synthesized Soft Marker/Chalk Scratch SFX (ZERO MUSIC!)
+// PRO-MAX 8.0: Warm, Whisper-Soft Felt-Tip Marker / Soft Chalk Glide (Brown Noise + Lowpass, ZERO harsh clicks/static!)
 let sfxCtx: AudioContext | null = null;
+let cachedMarkerBuf: AudioBuffer | null = null;
+let cachedChalkBuf: AudioBuffer | null = null;
 
-export function playPenScratchTick50(isChalk = false) {
+function getAudioCtx(): AudioContext | null {
   try {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!sfxCtx) sfxCtx = new AudioCtx();
     if (sfxCtx.state === "suspended") sfxCtx.resume().catch(() => {});
+    return sfxCtx;
+  } catch {
+    return null;
+  }
+}
 
-    const dur = 0.045;
-    const bufferSize = Math.floor(sfxCtx.sampleRate * dur);
-    const buffer = sfxCtx.createBuffer(1, bufferSize, sfxCtx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      const env = Math.sin((Math.PI * i) / bufferSize);
-      data[i] = (Math.random() * 2 - 1) * env * 0.09;
-    }
+function buildSoftFrictionBuffer(ctx: AudioContext, isChalk: boolean): AudioBuffer {
+  const dur = 0.16;
+  const size = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, size, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < size; i++) {
+    const t = i / size;
+    // Smooth raised-cosine bell envelope (zero hard attack or click!)
+    const env = 0.5 - 0.5 * Math.cos(Math.PI * 2 * t);
+    const white = Math.random() * 2 - 1;
+    // Brown-ish smooth integration removes harsh static hiss
+    last = (last + (isChalk ? 0.12 : 0.06) * white) / (isChalk ? 1.12 : 1.06);
+    data[i] = last * env * (isChalk ? 0.45 : 0.35);
+  }
+  return buf;
+}
 
-    const noise = sfxCtx.createBufferSource();
-    noise.buffer = buffer;
+export function playPenScratchTick50(isChalk = false) {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
 
-    const filter = sfxCtx.createBiquadFilter();
+    if (isChalk && !cachedChalkBuf) cachedChalkBuf = buildSoftFrictionBuffer(ctx, true);
+    if (!isChalk && !cachedMarkerBuf) cachedMarkerBuf = buildSoftFrictionBuffer(ctx, false);
+
+    const src = ctx.createBufferSource();
+    src.buffer = isChalk ? cachedChalkBuf! : cachedMarkerBuf!;
+    // Slight natural pitch variation per stroke so it never sounds robotic
+    src.playbackRate.value = 0.9 + Math.random() * 0.22;
+
+    const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.value = isChalk ? 2600 : 1450;
-    filter.Q.value = isChalk ? 2.4 : 1.8;
+    filter.frequency.value = isChalk ? 1350 : 760;
+    filter.Q.value = 0.9;
 
-    const gain = sfxCtx.createGain();
-    gain.gain.value = 0.25;
+    const lowpass = ctx.createBiquadFilter();
+    lowpass.type = "lowpass";
+    lowpass.frequency.value = isChalk ? 2200 : 1250;
 
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(sfxCtx.destination);
-    noise.start();
+    const gain = ctx.createGain();
+    // Whisper-soft subtle paper texture that never overpowers voiceover
+    gain.gain.value = isChalk ? 0.055 : 0.045;
+
+    src.connect(filter);
+    filter.connect(lowpass);
+    lowpass.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
   } catch {
     // ignore audio context restrictions
+  }
+}
+
+export function playPaperWhoosh80() {
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const dur = 0.24;
+    const size = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, size, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < size; i++) {
+      const env = Math.sin((Math.PI * i) / size);
+      last = (last + 0.05 * (Math.random() * 2 - 1)) / 1.05;
+      data[i] = last * env * 0.5;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(420, ctx.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(1100, ctx.currentTime + 0.1);
+    filter.frequency.exponentialRampToValueAtTime(340, ctx.currentTime + dur);
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0.05;
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+  } catch {
+    // ignore
   }
 }

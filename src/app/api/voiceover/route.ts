@@ -318,9 +318,10 @@ async function fetchGeminiHumanWav(
   cleanText: string,
   wamdaVoice: string,
   style: string
-): Promise<{ wav: Uint8Array; model: string } | null> {
+): Promise<{ wav: Uint8Array; model: string; debug?: string } | { wav: null; model: ""; debug: string }> {
   const keys = getGeminiApiKeys();
-  if (keys.length === 0) return null;
+  if (keys.length === 0) return { wav: null, model: "", debug: "gem_no_key" };
+  let lastErr = "gem_unknown";
 
   const geminiVoice = resolveGeminiVoiceName(wamdaVoice);
   const directedPrompt = buildHumanDirectorPrompt(cleanText, style);
@@ -343,17 +344,25 @@ async function fetchGeminiHumanWav(
 
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
       try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 14_000);
         const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: ctrl.signal,
           body: JSON.stringify(payload),
         });
+        clearTimeout(timer);
 
         if (res.status === 429 || res.status === 503) {
+          lastErr = `gem_${res.status}`;
           await sleep(250);
           continue;
         }
-        if (!res.ok) continue;
+        if (!res.ok) {
+          lastErr = `gem_${res.status}`;
+          continue;
+        }
 
         const data = await res.json();
         const parts = data?.candidates?.[0]?.content?.parts || [];
@@ -369,12 +378,13 @@ async function fetchGeminiHumanWav(
             return { wav: ensureWav(rawBytes), model: modelName };
           }
         }
-      } catch {
+      } catch (e) {
+        lastErr = e instanceof Error && e.name === 'AbortError' ? 'gem_timeout' : 'gem_net';
         // try next key/model
       }
     }
   }
-  return null;
+  return { wav: null, model: "", debug: lastErr };
 }
 
 // ============================================================================
@@ -546,7 +556,8 @@ export async function POST(req: NextRequest) {
     // TIER 2 (V67 PRIMARY FREE STUDIO HUMAN VOICE): Gemini 2.5 Studio Neural TTS
     // With vocal acting direction + broadcast PCM studio mastering!
     const gemRes = await fetchGeminiHumanWav(cleanText, voice, style);
-    if (gemRes) {
+    const gemDebug = gemRes.wav ? "ok" : (gemRes.debug || "gem_fail");
+    if (gemRes.wav) {
       return new Response(gemRes.wav.buffer as ArrayBuffer, {
         status: 200,
         headers: {
@@ -580,6 +591,7 @@ export async function POST(req: NextRequest) {
             "Content-Type": "audio/mpeg",
             "Cache-Control": "no-store",
             "X-Voice-Engine": "edge-neural-v67",
+            "X-Voice-Debug": gemDebug,
           },
         });
       }
@@ -595,7 +607,8 @@ export async function POST(req: NextRequest) {
         headers: {
           "Content-Type": "audio/mpeg",
           "Cache-Control": "no-store",
-          "X-Voice-Engine": "unlimited-fallback",
+          "X-Voice-Engine": "translate-bot-fallback",
+          "X-Voice-Debug": gemDebug,
         },
       });
     }

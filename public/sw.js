@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-32.0-real-fixes";
+const CACHE_NAME = "wamda-wb-33.0-bulletproof";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

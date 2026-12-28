@@ -146,6 +146,7 @@ export default function WhiteboardAnimationStudio({
   const [voiceSpeed, setVoiceSpeed] = useState<number>(1.0);
   const [bgPattern, setBgPattern] = useState<"grid" | "dots" | "clean">("grid");
   const [activeVoiceEngine, setActiveVoiceEngine] = useState<string>("");
+  const [activeVoiceDebug, setActiveVoiceDebug] = useState<string>("");
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -244,6 +245,34 @@ export default function WhiteboardAnimationStudio({
       } catch {
         // retry once with simplified prompt
       }
+    }
+    // v33.0 Client-Side Direct Fallback: bypasses Vercel datacenter IP rate-limits!
+    try {
+      const cleanP = promptText.slice(0, 90).replace(/[^a-zA-Z0-9\u0600-\u06FF\s,.-]/g, " ").trim();
+      const styleHint =
+        style === "pixar3d"
+          ? "pixar 3d render white background no text"
+          : style === "storybook"
+          ? "watercolor illustration white background no text"
+          : "minimalist black ink line art white background no text";
+      const directUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(`${cleanP}, ${styleHint}`)}?width=512&height=512&model=turbo&nologo=true&seed=${Math.floor(Math.random() * 999999)}`;
+      const r = await fetch(directUrl);
+      if (r.ok) {
+        const blob = await r.blob();
+        if (blob.size > 1500) {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const rd = new FileReader();
+            rd.onload = () => resolve(String(rd.result || ""));
+            rd.onerror = () => reject(new Error("read_fail"));
+            rd.readAsDataURL(blob);
+          });
+          if (dataUrl.startsWith("data:image/")) {
+            return await prepareLineArtDataUrl(dataUrl, false);
+          }
+        }
+      }
+    } catch {
+      // direct fallback blocked or offline
     }
     return null;
   };
@@ -494,22 +523,22 @@ export default function WhiteboardAnimationStudio({
     let added = 0;
     try {
       const nextScenes = [...project.scenes];
-      for (let start = 0; start < missingIdxs.length; start += 3) {
-        const batch = missingIdxs.slice(start, start + 3);
-        await Promise.all(
-          batch.map(async (idx) => {
-            const sc = nextScenes[idx];
-            const beats = extractVisualBeats70(sc.title, sc.subtitle);
-            const q = (sceneArtPrompts[sc.id] || "").trim() || beats.beat1?.enPrompt || `${sc.title} ${sc.subtitle}`.slice(0, 100);
-            const imgUrl = await fetchSceneIllustration(q, artStyle);
-            if (imgUrl) {
-              nextScenes[idx] = { ...sc, sketchDataUrl: imgUrl };
-              added++;
-            }
-          })
-        );
+      for (let k = 0; k < missingIdxs.length; k++) {
+        const idx = missingIdxs[k];
+        const sc = nextScenes[idx];
+        const beats = extractVisualBeats70(sc.title, sc.subtitle);
+        const q = (sceneArtPrompts[sc.id] || "").trim() || beats.beat1?.enPrompt || `${sc.title} ${sc.subtitle}`.slice(0, 100);
+        const imgUrl = await fetchSceneIllustration(q, artStyle);
+        if (imgUrl) {
+          nextScenes[idx] = { ...sc, sketchDataUrl: imgUrl };
+          added++;
+          // Progressive live save so you see each scene fill in immediately!
+          setProject((prev) => ({ ...prev, scenes: [...nextScenes] }));
+        }
+        if (k < missingIdxs.length - 1) {
+          await new Promise((res) => setTimeout(res, 350));
+        }
       }
-      setProject((prev) => ({ ...prev, scenes: nextScenes }));
       flash(
         added > 0
           ? isEn
@@ -540,7 +569,9 @@ export default function WhiteboardAnimationStudio({
       });
       if (!res.ok) throw new Error("fail");
       const eng = res.headers.get("X-Voice-Engine") || "studio-tts";
+      const dbg = res.headers.get("X-Voice-Debug") || "";
       setActiveVoiceEngine(eng);
+      setActiveVoiceDebug(dbg);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = new Audio(url);
@@ -1091,6 +1122,34 @@ export default function WhiteboardAnimationStudio({
     flash(isEn ? "✨ Fresh project ready!" : "✨ تم فتح مشروع جديد نظيف!");
   };
 
+  // v33.0: 1-Tap Upload Custom Studio Human Voiceover (MP3/WAV/M4A — zero robotic TTS!)
+  const handleUploadCustomVoice = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const url = URL.createObjectURL(file);
+      setVoiceUrl(url);
+      setActiveVoiceEngine("custom-human-audio");
+      setActiveVoiceDebug("");
+      await saveVoiceBlobIdb15(file);
+      // Estimate duration and spread cleanly across scenes
+      const probe = new Audio(url);
+      probe.onloadedmetadata = () => {
+        if (probe.duration && Number.isFinite(probe.duration) && project.scenes.length > 0) {
+          const per = Math.max(2, Math.round((probe.duration / project.scenes.length) * 10) / 10);
+          setProject((prev) => ({
+            ...prev,
+            scenes: prev.scenes.map((sc) => ({ ...sc, durationSec: per })),
+          }));
+        }
+      };
+      flash(isEn ? "🎙️ Custom voiceover loaded!" : "🎙️ تم رفع صوتك البشري الطبيعي ومزامنته!");
+    } catch {
+      flash(isEn ? "Could not load audio file" : "تعذر قراءة ملف الصوت");
+    }
+    e.target.value = "";
+  };
+
   const canvasW = project.aspect === "9:16" ? 540 : 960;
   const canvasH = project.aspect === "9:16" ? 960 : 540;
 
@@ -1100,7 +1159,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 32.0 🔥
+            WAMDA VIRAL STUDIO • 33.0 🛡️
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -1576,7 +1635,7 @@ export default function WhiteboardAnimationStudio({
                   : "bg-emerald-500/15 border-emerald-400/35 text-emerald-200"
               }`}>
                 {activeVoiceEngine.includes("fallback")
-                  ? "⚠️ تنبيه: اشتغل بديل الطوارئ (Google Translate Bot) لأن محركات الذكاء الاصطناعي كانت مشغولة — جرّب تاني بعد ثواني!"
+                  ? `⚠️ تنبيه: اشتغل بديل الطوارئ (Translate Bot) — السبب: ${activeVoiceDebug || "Gemini غير متاح / 429"}. ارفع صوتك MP3 جاهز أو أعد المحاولة!`
                   : activeVoiceEngine.includes("elevenlabs")
                   ? "🎙️ المحرك النشط: ElevenLabs استوديو بشري"
                   : activeVoiceEngine.includes("gemini")
@@ -1624,6 +1683,10 @@ export default function WhiteboardAnimationStudio({
                 >
                   {previewingVoice ? "⏳" : isEn ? "🎧 Sample" : "🎧 جرّب"}
                 </button>
+                <label className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-[10px] font-black cursor-pointer">
+                  📁 {isEn ? "Upload MP3" : "ارفع صوتك"}
+                  <input type="file" accept="audio/*" className="hidden" onChange={handleUploadCustomVoice} />
+                </label>
                 <label className="px-2.5 py-1 rounded-lg text-[10.5px] font-black border bg-white/[0.06] text-white/80 border-white/15 cursor-pointer">
                   📂 {isEn ? "Upload Audio" : "ارفع صوت"}
                   <input type="file" accept="audio/*" onChange={handleUploadVoiceAudio} className="hidden" />

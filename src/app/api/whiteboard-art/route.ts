@@ -29,6 +29,8 @@ async function fetchStockAsDataUrl(url: string): Promise<string | null> {
   }
 }
 
+export const maxDuration = 30;
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -133,8 +135,15 @@ export async function POST(req: NextRequest) {
           ? "black ink comic illustration on pure white background, no text"
           : "minimalist black ink whiteboard marker line art drawing on pure solid white background, bold outlines, no text, no words, no letters, no watermark, clean centered icon",
       ].join(", ");
-      const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(shortPrompt)}?width=512&height=512&model=turbo&nologo=true&seed=${seed}`;
-      const pollDataUrl = await fetchStockAsDataUrl(pollUrl);
+      const pollUrls = [
+        `https://image.pollinations.ai/prompt/${encodeURIComponent(shortPrompt)}?width=512&height=512&model=turbo&nologo=true&seed=${seed}`,
+        `https://image.pollinations.ai/prompt/${encodeURIComponent(shortPrompt)}?width=512&height=512&nologo=true&seed=${seed + 7}`,
+      ];
+      let pollDataUrl: string | null = null;
+      for (const pu of pollUrls) {
+        pollDataUrl = await fetchStockAsDataUrl(pu);
+        if (pollDataUrl) break;
+      }
       if (pollDataUrl) {
         return NextResponse.json({
           ok: true,

@@ -144,6 +144,7 @@ export default function WhiteboardAnimationStudio({
   const [sceneTransition, setSceneTransition] = useState<"fade" | "slide" | "zoom">("fade");
   const [paletteId, setPaletteId] = useState<"classic" | "neon_night" | "royal_gold" | "medical_calm">("classic");
   const [voiceSpeed, setVoiceSpeed] = useState<number>(1.0);
+  const [bgPattern, setBgPattern] = useState<"grid" | "dots" | "clean">("grid");
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -1068,6 +1069,25 @@ export default function WhiteboardAnimationStudio({
       ? isEn ? "Add art" : "كمّل الرسومات"
       : isEn ? "Long (>90s)" : "طويل (+90ث)";
 
+  // v30.0 Golden: 1-Tap Clean New Project Reset (does NOT delete saved library!)
+  const handleNewBlankProject = () => {
+    setFullScript("");
+    setProject((p) => ({
+      ...p,
+      scenes: [
+        {
+          id: `sc_${Date.now()}`,
+          title: isEn ? "Your Big Hook Here" : "اكتب جملة البداية القوية هنا",
+          subtitle: isEn ? "Add 2–3 short lines for a viral Reel" : "أضف سطرين قصيرين لفيديو ريلز احترافي",
+          durationSec: 4,
+        },
+      ],
+    }));
+    setActiveSceneIdx(0);
+    setProgress(0.85);
+    flash(isEn ? "✨ Fresh project ready!" : "✨ تم فتح مشروع جديد نظيف!");
+  };
+
   const canvasW = project.aspect === "9:16" ? 540 : 960;
   const canvasH = project.aspect === "9:16" ? 960 : 540;
 
@@ -1077,7 +1097,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 29.0 ⚡
+            WAMDA VIRAL STUDIO • 30.0 🏆
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -1107,6 +1127,13 @@ export default function WhiteboardAnimationStudio({
       {/* v24.0 Compact Project Library & JSON Backup Bar */}
       <div className="space-y-2">
         <div className="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={handleNewBlankProject}
+            className="px-2.5 py-1.5 rounded-xl text-[10.5px] font-black bg-white/[0.06] border border-white/15 text-white/90 hover:bg-white/[0.12] transition"
+          >
+            ✨ {isEn ? "New" : "مشروع جديد"}
+          </button>
           <button
             type="button"
             onClick={handleSaveToLibrary}
@@ -1509,6 +1536,29 @@ export default function WhiteboardAnimationStudio({
                   }`}
                 >
                   {isEn ? pl.en : pl.ar}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 pt-1">
+              {([
+                { id: "grid", ar: "▦ مربعات", en: "▦ Grid" },
+                { id: "dots", ar: "⋮ نقط", en: "⋮ Dots" },
+                { id: "clean", ar: "▢ سادة", en: "▢ Clean" },
+              ] as const).map((bp) => (
+                <button
+                  key={bp.id}
+                  type="button"
+                  onClick={() => {
+                    setBgPattern(bp.id);
+                    setProject((p) => ({ ...p, bgPattern: bp.id } as WbProject50));
+                  }}
+                  className={`py-1 px-2 rounded-xl text-[10px] font-black border transition ${
+                    bgPattern === bp.id
+                      ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                      : "bg-white/[0.03] text-white/75 border-white/10"
+                  }`}
+                >
+                  {isEn ? bp.en : bp.ar}
                 </button>
               ))}
             </div>

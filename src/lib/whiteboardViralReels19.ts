@@ -10,6 +10,7 @@ export type CaptionStyle25 = "classic" | "neon" | "minimal";
 export type CaptionSize25 = "sm" | "md" | "lg";
 export type SceneTransition26 = "fade" | "slide" | "zoom";
 export type PaletteId27 = "classic" | "neon_night" | "royal_gold" | "medical_calm";
+export type BgPattern30 = "grid" | "dots" | "clean";
 import { drawHandUltra60, drawIllustrationRevealUltra60 } from "./whiteboardHandUltra60";
 
 const SCENE_PALETTES_27: Record<PaletteId27, Array<{ accent: string; soft: string; bubble: string; bubbleEn: string }>> = {
@@ -520,20 +521,34 @@ export function renderViralReelsFrame19(
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  ctx.strokeStyle = gridCol;
-  ctx.lineWidth = 1;
+  // v30.0: Selectable Board Background Pattern (grid | dots | clean)
+  const activeBgPattern: BgPattern30 = ((project as { bgPattern?: BgPattern30 }).bgPattern) || "grid";
   const step = Math.round(Math.min(w, h) / 14);
-  for (let x = 0; x < w; x += step) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, h);
-    ctx.stroke();
-  }
-  for (let y = 0; y < h; y += step) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
+  if (activeBgPattern === "grid") {
+    ctx.strokeStyle = gridCol;
+    ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y < h; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+  } else if (activeBgPattern === "dots") {
+    ctx.fillStyle = gridCol;
+    const dotR = Math.max(1.5, Math.round(Math.min(w, h) * 0.0032));
+    for (let x = step / 2; x < w; x += step) {
+      for (let y = step / 2; y < h; y += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, dotR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
 
   const vig = ctx.createRadialGradient(w * 0.5, h * 0.44, Math.min(w, h) * 0.22, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);

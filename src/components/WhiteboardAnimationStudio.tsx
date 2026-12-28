@@ -24,6 +24,7 @@ import {
   UltraVoiceId60,
   UltraVoiceStyle60,
   generateAllScenesAiVoiceUltra60,
+  detectSilenceSplitDurations22,
 } from "../lib/whiteboardVoiceUltra60";
 import { preloadRealHandImage90 } from "../lib/whiteboardHandUltra60";
 import {
@@ -149,6 +150,10 @@ export default function WhiteboardAnimationStudio({
   const [activeVoiceDebug, setActiveVoiceDebug] = useState<string>("");
   const [customVoiceLocked, setCustomVoiceLocked] = useState<boolean>(false);
   const [customVoiceDurSec, setCustomVoiceDurSec] = useState<number>(0);
+  const [syncOffsetSec, setSyncOffsetSec] = useState<number>(0.25);
+  const syncOffsetRef = useRef<number>(0.25);
+  syncOffsetRef.current = syncOffsetSec;
+  const customVoiceAudioBufRef = useRef<{ samples: Float32Array; sampleRate: number } | null>(null);
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -423,11 +428,25 @@ export default function WhiteboardAnimationStudio({
         // v36.0: Preserve user's uploaded/recorded human voiceover and sync scene durations by text weight!
         setBuildStatus(isEn ? "3/3 Syncing your uploaded voiceover..." : "3/3 جاري مزامنة صوتك المرفوع مع المشاهد...");
         const totalDur = customVoiceDurSec > 1 ? customVoiceDurSec : illustratedScenes.length * 4;
-        const weights = illustratedScenes.map((sc) => Math.max(4, `${sc.title || ""} ${sc.subtitle || ""}`.trim().length));
-        const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+        const weights = illustratedScenes.map((sc) => {
+          const t = `${sc.title || ""} ${sc.subtitle || ""}`.trim();
+          const pauses = (t.match(/[،,.!؟?؛]/g) || []).length * 4;
+          return Math.max(4, t.length + pauses);
+        });
+        let exactDurs: number[];
+        if (customVoiceAudioBufRef.current) {
+          exactDurs = detectSilenceSplitDurations22(
+            customVoiceAudioBufRef.current.samples,
+            customVoiceAudioBufRef.current.sampleRate,
+            weights
+          );
+        } else {
+          const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+          exactDurs = weights.map((w) => Math.max(0.7, Math.round(((w / totalW) * totalDur) * 100) / 100));
+        }
         finalScenes = illustratedScenes.map((sc, idx) => ({
           ...sc,
-          durationSec: Math.max(1.8, Math.round(((weights[idx] / totalW) * totalDur) * 10) / 10),
+          durationSec: exactDurs[idx] || sc.durationSec,
         }));
       } else {
         setBuildStatus(isEn ? "3/3 Recording synced voiceover..." : "3/3 جاري تسجيل الصوت ومزامنة المشاهد...");
@@ -826,7 +845,7 @@ export default function WhiteboardAnimationStudio({
       let finished = false;
 
       if (audioMaster && audio) {
-        const loc = locateTimeOnTimeline50(liveProj.scenes, audio.currentTime);
+        const loc = locateTimeOnTimeline50(liveProj.scenes, Math.max(0, audio.currentTime + syncOffsetRef.current));
         curIdx = loc.sceneIdx;
         p = loc.sceneProgress;
         if (audio.ended || (audio.duration > 0 && audio.currentTime >= audio.duration - 0.04)) {
@@ -1167,6 +1186,10 @@ export default function WhiteboardAnimationStudio({
           const ab = await file.arrayBuffer();
           const decoded = await ctxA.decodeAudioData(ab.slice(0));
           dur = decoded.duration;
+          customVoiceAudioBufRef.current = {
+            samples: new Float32Array(decoded.getChannelData(0)),
+            sampleRate: decoded.sampleRate,
+          };
           ctxA.close().catch(() => {});
         }
       } catch {
@@ -1178,15 +1201,27 @@ export default function WhiteboardAnimationStudio({
         setCustomVoiceDurSec(totalDur);
         setProject((prev) => {
           if (prev.scenes.length === 0) return prev;
-          const weights = prev.scenes.map((sc) =>
-            Math.max(4, `${sc.title || ""} ${sc.subtitle || ""}`.trim().length)
-          );
-          const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+          const weights = prev.scenes.map((sc) => {
+            const t = `${sc.title || ""} ${sc.subtitle || ""}`.trim();
+            const pauses = (t.match(/[،,.!؟?؛]/g) || []).length * 4;
+            return Math.max(4, t.length + pauses);
+          });
+          let exactDurs: number[];
+          if (customVoiceAudioBufRef.current) {
+            exactDurs = detectSilenceSplitDurations22(
+              customVoiceAudioBufRef.current.samples,
+              customVoiceAudioBufRef.current.sampleRate,
+              weights
+            );
+          } else {
+            const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+            exactDurs = weights.map((w) => Math.max(0.7, Math.round(((w / totalW) * totalDur) * 100) / 100));
+          }
           return {
             ...prev,
             scenes: prev.scenes.map((sc, idx) => ({
               ...sc,
-              durationSec: Math.max(1.8, Math.round(((weights[idx] / totalW) * totalDur) * 10) / 10),
+              durationSec: exactDurs[idx] || sc.durationSec,
             })),
           };
         });
@@ -1219,7 +1254,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 36.0 🎙️
+            WAMDA VIRAL STUDIO • 37.0 🎯
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -2185,6 +2220,36 @@ export default function WhiteboardAnimationStudio({
                     {q}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            {/* v37.0: 1-Tap Live Voice-to-Text Sync Fine-Tuner */}
+            <div className="flex items-center justify-between gap-1.5 flex-wrap rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-1.5">
+              <span className="text-[10.5px] font-black text-white/80">
+                🎯 {isEn ? `Text Sync: ${syncOffsetSec >= 0 ? "+" : ""}${syncOffsetSec.toFixed(2)}s` : `تزامن الكتابة: ${syncOffsetSec >= 0 ? "+" : ""}${syncOffsetSec.toFixed(2)}ث`}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSyncOffsetSec((v) => Math.round(Math.max(-2, v - 0.25) * 100) / 100)}
+                  className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-black text-white"
+                >
+                  🐢 أبطأ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSyncOffsetSec(0.25)}
+                  className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-black text-cyan-200"
+                >
+                  ↺ تلقائي
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSyncOffsetSec((v) => Math.round(Math.min(2.5, v + 0.25) * 100) / 100)}
+                  className="px-2 py-0.5 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/35 text-[10px] font-black text-emerald-200"
+                >
+                  ⚡ الكتابة أسرع
+                </button>
               </div>
             </div>
 

@@ -1159,8 +1159,8 @@ export function renderViralReelsFrame19(
   const rightAnchor = isPortrait ? w * 0.88 : w * 0.92;
 
   for (let i = 0; i < bullets.length; i++) {
-    const startB = 0.16 + i * 0.16;
-    const bp = easeOutCubic(Math.max(0, Math.min(1, (p - startB) / 0.2)));
+    const startB = 0.05 + i * 0.12;
+    const bp = easeOutCubic(Math.max(0, Math.min(1, (p - startB) / 0.13)));
     if (bp > 0.02) {
       const boxSize = Math.round(bulletFont * 0.85);
       const bx = rightAnchor - boxSize;

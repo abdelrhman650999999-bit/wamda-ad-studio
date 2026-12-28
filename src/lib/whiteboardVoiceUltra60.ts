@@ -115,7 +115,7 @@ function applyCosineFades(samples: Float32Array, sampleRate: number): Float32Arr
 
 // v22.0: Real RMS Energy Silence-Based Scene Boundary Snapper
 // Snaps phonetic target scene cuts to the nearest actual human breath/pause trough (±1.1s) so scenes NEVER cut mid-word!
-function detectSilenceSplitDurations22(
+export function detectSilenceSplitDurations22(
   samples: Float32Array,
   sampleRate: number,
   weights: number[]
@@ -143,8 +143,8 @@ function detectSilenceSplitDurations22(
   for (let idx = 0; idx < n - 1; idx++) {
     accW += weights[idx];
     const targetSec = totalDur * (accW / totalW);
-    const minSec = cutTimes[cutTimes.length - 1] + 1.4;
-    const maxSec = totalDur - 1.4 * (n - 1 - idx);
+    const minSec = cutTimes[cutTimes.length - 1] + 0.85;
+    const maxSec = totalDur - 0.85 * (n - 1 - idx);
     const clampedTarget = Math.max(minSec, Math.min(maxSec, targetSec));
     const searchStart = Math.max(minSec, clampedTarget - 1.1);
     const searchEnd = Math.min(maxSec, clampedTarget + 1.1);
@@ -165,11 +165,13 @@ function detectSilenceSplitDurations22(
   }
   cutTimes.push(totalDur);
 
-  const durations: number[] = [];
+  const rawDurs: number[] = [];
   for (let i = 0; i < n; i++) {
-    durations.push(Math.max(1.4, Math.round((cutTimes[i + 1] - cutTimes[i]) * 10) / 10));
+    rawDurs.push(Math.max(0.8, cutTimes[i + 1] - cutTimes[i]));
   }
-  return durations;
+  const rawSum = rawDurs.reduce((a, b) => a + b, 0) || 1;
+  const scale = totalDur / rawSum;
+  return rawDurs.map((d) => Math.max(0.7, Math.round(d * scale * 100) / 100));
 }
 
 function calcPhoneticWeight(text: string): number {

@@ -14,6 +14,7 @@ import {
 import { ChartMode50 } from "../lib/whiteboardCharts50";
 import { NormalizedStroke50, SceneDiagramMode50 } from "../lib/whiteboardComposer50";
 import { SCENE_LAYOUTS_60, SceneLayoutMode60 } from "../lib/whiteboardLayoutsUltra60";
+import { extractVisualBeats70 } from "../lib/whiteboardVisualBrain70";
 import {
   computeTimelineSegments50,
   duplicateScene50,
@@ -119,6 +120,8 @@ export default function WhiteboardAnimationStudio({
   const [aiVoiceStatus, setAiVoiceStatus] = useState("");
   const [magicLoading, setMagicLoading] = useState(false);
   const [magicStatus, setMagicStatus] = useState("");
+  const [batchArtLoading, setBatchArtLoading] = useState(false);
+  const [batchArtStatus, setBatchArtStatus] = useState("");
 
   const pushUndo = (snapshot: WbProject50) => {
     setUndoStack((prev) => [...prev.slice(-9), snapshot]);
@@ -334,12 +337,40 @@ export default function WhiteboardAnimationStudio({
         return { ...sc, layoutMode: "classic" as SceneLayoutMode60 };
       });
 
-      setMagicStatus(isEn ? "2/2 Synthesizing synced AI voice..." : "2/2 جاري توليد التعليق الصوتي ومزامنة المشاهد...");
-      let finalScenes = styledScenes;
+      setMagicStatus(isEn ? "2/3 Drawing AI VideoScribe illustrations..." : "2/3 جاري رسم صور AI لكل مشهد حسب الكلام...");
+      const illustratedScenes: WbScene50[] = [...styledScenes];
+      for (let i = 0; i < illustratedScenes.length; i++) {
+        const sc = illustratedScenes[i];
+        if (sc.chartMode && sc.chartMode !== "none") continue;
+        if (sc.layoutMode === "cta_card") continue;
+        const beats = extractVisualBeats70(sc.title, sc.subtitle);
+        const promptQ = beats.beat1?.enPrompt || sc.title;
+        try {
+          setMagicStatus(
+            isEn
+              ? `2/3 Illustrating scene ${i + 1}/${illustratedScenes.length}...`
+              : `2/3 رسم مشهد ${i + 1} من ${illustratedScenes.length}...`
+          );
+          const artRes = await fetch("/api/whiteboard-art", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: promptQ }),
+          });
+          const artData = await artRes.json();
+          if (artRes.ok && artData?.ok && artData?.dataUrl) {
+            illustratedScenes[i] = { ...sc, sketchDataUrl: artData.dataUrl };
+          }
+        } catch {
+          // Visual Brain 7.0 built-in vector/card renders automatically as fallback
+        }
+      }
+
+      setMagicStatus(isEn ? "3/3 Synthesizing synced AI voice..." : "3/3 جاري توليد التعليق الصوتي ومزامنة المشاهد...");
+      let finalScenes = illustratedScenes;
       try {
         const { masterUrl, totalDurationSec, sceneDurations } =
           await generateAllScenesAiVoiceUltra60(
-            styledScenes,
+            illustratedScenes,
             aiVoiceId,
             aiVoiceStyle,
             (idx, total) => {
@@ -359,7 +390,7 @@ export default function WhiteboardAnimationStudio({
         }
         setVoiceUrl(masterUrl);
         setVoiceDuration(totalDurationSec);
-        finalScenes = styledScenes.map((sc, idx) => ({
+        finalScenes = illustratedScenes.map((sc, idx) => ({
           ...sc,
           durationSec: sceneDurations[idx] || sc.durationSec,
         }));
@@ -374,6 +405,7 @@ export default function WhiteboardAnimationStudio({
         fontStyle: (data.fontStyle as FontStyle50) || prev.fontStyle,
         infiniteBoard: true,
         avatarLiveExpr: true,
+        autoVisuals: true,
         scenes: finalScenes,
       }));
       playStartIdxRef.current = 0;
@@ -478,6 +510,60 @@ export default function WhiteboardAnimationStudio({
       flash(isEn ? "Network error generating illustration" : "حدث خطأ في الاتصال أثناء توليد الرسمة");
     } finally {
       setArtLoading(false);
+    }
+  };
+
+  // Whiteboard ULTRA 7.0: 1-Tap Auto-Illustrate ALL Scenes with AI VideoScribe Art based on spoken text
+  const handleAutoIllustrateAllScenes = async () => {
+    if (batchArtLoading || magicLoading || project.scenes.length === 0) return;
+    setBatchArtLoading(true);
+    pushUndo(project);
+    let updatedCount = 0;
+    const nextScenes = [...project.scenes];
+    try {
+      for (let i = 0; i < nextScenes.length; i++) {
+        const sc = nextScenes[i];
+        const beats = extractVisualBeats70(sc.title, sc.subtitle);
+        const promptQ = beats.beat1?.enPrompt || sc.title;
+        setBatchArtStatus(
+          isEn
+            ? `Drawing ${i + 1}/${nextScenes.length}...`
+            : `جاري رسم مشهد ${i + 1} من ${nextScenes.length}...`
+        );
+        try {
+          const res = await fetch("/api/whiteboard-art", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt: promptQ }),
+          });
+          const data = await res.json();
+          if (res.ok && data?.ok && data?.dataUrl) {
+            nextScenes[i] = {
+              ...sc,
+              sketchDataUrl: data.dataUrl,
+              chartMode: "none",
+              diagramMode: "none",
+              avatarPose: "none",
+            };
+            updatedCount++;
+            setProject((prev) => ({ ...prev, autoVisuals: true, scenes: [...nextScenes] }));
+          }
+        } catch {
+          // Keep built-in Visual Brain 7.0 drawing for this scene
+        }
+      }
+      flash(
+        updatedCount > 0
+          ? isEn
+            ? `Illustrated ${updatedCount} scenes with AI VideoScribe Art!`
+            : `تم رسم ${updatedCount} مشاهد بصور AI احترافية متزامنة مع النص!`
+          : isEn
+          ? "Smart Visual Brain 7.0 vectors are active on all scenes!"
+          : "رسومات العقل البصري الذكي 7.0 مفعّلة على كل المشاهد!"
+      );
+    } finally {
+      setBatchArtLoading(false);
+      setBatchArtStatus("");
     }
   };
 
@@ -878,7 +964,7 @@ export default function WhiteboardAnimationStudio({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 text-[10px] font-black">
-              WHITEBOARD ULTRA 6.0 • مكتمل 👑
+              WHITEBOARD ULTRA 7.0 • القصة المصورة الذكية 🎬
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Whiteboard & Hand-Draw Studio" : "استوديو الأنيميشن بورد السريع (بدون موسيقى)"}
@@ -1026,8 +1112,20 @@ export default function WhiteboardAnimationStudio({
               {magicLoading
                 ? `⏳ ${magicStatus}`
                 : isEn
-                ? "🚀 1-Tap Magic Auto-Director (Scenes + Layouts + Synced Voice + Infinite Board)"
-                : "🚀 المخرج السحري بضغطة واحدة (مشاهد + تخطيطات + صوت عربي متزامن + كاميرا لانهائية)"}
+                ? "🚀 1-Tap Magic Auto-Director (Scenes + AI Art + Synced Voice + Infinite Board)"
+                : "🚀 المخرج السحري بضغطة واحدة (مشاهد + صور AI + صوت متزامن + كاميرا لانهائية)"}
+            </button>
+            <button
+              type="button"
+              disabled={batchArtLoading || magicLoading}
+              onClick={handleAutoIllustrateAllScenes}
+              className="w-full py-1.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-cyan-300/40 text-cyan-100 text-[11px] font-black disabled:opacity-50"
+            >
+              {batchArtLoading
+                ? `🎨 ${batchArtStatus}`
+                : isEn
+                ? "🎨 Auto-Illustrate All Scenes with AI VideoScribe Art (From Text)"
+                : "🎨 ارسم صور AI لكل المشاهد الحالية تلقائياً حسب الكلام"}
             </button>
           </div>
           {/* Pack 9 (Phases 41–45): 12 1-Tap Ready Video Blueprints */}
@@ -1771,6 +1869,23 @@ export default function WhiteboardAnimationStudio({
               {project.studioLighting !== false
                 ? isEn ? "☑ Studio Board Lighting ON" : "☑ إضاءة استوديو السبورة مفعلة"
                 : isEn ? "☐ Flat Lighting" : "☐ إضاءة مسطحة"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setProject((p) => ({ ...p, autoVisuals: p.autoVisuals === false }))}
+              className={`w-full py-2 px-2.5 rounded-xl text-[10.5px] font-black border transition ${
+                project.autoVisuals !== false
+                  ? "bg-gradient-to-r from-emerald-500/25 to-cyan-500/20 border-emerald-400/60 text-emerald-100"
+                  : "bg-black/45 border-white/15 text-white/75"
+              }`}
+            >
+              {project.autoVisuals !== false
+                ? isEn
+                  ? "☑ 🧠 Smart Visual Brain 7.0 ON (2 Timed Drawings/Scene from Text)"
+                  : "☑ 🧠 العقل البصري الذكي 7.0 مفعل (رسمتان متزامنتان مع الكلام في كل مشهد)"
+                : isEn
+                ? "☐ 🧠 Smart Visual Brain 7.0 OFF (Single Manual Doodle)"
+                : "☐ 🧠 العقل البصري الذكي 7.0 متوقف (أيقونة يدوية واحدة)"}
             </button>
             <button
               type="button"

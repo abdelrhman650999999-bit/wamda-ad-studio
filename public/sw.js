@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-wb-6.0-bulletproof-v2";
+const CACHE_NAME = "wamda-wb-7.0-visual-brain";
 const PRECACHE_ASSETS = ["/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {

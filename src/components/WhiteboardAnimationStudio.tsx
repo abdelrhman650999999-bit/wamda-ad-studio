@@ -143,6 +143,7 @@ export default function WhiteboardAnimationStudio({
   const [captionSize, setCaptionSize] = useState<"sm" | "md" | "lg">("md");
   const [sceneTransition, setSceneTransition] = useState<"fade" | "slide" | "zoom">("fade");
   const [paletteId, setPaletteId] = useState<"classic" | "neon_night" | "royal_gold" | "medical_calm">("classic");
+  const [voiceSpeed, setVoiceSpeed] = useState<number>(1.0);
 
   const [exportQuality, setExportQuality] = useState<ExportQuality50>("720p");
   const [exporting, setExporting] = useState(false);
@@ -432,6 +433,8 @@ export default function WhiteboardAnimationStudio({
         if (!voiceAudioRef.current) voiceAudioRef.current = new Audio();
         voiceAudioRef.current.src = nextVoiceUrl;
         voiceAudioRef.current.currentTime = 0;
+        voiceAudioRef.current.playbackRate = voiceSpeed;
+        voiceAudioRef.current.preservesPitch = true;
         voiceAudioRef.current.play().catch(() => {});
       }
 
@@ -732,6 +735,8 @@ export default function WhiteboardAnimationStudio({
       voiceAudioRef.current.src = voiceUrl;
       const seg = timelineSegments[Math.max(0, startIdx)];
       voiceAudioRef.current.currentTime = seg ? seg.startSec : 0;
+      voiceAudioRef.current.playbackRate = voiceSpeed;
+      voiceAudioRef.current.preservesPitch = true;
       voiceAudioRef.current.play().catch(() => {});
     }
   };
@@ -1039,6 +1044,30 @@ export default function WhiteboardAnimationStudio({
     flash(isEn ? "📄 Script TXT exported!" : "📄 تم تحميل ملف الاسكربت TXT!");
   };
 
+  // v29.0 Mega-Pack 8: Sync live voice playback speed & compute video readiness stats
+  useEffect(() => {
+    if (voiceAudioRef.current) {
+      voiceAudioRef.current.playbackRate = voiceSpeed;
+      voiceAudioRef.current.preservesPitch = true;
+    }
+  }, [voiceSpeed]);
+
+  const totalDurSec29 = Math.round(
+    project.scenes.reduce((acc, s) => acc + Math.max(1.5, s.durationSec || 4), 0) / Math.max(0.5, voiceSpeed)
+  );
+  const totalWords29 = project.scenes
+    .map((s) => `${s.title || ""} ${s.subtitle || ""}`)
+    .join(" ")
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const illustratedCount29 = project.scenes.filter((s) => Boolean(s.sketchDataUrl)).length;
+  const readinessLabel29 =
+    illustratedCount29 === project.scenes.length && project.scenes.length > 0 && totalDurSec29 <= 90
+      ? isEn ? "Ready!" : "جاهز للريلز ✅"
+      : illustratedCount29 < project.scenes.length
+      ? isEn ? "Add art" : "كمّل الرسومات"
+      : isEn ? "Long (>90s)" : "طويل (+90ث)";
+
   const canvasW = project.aspect === "9:16" ? 540 : 960;
   const canvasH = project.aspect === "9:16" ? 960 : 540;
 
@@ -1048,7 +1077,7 @@ export default function WhiteboardAnimationStudio({
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-300 text-slate-950 text-[10px] font-black tracking-wide">
-            WAMDA VIRAL STUDIO • 28.0 💎
+            WAMDA VIRAL STUDIO • 29.0 ⚡
           </span>
           <h2 className="text-base sm:text-lg font-black text-white mt-1">
             {isEn ? "Viral Polaroid & Reels Studio" : "استوديو الفيديوهات الفايرال (بولارويد + كاريوكي)"}
@@ -1174,6 +1203,28 @@ export default function WhiteboardAnimationStudio({
       )}
 
       {/* STEP 1: ULTRA-CLEAN SCRIPT & VISUALS */}
+      {/* v29.0 Live Video Readiness Stats Strip */}
+      <div className="grid grid-cols-4 gap-1.5">
+        <div className="rounded-xl bg-white/[0.04] border border-white/10 p-2 text-center">
+          <div className="text-[10px] text-white/55">{isEn ? "Duration" : "المدة"}</div>
+          <div className="text-xs font-black text-cyan-300 mt-0.5">⏱ {totalDurSec29}s</div>
+        </div>
+        <div className="rounded-xl bg-white/[0.04] border border-white/10 p-2 text-center">
+          <div className="text-[10px] text-white/55">{isEn ? "Words" : "الكلمات"}</div>
+          <div className="text-xs font-black text-white mt-0.5">{totalWords29}</div>
+        </div>
+        <div className="rounded-xl bg-white/[0.04] border border-white/10 p-2 text-center">
+          <div className="text-[10px] text-white/55">{isEn ? "Art" : "الرسومات"}</div>
+          <div className={`text-xs font-black mt-0.5 ${illustratedCount29 === project.scenes.length ? "text-emerald-300" : "text-amber-300"}`}>
+            {illustratedCount29}/{project.scenes.length}
+          </div>
+        </div>
+        <div className="rounded-xl bg-white/[0.04] border border-white/10 p-2 text-center">
+          <div className="text-[10px] text-white/55">{isEn ? "Status" : "الحالة"}</div>
+          <div className="text-[10px] font-black text-emerald-200 mt-0.5 truncate">{readinessLabel29}</div>
+        </div>
+      </div>
+
       {step === "script" && (
         <div className="space-y-4">
           {/* 1. Prominent Full Script Box */}
@@ -1468,6 +1519,31 @@ export default function WhiteboardAnimationStudio({
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[11px] font-black text-white/80">
                 🎙️ {isEn ? "Voiceover (Pure Human Voice)" : "التعليق الصوتي (صوت بشري نقي بدون موسيقى)"}
+              </span>
+              <div className="flex items-center gap-1">
+                {([
+                  { v: 0.85, label: isEn ? "0.85x" : "0.85× هادي" },
+                  { v: 1.0, label: isEn ? "1.0x" : "1.0× طبيعي" },
+                  { v: 1.15, label: isEn ? "1.15x" : "1.15× سريع" },
+                ] as const).map((sp) => (
+                  <button
+                    key={sp.v}
+                    type="button"
+                    onClick={() => {
+                      setVoiceSpeed(sp.v);
+                      flash(isEn ? `Speed set to ${sp.v}x` : `سرعة الصوت: ${sp.label}`);
+                    }}
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-black border transition ${
+                      Math.abs(voiceSpeed - sp.v) < 0.01
+                        ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                        : "bg-white/[0.05] text-white/75 border-white/10"
+                    }`}
+                  >
+                    {sp.label}
+                  </button>
+                ))}
+              </div>
+              <span className="hidden">
               </span>
               <div className="flex items-center gap-1.5">
                 <button

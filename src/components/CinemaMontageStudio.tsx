@@ -1081,26 +1081,6 @@ export default function CinemaMontageStudio({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Lightweight Autosave (captions, topic, LUT, ratio, voiceover script)
-  useEffect(() => {
-    if (clips.length === 0 && !aiTopic.trim() && captions.length === 0) return;
-    try {
-      const snapshot = {
-        ts: Date.now(),
-        aiTopic,
-        voScript,
-        v69Lut,
-        ratio,
-        vibe: directorVibeV109,
-        captions: captions.slice(0, 12),
-      };
-      localStorage.setItem("wamda_montage_autosave_v109", JSON.stringify(snapshot));
-      setHasAutosaveV109(true);
-    } catch {
-      // ignore quota errors
-    }
-  }, [clips.length, aiTopic, voScript, v69Lut, ratio, directorVibeV109, captions]);
-
   const handleRestoreAutosaveV109 = () => {
     try {
       const raw = localStorage.getItem("wamda_montage_autosave_v109");
@@ -1133,17 +1113,6 @@ export default function CinemaMontageStudio({
       // ignore
     }
   };
-
-  const viralMetricsV109 = computeViralScoreV109({
-    clipsCount: clips.length,
-    captionsCount: captions.length,
-    lut: v69Lut,
-    ratio,
-    showRetentionBar,
-    hasVoiceoverOrAudio: Boolean(voUrl && voEnabled) || clips.some((c) => c.kind === "video" && !c.muted),
-    zeroMusicSafe: !sfxEnabled,
-    isEn,
-  });
 
   const handleAutoFixViralScoreV109 = () => {
     setRatio("9:16");
@@ -1500,6 +1469,37 @@ export default function CinemaMontageStudio({
   const activeCap = captions[safeCapIdx] || null;
   const safePipIdx = Math.min(activePipIdx, Math.max(0, pips.length - 1));
   const activePip = pips[safePipIdx] || null;
+
+  // Lightweight Autosave (captions, topic, LUT, ratio, voiceover script)
+  useEffect(() => {
+    if (clips.length === 0 && !aiTopic.trim() && captions.length === 0) return;
+    try {
+      const snapshot = {
+        ts: Date.now(),
+        aiTopic,
+        voScript,
+        v69Lut,
+        ratio,
+        vibe: directorVibeV109,
+        captions: captions.slice(0, 12),
+      };
+      localStorage.setItem("wamda_montage_autosave_v109", JSON.stringify(snapshot));
+      setHasAutosaveV109(true);
+    } catch {
+      // ignore quota errors
+    }
+  }, [clips.length, aiTopic, voScript, v69Lut, ratio, directorVibeV109, captions]);
+
+  const viralMetricsV109 = computeViralScoreV109({
+    clipsCount: clips.length,
+    captionsCount: captions.length,
+    lut: v69Lut,
+    ratio,
+    showRetentionBar,
+    hasVoiceoverOrAudio: Boolean(voUrl && voEnabled) || clips.some((c) => c.kind === "video" && !c.muted),
+    zeroMusicSafe: !sfxEnabled,
+    isEn,
+  });
 
   useEffect(() => {
     const kit = loadBrandKitV71();

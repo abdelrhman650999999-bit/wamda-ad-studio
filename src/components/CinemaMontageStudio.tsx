@@ -424,6 +424,167 @@ export default function CinemaMontageStudio({
     );
   };
 
+  // === WAMDA v117 PORTABLE PROJECT SYNC (.wamda.json) + NATIVE ANDROID SHARE ===
+  const handleExportProjectFileV117 = () => {
+    try {
+      const payload = {
+        format: "wamda-project-v117",
+        savedAt: new Date().toISOString(),
+        aiTopic,
+        voScript,
+        v69Lut,
+        ratio,
+        brightness,
+        contrast,
+        saturation,
+        cinemaBars,
+        brandSigV111,
+        showGoldWaveformV112,
+        nleV114,
+        captions,
+        directorScenesV111,
+        publishPackV110,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `wamda-project-${Date.now()}.wamda.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      setStatusMsg(
+        isEn
+          ? "💾 Portable project file (.wamda.json) exported! Open it on any phone or PC."
+          : "💾 تم حفظ ملف المشروع (.wamda.json)! تقدر تبعته واتساب أو تفتحه على أي موبايل أو كمبيوتر."
+      );
+    } catch {
+      setStatusMsg(isEn ? "Could not export project file." : "تعذر تصدير ملف المشروع.");
+    }
+  };
+
+  const handleImportProjectFileV117 = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text) as {
+        aiTopic?: string;
+        voScript?: string;
+        v69Lut?: MontageLutKeyV69;
+        ratio?: "9:16" | "1:1" | "16:9";
+        brightness?: number;
+        contrast?: number;
+        saturation?: number;
+        cinemaBars?: boolean;
+        brandSigV111?: string;
+        showGoldWaveformV112?: boolean;
+        nleV114?: MasterNleStateV114;
+        captions?: TimedCaption[];
+        directorScenesV111?: DirectorSceneSpec[];
+        publishPackV110?: DirectorPublishPackV110 | null;
+      };
+      if (typeof data.aiTopic === "string") {
+        setAiTopic(data.aiTopic);
+        setDirectorPromptV109(data.aiTopic);
+      }
+      if (typeof data.voScript === "string") setVoScript(data.voScript);
+      if (data.v69Lut) setV69Lut(data.v69Lut);
+      if (data.ratio) setRatio(data.ratio);
+      if (typeof data.brightness === "number") setBrightness(data.brightness);
+      if (typeof data.contrast === "number") setContrast(data.contrast);
+      if (typeof data.saturation === "number") setSaturation(data.saturation);
+      if (typeof data.cinemaBars === "boolean") setCinemaBars(data.cinemaBars);
+      if (typeof data.brandSigV111 === "string") setBrandSigV111(data.brandSigV111);
+      if (typeof data.showGoldWaveformV112 === "boolean") setShowGoldWaveformV112(data.showGoldWaveformV112);
+      if (data.nleV114) setNleV114({ ...DEFAULT_MASTER_NLE_V114, ...data.nleV114 });
+      if (Array.isArray(data.captions)) setCaptions(data.captions);
+      if (data.publishPackV110) setPublishPackV110(data.publishPackV110);
+
+      if (Array.isArray(data.directorScenesV111) && data.directorScenesV111.length > 0) {
+        setDirectorScenesV111(data.directorScenesV111);
+        const rebuilt: MontageClip[] = [];
+        for (const sc of data.directorScenesV111) {
+          const dataUrl = renderDirectorSceneDataUrlV109(sc, isEn, data.brandSigV111 || brandSigV111);
+          const img = new Image();
+          await new Promise<void>((r) => {
+            img.onload = () => r();
+            img.onerror = () => r();
+            img.src = dataUrl;
+          });
+          imageMapRef.current.set(sc.id, img);
+          rebuilt.push({
+            id: sc.id,
+            name: sc.headline.slice(0, 28),
+            kind: "image",
+            url: dataUrl,
+            thumbUrl: dataUrl,
+            sourceDuration: sc.durationSec || 3.1,
+            trimStart: 0,
+            trimEnd: sc.durationSec || 3.1,
+            speed: 1,
+            volume: 1,
+            muted: false,
+            fitMode: "cover",
+            zoom: 1.05,
+            flipX: false,
+            rotation: 0,
+            cameraMotion: sc.cam,
+            transitionOut: sc.trans,
+          });
+        }
+        setClips(rebuilt);
+        setActiveClipIdx(0);
+      }
+      setStatusMsg(
+        isEn
+          ? "📂 Portable project restored with all NLE settings & scenes!"
+          : "📂 تم استيراد المشروع بنجاح بكل المشاهد والكابشن وإعدادات بريمير!"
+      );
+    } catch {
+      setStatusMsg(isEn ? "Invalid .wamda.json project file." : "ملف المشروع غير صالح.");
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  const handleNativeShareV117 = async () => {
+    try {
+      const firstSc = directorScenesV111[0];
+      const title = firstSc?.headline || aiTopic.trim() || (isEn ? "Wamda Studio Reel" : "فيديو من ومضة ستوديو");
+      const shareText = publishPackV110
+        ? `${publishPackV110.titles[0] || title}\n\n${publishPackV110.description}\n\n${publishPackV110.hashtags.join(" ")}`
+        : title;
+
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        const bgUrl = productPhotoUrlV112 || directorArtUrlsV111[0] || clips[0]?.thumbUrl || null;
+        const pngUrl = await renderViralCover1080x1920V111({
+          title,
+          subtitle: firstSc?.subline || "",
+          bgDataUrl: bgUrl,
+          accent: firstSc?.accent || "#f5c542",
+          brandSignature: brandSigV111,
+          isEn,
+        });
+        if (pngUrl) {
+          const resp = await fetch(pngUrl);
+          const blob = await resp.blob();
+          const f = new File([blob], "wamda-reel-cover.png", { type: "image/png" });
+          const navAny = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+          if (navAny.canShare && navAny.canShare({ files: [f] })) {
+            await navigator.share({ title, text: shareText, files: [f] });
+            return;
+          }
+        }
+        await navigator.share({ title, text: shareText });
+        return;
+      }
+      await navigator.clipboard?.writeText(shareText);
+      setStatusMsg(isEn ? "📋 Share text copied!" : "📋 تم نسخ نص المشاركة بنجاح!");
+    } catch {
+      // user cancelled share sheet
+    }
+  };
+
   useEffect(() => {
     try {
       const savedSig = localStorage.getItem("wamda_v111_brand_sig");
@@ -3309,6 +3470,15 @@ export default function CinemaMontageStudio({
                 {isEn ? "♻️ Restore Last Saved Session" : "♻️ استرجاع آخر جلسة محفوظة تلقائياً"}
               </button>
             )}
+            <label className="w-full py-1.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 text-[10.5px] font-bold text-white/75 flex items-center justify-center gap-1.5 cursor-pointer transition">
+              <span>📂 {isEn ? "Open Saved Project File (.wamda.json)" : "فتح ملف مشروع محفوظ من أي جهاز (.wamda.json)"}</span>
+              <input
+                type="file"
+                accept=".json,.wamda.json,application/json"
+                onChange={(e) => void handleImportProjectFileV117(e)}
+                className="hidden"
+              />
+            </label>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
@@ -3425,6 +3595,21 @@ export default function CinemaMontageStudio({
                 }`}
               >
                 {isEn ? "〰️ Gold Wave" : "〰️ موجة ذهبية"}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportProjectFileV117}
+                className="px-2.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/15 text-white/85 font-black text-[11px] active:scale-95 transition"
+                title={isEn ? "Save portable .wamda.json project" : "حفظ ملف المشروع لنقله لأي جهاز"}
+              >
+                💾 {isEn ? "Backup" : "حفظ ملف"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleNativeShareV117()}
+                className="px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-black text-[11px] active:scale-95 transition"
+              >
+                📲 {isEn ? "Share" : "مشاركة"}
               </button>
               {directorScenesV111.length > 0 && (
                 <button

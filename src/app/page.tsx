@@ -4628,7 +4628,7 @@ ${tags}`;
               })}
             </div>
 
-            {/* WAMDA v116 DIAMOND: 3 Focused Pro Tools (Zero Redundant Clutter) */}
+            {/* WAMDA v117 INFINITE: 3 Focused Pro Tools (Zero Redundant Clutter) */}
             <div className="grid grid-cols-3 gap-1.5 pt-0.5">
               {[
                 { id: "screennarrator", ar: "شرح الشاشة", en: "Screen Narrator", Icon: IconTvPlay },
@@ -5257,7 +5257,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v116 DIAMOND
+                v117 INFINITE
               </span>
             </div>
 
@@ -8273,7 +8273,7 @@ ${tags}`;
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v116 DIAMOND" : "أهلاً بك في ومضة ستوديو v116 DIAMOND"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v117 INFINITE" : "أهلاً بك في ومضة ستوديو v117 INFINITE"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}

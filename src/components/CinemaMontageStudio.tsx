@@ -2,6 +2,12 @@
 import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import { remuxFragmentedMp4ToStandard } from "../lib/fmp4ToStandardMp4";
 import {
+  CAPCUT_BLEND_MODES_V125,
+  CapCutBlendModeV125,
+  createVoiceDenoiseChainV125,
+  extractAudioToWavBlobV125,
+} from "../lib/capcutProV125";
+import {
   buildDirectorScenesV109,
   renderDirectorSceneDataUrlV109,
   renderDirectorSceneWithAiArtV110,
@@ -1470,6 +1476,44 @@ export default function CinemaMontageStudio({
   const safePipIdx = Math.min(activePipIdx, Math.max(0, pips.length - 1));
   const activePip = pips[safePipIdx] || null;
 
+  // === WAMDA v125 CAPCUT PRO REAL DSP & TIMELINE CONTROLS ===
+  const [timelineZoomV125, setTimelineZoomV125] = useState<number>(1);
+  const [reduceNoiseV125, setReduceNoiseV125] = useState<boolean>(true);
+  const [extractingAudioV125, setExtractingAudioV125] = useState<boolean>(false);
+  const [pipOpacityV125, setPipOpacityV125] = useState<number>(1);
+  const [pipBlendModeV125, setPipBlendModeV125] = useState<CapCutBlendModeV125>("source-over");
+
+  const handleExtractAudioWavV125 = async () => {
+    if (!activeClip || activeClip.kind !== "video") {
+      setStatusMsg(isEn ? "Select a video clip first to extract audio." : "اختار لقطة فيديو أولاً عشان نفصل صوتها.");
+      return;
+    }
+    const rawBuf = rawVideoBufMapRef.current.get(activeClip.id);
+    if (!rawBuf) {
+      setStatusMsg(isEn ? "No audio buffer found for this clip." : "تعذّر قراءة الصوت الأصلي لهذه اللقطة.");
+      return;
+    }
+    setExtractingAudioV125(true);
+    try {
+      const res = await extractAudioToWavBlobV125(new Blob([rawBuf]), reduceNoiseV125);
+      const url = URL.createObjectURL(res.blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `wamda-voice-${Date.now()}.wav`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      setStatusMsg(
+        isEn
+          ? `🔊 Extracted clean WAV (${res.durationSec.toFixed(1)}s)${reduceNoiseV125 ? " + Noise Reduced" : ""}!`
+          : `🔊 تم فصل الصوت بجودة WAV (${res.durationSec.toFixed(1)} ثانية)${reduceNoiseV125 ? " مع تنقية الضوضاء" : ""}!`
+      );
+    } catch {
+      setStatusMsg(isEn ? "Could not decode audio track." : "تعذّر فصل الصوت — قد يكون الفيديو بدون مسار صوتي.");
+    } finally {
+      setExtractingAudioV125(false);
+    }
+  };
+
   // Lightweight Autosave (captions, topic, LUT, ratio, voiceover script)
   useEffect(() => {
     if (clips.length === 0 && !aiTopic.trim() && captions.length === 0) return;
@@ -2306,10 +2350,16 @@ export default function CinemaMontageStudio({
       ctx.fillRect(0, 0, W, H);
     }
 
-    // PiP / B-Roll Image Overlays
+    // PiP / B-Roll Image Overlays (v125: Real Opacity & Blend Mode)
     for (let pi = 0; pi < pips.length; pi++) {
       const pImg = pipImgMapRef.current.get(pips[pi].id);
-      if (pImg) drawPipOverlayV72(ctx, W, H, t, pips[pi], pImg);
+      if (pImg) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.1, Math.min(1, pipOpacityV125));
+        ctx.globalCompositeOperation = pipBlendModeV125;
+        drawPipOverlayV72(ctx, W, H, t, pips[pi], pImg);
+        ctx.restore();
+      }
     }
 
     // 2.39:1 Hollywood Cinema Bars
@@ -3050,6 +3100,7 @@ export default function CinemaMontageStudio({
       audioCtx = new AudioContext();
       if (audioCtx.state === "suspended") await audioCtx.resume();
       const dest = audioCtx.createMediaStreamDestination();
+      const denoisedDestV125 = createVoiceDenoiseChainV125(audioCtx, dest, reduceNoiseV125);
       const tStart = audioCtx.currentTime + 0.08;
 
       // 1. REAL ORIGINAL VIDEO AUDIO MIXING (Sample-accurate across trims, splits & speed!)
@@ -3076,7 +3127,7 @@ export default function CinemaMontageStudio({
               // Gentle ducking if AI voiceover is also active
               gainNode.gain.value = voEnabled && voBufRef.current ? c.volume * 0.35 : c.volume;
               srcNode.connect(gainNode);
-              connectWithStudioEnhancerV73(audioCtx, gainNode, dest, studioVoiceEnhance);
+              connectWithStudioEnhancerV73(audioCtx, gainNode, denoisedDestV125, studioVoiceEnhance);
               const offset = Math.max(0, Math.min(c.trimStart, Math.max(0, decoded.duration - 0.1)));
               const srcDur = Math.max(0.1, Math.min(c.trimEnd - c.trimStart, decoded.duration - offset));
               srcNode.start(tStart + cursor, offset, srcDur);
@@ -4121,9 +4172,34 @@ export default function CinemaMontageStudio({
               className="w-full accent-amber-400"
             />
 
-            {/* WAMDA v113 CAPCUT-KILLER INTERACTIVE VISUAL FILMSTRIP TIMELINE */}
+            {/* WAMDA v113 + v125 INTERACTIVE VISUAL FILMSTRIP TIMELINE WITH ZOOM */}
             <div className="rounded-2xl bg-black/55 border border-white/10 p-2 space-y-2">
-              <div className="relative flex items-stretch gap-1 h-12 overflow-hidden rounded-xl bg-black/60 p-1">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <span className="text-[10px] font-black text-white/60">
+                  {isEn ? "🎞️ Timeline" : "🎞️ التايم لاين"} ({totalDuration.toFixed(1)}s)
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setTimelineZoomV125((z) => Math.max(1, Number((z - 0.5).toFixed(1))))}
+                    className="w-6 h-5 rounded bg-white/10 text-white text-[11px] font-black"
+                  >
+                    -
+                  </button>
+                  <span className="text-[9.5px] font-black text-amber-300 min-w-[30px] text-center">
+                    {timelineZoomV125.toFixed(1)}x
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTimelineZoomV125((z) => Math.min(4, Number((z + 0.5).toFixed(1))))}
+                    className="w-6 h-5 rounded bg-white/10 text-white text-[11px] font-black"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto no-scrollbar rounded-xl bg-black/60 p-1">
+              <div style={{ width: `${Math.round(timelineZoomV125 * 100)}%`, minWidth: "100%" }} className="relative flex items-stretch gap-1 h-12">
                 {clips.map((cl, idx) => {
                   const dur = getClipEffectiveDuration(cl);
                   const pct = totalDuration > 0 ? Math.max(12, (dur / totalDuration) * 100) : 100 / Math.max(1, clips.length);
@@ -4189,6 +4265,7 @@ export default function CinemaMontageStudio({
                     }}
                   />
                 )}
+              </div>
               </div>
 
               {/* 1-Tap CapCut Pro NLE Speed & Action Strip */}
@@ -4552,6 +4629,59 @@ export default function CinemaMontageStudio({
                             {isEn ? eq.en : eq.ar}
                           </button>
                         ))}
+                      </div>
+
+                      {/* WAMDA v125: Real Web Audio Denoiser + Extract Audio WAV + Overlay Opacity/Blend */}
+                      <div className="pt-2 border-t border-white/10 space-y-2">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <label className="inline-flex items-center gap-1.5 text-[10.5px] font-black text-amber-200 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={reduceNoiseV125}
+                              onChange={(e) => setReduceNoiseV125(e.target.checked)}
+                              className="accent-amber-400"
+                            />
+                            <span>✨ {isEn ? "Reduce Noise & Enhance Voice (DSP)" : "تنقية الضوضاء وتحسين الصوت (DSP حقيقي)"}</span>
+                          </label>
+                          <button
+                            type="button"
+                            disabled={extractingAudioV125}
+                            onClick={handleExtractAudioWavV125}
+                            className="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-100 text-[10px] font-black disabled:opacity-50"
+                          >
+                            {extractingAudioV125 ? "⏳ جاري الفصل..." : isEn ? "🔊 Extract Audio (.wav)" : "🔊 فصل الصوت عن الفيديو (.wav)"}
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-bold text-white/70">
+                            {isEn ? `Overlay Opacity (${Math.round(pipOpacityV125 * 100)}%)` : `شفافية الطبقة (${Math.round(pipOpacityV125 * 100)}%)`}
+                          </span>
+                          <input
+                            type="range"
+                            min={0.1}
+                            max={1}
+                            step={0.05}
+                            value={pipOpacityV125}
+                            onChange={(e) => setPipOpacityV125(Number(e.target.value))}
+                            className="w-24 accent-amber-400"
+                          />
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {CAPCUT_BLEND_MODES_V125.map((bm) => (
+                              <button
+                                key={bm.id}
+                                type="button"
+                                onClick={() => setPipBlendModeV125(bm.id)}
+                                className={`px-2 py-0.5 rounded-md text-[9.5px] font-black border ${
+                                  pipBlendModeV125 === bm.id
+                                    ? "bg-amber-400/25 border-amber-300 text-amber-100"
+                                    : "bg-white/5 border-white/10 text-white/65"
+                                }`}
+                              >
+                                {isEn ? bm.en : bm.ar}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   )}

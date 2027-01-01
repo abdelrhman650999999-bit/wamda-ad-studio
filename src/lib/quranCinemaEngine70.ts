@@ -19,10 +19,10 @@ export type QuranAspect70 = "9:16" | "1:1" | "16:9";
 export type QuranFrameStyle70 = "mushaf_gold" | "cinematic_clean" | "glass_card" | "mihrab_arch";
 export type QuranTextAnim70 = "word_glow" | "cinematic_rise" | "sacred_fade";
 export type QuranFontStyle70 = "amiri" | "naskh" | "cairo" | "modern";
-export type QuranWaveStyle70 = "bars" | "silk" | "none";
+export type QuranWaveStyle70 = "bars" | "silk" | "halo" | "none";
 
 export interface QuranBackdrop70 {
-  id: "makkah" | "madinah" | "night" | "fajr" | "mushaf" | "kaaba";
+  id: "makkah" | "madinah" | "night" | "fajr" | "mushaf" | "kaaba" | "rain_night" | "aqsa_gold" | "jannah_emerald" | "ramadan_lantern";
   ar: string;
   en: string;
   c1: string;
@@ -40,6 +40,10 @@ export const QURAN_BACKDROPS_70: QuranBackdrop70[] = [
   { id: "fajr", ar: "🌅 سكينة الفجر", en: "🌅 Fajr Mist", c1: "#110d24", c2: "#2e1a3a", c3: "#5c2d40", accent: "#fbbf24", text: "#fffbeb", isLight: false },
   { id: "mushaf", ar: "📜 مصحف فاخر", en: "📜 Royal Mushaf", c1: "#f8f2e4", c2: "#efe4cc", c3: "#e3d3b1", accent: "#92400e", text: "#1c1917", isLight: true },
   { id: "kaaba", ar: "🕋 أسود ملكي", en: "🕋 Kaaba Luxury", c1: "#040406", c2: "#111115", c3: "#1d1912", accent: "#eab308", text: "#ffffff", isLight: false },
+  { id: "rain_night", ar: "🌧️ مطر السكينة", en: "🌧️ Serene Rain", c1: "#030a14", c2: "#081c2e", c3: "#0c2b3d", accent: "#7dd3fc", text: "#f8fafc", isLight: false },
+  { id: "aqsa_gold", ar: "🕌 قبة الصخرة", en: "🕌 Golden Dome", c1: "#120c05", c2: "#261a0b", c3: "#3d280f", accent: "#fbbf24", text: "#fffbeb", isLight: false },
+  { id: "jannah_emerald", ar: "🌺 جنات عدن", en: "🌺 Jannah Emerald", c1: "#021417", c2: "#062c2b", c3: "#0b463c", accent: "#6ee7b7", text: "#f0fdfa", isLight: false },
+  { id: "ramadan_lantern", ar: "🏮 ليالي رمضان", en: "🏮 Ramadan Night", c1: "#09071c", c2: "#1a133d", c3: "#2b1c4f", accent: "#f5c542", text: "#fffbeb", isLight: false },
 ];
 
 export const QURAN_VIRAL_PRESETS_70: Array<{
@@ -65,6 +69,14 @@ export const QURAN_VIRAL_PRESETS_70: Array<{
   { labelAr: "🌊 يوسف (لا تيأسوا)", mood: "أمل", surah: 12, from: 86, to: 87 },
   { labelAr: "🤍 الزمر (الرحمة)", mood: "توبة", surah: 39, from: 53, to: 55 },
   { labelAr: "🕊️ قريش", mood: "امتنان", surah: 106, from: 1, to: 4 },
+  { labelAr: "🌧️ بر الوالدين (الإسراء)", mood: "بر", surah: 17, from: 23, to: 24 },
+  { labelAr: "✨ ليلة الجمعة (الكهف 1–10)", mood: "نور", surah: 18, from: 1, to: 10 },
+  { labelAr: "💚 لا تحزن إن الله معنا", mood: "يقين", surah: 9, from: 40, to: 40 },
+  { labelAr: "🌌 نور السماوات والأرض", mood: "نور", surah: 24, from: 35, to: 35 },
+  { labelAr: "🤲 دعاء الكرب (يونس)", mood: "فرج", surah: 21, from: 87, to: 88 },
+  { labelAr: "🌿 إن مع العسر يسرا", mood: "أمل", surah: 94, from: 5, to: 8 },
+  { labelAr: "💎 آية السكينة (الفتح)", mood: "سكينة", surah: 48, from: 4, to: 4 },
+  { labelAr: "🕋 ختام آل عمران", mood: "تفكر", surah: 3, from: 190, to: 194 },
 ];
 
 export function getQuranCanvasDims70(
@@ -325,13 +337,72 @@ export function renderQuranCinemaFrame70(opts: RenderQuranCinemaOpts70): void {
       aura.addColorStop(1, "rgba(251, 191, 36, 0)");
       ctx.fillStyle = aura;
       ctx.fillRect(0, 0, w, h);
-    } else if (backdrop.id === "madinah") {
-      // Soft emerald halo behind center ayah
-      const aura = ctx.createRadialGradient(w / 2, h * 0.48, minDim * 0.04, w / 2, h * 0.48, minDim * 0.62);
-      aura.addColorStop(0, "rgba(52, 211, 153, 0.16)");
+    } else if (backdrop.id === "madinah" || backdrop.id === "jannah_emerald") {
+      const aura = ctx.createRadialGradient(w / 2, h * 0.48, minDim * 0.04, w / 2, h * 0.48, minDim * 0.66);
+      aura.addColorStop(0, backdrop.id === "jannah_emerald" ? "rgba(110, 231, 183, 0.22)" : "rgba(52, 211, 153, 0.16)");
       aura.addColorStop(1, "rgba(52, 211, 153, 0)");
       ctx.fillStyle = aura;
       ctx.fillRect(0, 0, w, h);
+    } else if (backdrop.id === "rain_night") {
+      // Living cinematic diagonal raindrops + misty glow
+      ctx.save();
+      const mist = ctx.createRadialGradient(w / 2, h * 0.25, minDim * 0.05, w / 2, h * 0.25, minDim * 0.75);
+      mist.addColorStop(0, "rgba(125, 211, 252, 0.14)");
+      mist.addColorStop(1, "rgba(125, 211, 252, 0)");
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.28)";
+      ctx.lineWidth = Math.max(1.2, 1.6 * scaleK);
+      for (let d = 0; d < 46; d++) {
+        const seedX = ((d * 97.3) % 100) / 100;
+        const speed = 0.55 + (d % 5) * 0.14;
+        const prog = (timeSec * speed + (d * 0.17)) % 1.25;
+        const rx = seedX * w - prog * w * 0.16 + w * 0.08;
+        const ry = prog * h - h * 0.1;
+        const len = (18 + (d % 4) * 9) * scaleK;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - len * 0.18, ry + len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (backdrop.id === "aqsa_gold") {
+      // Celestial golden dome sunrise halo
+      const sun = ctx.createRadialGradient(w / 2, h * 0.22, minDim * 0.03, w / 2, h * 0.22, minDim * 0.72);
+      sun.addColorStop(0, "rgba(251, 191, 36, 0.26)");
+      sun.addColorStop(0.5, "rgba(217, 119, 6, 0.10)");
+      sun.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, w, h);
+    } else if (backdrop.id === "ramadan_lantern") {
+      // Glowing crescent + warm lantern aura
+      ctx.save();
+      const sway = Math.sin(timeSec * 1.1) * minDim * 0.015;
+      const lx = w * 0.5 + sway;
+      const ly = h * 0.14;
+      const lanternAura = ctx.createRadialGradient(lx, ly, minDim * 0.02, lx, ly, minDim * 0.45);
+      lanternAura.addColorStop(0, "rgba(245, 197, 66, 0.30)");
+      lanternAura.addColorStop(1, "rgba(245, 197, 66, 0)");
+      ctx.fillStyle = lanternAura;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    }
+
+    // Floating sacred golden light dust motes across all dark scenes
+    if (!backdrop.isLight) {
+      ctx.save();
+      for (let p = 0; p < 22; p++) {
+        const px = (((p * 61.7 + Math.sin(timeSec * 0.45 + p) * 14) % 100) / 100) * w;
+        const py = ((1 - ((timeSec * (0.03 + (p % 4) * 0.012) + p * 0.13) % 1)) * h);
+        const pr = (1.3 + (p % 3) * 1.0) * scaleK;
+        const alpha = 0.16 + 0.24 * Math.abs(Math.sin(timeSec * 1.6 + p));
+        ctx.fillStyle = accentCol;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // Subtle slowly rotating Rub el Hizb sacred geometry behind ayah
@@ -624,6 +695,20 @@ export function renderQuranCinemaFrame70(opts: RenderQuranCinemaOpts70): void {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  } else if (waveStyle === "halo") {
+    ctx.save();
+    const cx = w / 2;
+    const cy = h * 0.49;
+    const baseR = minDim * (0.31 + pulse * 0.045);
+    for (let ring = 0; ring < 3; ring++) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseR + ring * 16 * scaleK, 0, Math.PI * 2);
+      ctx.strokeStyle = accentCol;
+      ctx.globalAlpha = Math.max(0.05, 0.26 - ring * 0.08 + pulse * 0.1);
+      ctx.lineWidth = (2.4 - ring * 0.5) * scaleK;
+      ctx.stroke();
+    }
+    ctx.restore();
   } else if (waveStyle === "silk") {
     ctx.save();
     const spanW = minDim * 0.62;

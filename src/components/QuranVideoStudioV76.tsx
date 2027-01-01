@@ -827,7 +827,7 @@ export default function QuranVideoStudioV76({ isEn = false }: { isEn?: boolean }
         <div>
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-amber-300 via-yellow-300 to-emerald-400 text-slate-950 text-[10px] font-black">
-              QURAN STUDIO 7.0 CINEMA ✨
+              QURAN STUDIO 8.0 ROYAL MIRACLE ✨
             </span>
             <h2 className="text-sm sm:text-base font-black text-white">
               {isEn ? "Viral Quran Cinema Studio" : "استوديو ريلز القرآن السينمائي (بدون موسيقى)"}
@@ -1289,11 +1289,12 @@ export default function QuranVideoStudioV76({ isEn = false }: { isEn?: boolean }
               <option value="cairo">الخط: القاهرة العصري</option>
               <option value="modern">الخط: تجوّل ناعم</option>
             </select>
-            <div className="grid grid-cols-3 gap-1">
+            <div className="grid grid-cols-4 gap-1">
               {(
                 [
                   ["bars", isEn ? "📊 Bars" : "📊 أعمدة"],
                   ["silk", isEn ? "〰️ Silk" : "〰️ موجة"],
+                  ["halo", isEn ? "✨ Halo" : "✨ هالة"],
                   ["none", isEn ? "✕ Off" : "✕ بدون"],
                 ] as [QuranWaveStyle70, string][]
               ).map(([k, lbl]) => (

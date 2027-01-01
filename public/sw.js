@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-v123-montage-fixed";
+const CACHE_NAME = "wamda-v124-capcut-clean";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

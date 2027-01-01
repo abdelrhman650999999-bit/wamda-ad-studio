@@ -4442,64 +4442,6 @@ ${tags}`;
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic("tap");
-                setShowSpotlightV109(true);
-              }}
-              title={isEn ? "Quick Studio Search (Ctrl+K)" : "البحث السريع في كل الاستوديوهات"}
-              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-amber-200 flex items-center justify-center text-xs wamda-press"
-            >
-              🔍
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic("tap");
-                setShowOnboardingV107(true);
-              }}
-              title={isEn ? "Quick Goal Launcher" : "الدليل السريع: ماذا تريد أن تصنع؟"}
-              className="w-8 h-8 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-300 flex items-center justify-center text-xs wamda-press"
-            >
-              🧭
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic("tap");
-                setCmdOpen(true);
-              }}
-              title={isEn ? "Quick Jump to Studio" : "البحث السريع في الاستوديوهات"}
-              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white/80 hover:text-amber-300 flex items-center justify-center wamda-press"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-4 h-4">
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic("tap");
-                setCloudSheetOpen(true);
-              }}
-              title={isEn ? "Cloud Backup & Sync" : "النسخ الاحتياطي ونقل البيانات"}
-              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-sky-300 flex items-center justify-center wamda-press"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" className="w-4 h-4">
-                <path d="M6.5 19h11a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.7 8.4 4 4 0 0 0 6.5 19Z" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={cycleStudioTheme}
-              title={isEn ? "Appearance & Themes" : "المظهر والألوان"}
-              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-amber-300 flex items-center justify-center wamda-press"
-            >
-              <IconPalette className="w-4 h-4" />
-            </button>
-
             <div className="flex bg-white/[0.06] p-0.5 rounded-full border border-white/10">
               <button
                 type="button"
@@ -4557,101 +4499,36 @@ ${tags}`;
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
         <section className="max-w-xl mx-auto p-4 space-y-4">
-          {/* V102 CLEAN FLAGSHIP PRO LAB SWITCHER (TOP 4 CORE STUDIOS + COLLAPSIBLE MORE TOOLS) */}
-          <div className="p-3 rounded-3xl bg-white/[0.03] border border-white/[0.09] space-y-2.5 shadow-[0_16px_44px_-22px_rgba(0,0,0,0.9)]">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[11px] font-black text-amber-300/90">
-                {isEn ? "⚡ Core Flagship Studios" : "⚡ أقوى 4 استوديوهات أساسية"}
-              </span>
-              <span className="text-[10px] font-bold text-white/45">
-                {isEn ? "Clean Focus Mode" : "واجهة مركّزة وسريعة"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                {
-                  id: "montage",
-                  ar: "المونتاج السينمائي 🎬",
-                  en: "Cinema Montage PRO",
-                  subAr: "قص الصمت • كابشن • فلاتر • MP4 قياسي",
-                  subEn: "Auto-Cut • Karaoke • LUTs • 1080p MP4",
-                  Icon: IconFilm,
-                },
-                {
-                  id: "docssuite",
-                  ar: "عروض ومذكرات 📊",
-                  en: "Docs & Slides",
-                  subAr: "بوربوينت • PDF • امتحانات ذكية",
-                  subEn: "PowerPoint • PDF • Smart Exams",
-                  Icon: IconPresentation,
-                },
-                {
-                  id: "whiteboard",
-                  ar: "أنيميشن بورد ✍️",
-                  en: "Whiteboard",
-                  subAr: "فيديوهات شرح وايت بورد احترافية",
-                  subEn: "Hand-drawn explainer video",
-                  Icon: IconPenBoard,
-                },
-                {
-                  id: "quran",
-                  ar: "القرآن الكريم 🕌",
-                  en: "Quran Cinema",
-                  subAr: "تلاوات وكاروسيل وريلز فخم",
-                  subEn: "Luxury Quran reels & cards",
-                  Icon: IconBookOpen,
-                },
-              ].map((st) => {
-                const active = photoStudioTab === st.id;
-                const IconComp = st.Icon;
-                return (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => setPhotoStudioTab(st.id as typeof photoStudioTab)}
-                    className={`p-3 rounded-2xl text-right flex flex-col gap-1 border transition active:scale-[0.98] ${
-                      active
-                        ? "bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-slate-950 border-amber-300 shadow-lg"
-                        : "bg-white/[0.035] border-white/[0.08] text-white hover:bg-white/[0.07]"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <IconComp className={`w-4 h-4 shrink-0 ${active ? "text-slate-950" : "text-amber-300"}`} />
-                      <span className="text-xs font-black truncate">{isEn ? st.en : st.ar}</span>
-                    </div>
-                    <span className={`text-[10px] leading-snug line-clamp-1 ${active ? "text-slate-900/80 font-bold" : "text-white/55"}`}>
-                      {isEn ? st.subEn : st.subAr}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            {/* WAMDA v122 DIRECT FIVE: 5th Flagship Studio (Screen Narrator) */}
-            <button
-              type="button"
-              onClick={() => setPhotoStudioTab("screennarrator")}
-              className={`w-full p-2.5 px-3.5 rounded-2xl flex items-center justify-between gap-2 border transition active:scale-[0.99] ${
-                photoStudioTab === "screennarrator"
-                  ? "bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 border-amber-300 shadow-lg"
-                  : "bg-white/[0.03] border-white/[0.08] text-white hover:bg-white/[0.07]"
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <IconTvPlay className={`w-4 h-4 shrink-0 ${photoStudioTab === "screennarrator" ? "text-slate-950" : "text-amber-300"}`} />
-                <div className="text-right min-w-0">
-                  <div className="text-xs font-black truncate">
-                    {isEn ? "Screen Narrator Studio 🎙️" : "شرح الشاشة والراوي الذكي 🎙️"}
-                  </div>
-                  <div className={`text-[10px] truncate ${photoStudioTab === "screennarrator" ? "text-slate-900/80 font-bold" : "text-white/55"}`}>
-                    {isEn ? "App & Course Demos • Auto-Zoom • Zero Music" : "شرح التطبيقات والكورسات • زووم تلقائي • بدون موسيقى"}
-                  </div>
-                </div>
-              </div>
-              <span className={`text-[10px] font-black shrink-0 ${photoStudioTab === "screennarrator" ? "text-slate-950" : "text-amber-300"}`}>
-                {isEn ? "Open →" : "افتح ←"}
-              </span>
-            </button>
+          {/* WAMDA v124 CAPCUT-CLEAN: Sleek Single-Row 5-Studio Switcher (85%+ Workspace) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            {[
+              { id: "montage", ar: "المونتاج 🎬", en: "Montage 🎬", Icon: IconFilm },
+              { id: "quran", ar: "القرآن 🕌", en: "Quran 🕌", Icon: IconBookOpen },
+              { id: "whiteboard", ar: "السبورة ✍️", en: "Whiteboard ✍️", Icon: IconPenBoard },
+              { id: "docssuite", ar: "العروض 📊", en: "Docs & Slides 📊", Icon: IconPresentation },
+              { id: "screennarrator", ar: "راوي الشاشة 🎙️", en: "Screen 🎙️", Icon: IconTvPlay },
+            ].map((st) => {
+              const active = photoStudioTab === st.id;
+              const IconComp = st.Icon;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic("tap");
+                    setPhotoStudioTab(st.id as typeof photoStudioTab);
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-black border transition active:scale-95 ${
+                    active
+                      ? "bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 border-amber-300 shadow-lg"
+                      : "bg-white/[0.04] border-white/[0.09] text-white/80 hover:text-white hover:bg-white/[0.08]"
+                  }`}
+                >
+                  <IconComp className={`w-3.5 h-3.5 shrink-0 ${active ? "text-slate-950" : "text-amber-300"}`} />
+                  <span className="whitespace-nowrap">{isEn ? st.en : st.ar}</span>
+                </button>
+              );
+            })}
           </div>
 
 
@@ -5138,7 +5015,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v122 DIRECT FIVE
+                v124 CAPCUT CLEAN
               </span>
             </div>
 
@@ -8132,7 +8009,7 @@ ${tags}`;
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v122 DIRECT FIVE" : "أهلاً بك في ومضة ستوديو v122 DIRECT FIVE"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v124 CAPCUT CLEAN" : "أهلاً بك في ومضة ستوديو v124 CAPCUT CLEAN"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}

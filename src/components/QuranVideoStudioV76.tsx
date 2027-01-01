@@ -1,4 +1,6 @@
 "use client";
+import { remuxFragmentedMp4ToStandard } from "../lib/fmp4ToStandardMp4";
+import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import React, { useEffect, useRef, useState } from "react";
 import { SURAH_LIST_V76 } from "../lib/quranCatalogV76";
 import {
@@ -762,11 +764,20 @@ export default function QuranVideoStudioV76({ isEn = false }: { isEn?: boolean }
         elapsedBefore += clipDur;
       }
 
-      const blob = await new Promise<Blob>((resolve) => {
+      const rawBlob = await new Promise<Blob>((resolve) => {
         recorder.onstop = () => resolve(new Blob(chunks, { type: mime || "video/webm" }));
         if (recorder.state !== "inactive") recorder.stop();
         else resolve(new Blob(chunks, { type: mime || "video/webm" }));
       });
+      let blob = rawBlob;
+      if (mime.toLowerCase().includes("mp4")) {
+        try {
+          const remuxed = await remuxFragmentedMp4ToStandard(rawBlob);
+          blob = await fixMp4DurationForReels(remuxed, Math.max(1, elapsedBefore));
+        } catch {
+          blob = rawBlob;
+        }
+      }
 
       combined.getTracks().forEach((t) => t.stop());
 

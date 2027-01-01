@@ -1,3 +1,5 @@
+import { remuxFragmentedMp4ToStandard } from "./fmp4ToStandardMp4";
+import { fixMp4DurationForReels } from "./mp4Fix";
 // Whiteboard Cinema Director 15.0 — Native MP4/HD Video Exporter
 // Pure Human Voiceover ONLY (ZERO Music, ZERO Synthetic Pen SFX)
 // Includes Screen WakeLock (prevents phone screen lock mid-export) + Full Asset Preloading before Frame 1!
@@ -278,7 +280,16 @@ export async function exportWhiteboardVideoWebm50(
     if (recorder.state !== "inactive") {
       recorder.stop();
     }
-    const blob = await stoppedPromise;
+    const rawBlob = await stoppedPromise;
+    let blob = rawBlob;
+    if (mimeType.toLowerCase().includes("mp4")) {
+      try {
+        const remuxed = await remuxFragmentedMp4ToStandard(rawBlob);
+        blob = await fixMp4DurationForReels(remuxed, Math.max(1, totalMs / 1000));
+      } catch {
+        blob = rawBlob;
+      }
+    }
     if (audioCtx) {
       audioCtx.close().catch(() => {});
     }

@@ -1,3 +1,4 @@
+export const maxDuration = 45;
 // Whiteboard PRO 5.0 — Pack 11 (Phases 51–55)
 // AI Storyboard-to-Whiteboard API Route (Zero Music, Strict Whitelist Sanitization + Smart Fallback)
 

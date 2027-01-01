@@ -1,3 +1,4 @@
+export const maxDuration = 45;
 import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { supabaseAdmin } from "@/lib/supabase";

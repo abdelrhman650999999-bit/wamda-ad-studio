@@ -1,3 +1,4 @@
+export const maxDuration = 45;
 // Whiteboard PRO 5.0 — Pack 12 (Phases 56–60)
 // AI Custom Line-Art Vector Sketch Generator (/api/whiteboard-sketch)
 // Returns clean 0..100 normalized hand-drawn polylines + rich keyword fallback library

@@ -1,3 +1,4 @@
+export const maxDuration = 45;
 import { NextRequest, NextResponse } from "next/server";
 
 async function fetchAsDataUrl(url: string): Promise<string | null> {

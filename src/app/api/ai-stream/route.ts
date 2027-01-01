@@ -1,3 +1,4 @@
+export const maxDuration = 45;
 import { NextRequest } from "next/server";
 import { callGeminiRestJSON } from "../../../lib/geminiKeyPool";
 

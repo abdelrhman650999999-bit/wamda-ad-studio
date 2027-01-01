@@ -4627,7 +4627,7 @@ ${tags}`;
                 );
               })}
             </div>
-            {/* WAMDA v120 CLEAN FIVE: 5th Flagship Studio (Screen Narrator) */}
+            {/* WAMDA v121 ULTRA CLEAN: 5th Flagship Studio (Screen Narrator) */}
             <button
               type="button"
               onClick={() => setPhotoStudioTab("screennarrator")}
@@ -4654,23 +4654,7 @@ ${tags}`;
             </button>
           </div>
 
-          <ProLabCommandBarV101 activeTab={photoStudioTab} isEn={isEn} />
 
-          {!focusMode && (
-            <QuickStartHubV58
-              isEn={isEn}
-              isPro={isPro}
-              activeTab={photoStudioTab}
-              onSelectPath={(t) => setPhotoStudioTab(t)}
-              onOpenPricing={() => setTab("pricing")}
-            />
-          )}
-
-          {photoStudioTab === "productad" && (
-            <StudioErrorBoundary>
-              <ProductAdReelStudio isEn={isEn} adLang={adLang} />
-            </StudioErrorBoundary>
-          )}
 
           {photoStudioTab === "screennarrator" && (
             <StudioErrorBoundary>
@@ -4687,15 +4671,6 @@ ${tags}`;
             </StudioErrorBoundary>
           )}
 
-          {photoStudioTab === "autopilot" && (
-            <StudioErrorBoundary>
-              <AutoPilotEpisodeStudio
-                isEn={isEn}
-                onOpenWhiteboard={() => setPhotoStudioTab("whiteboard")}
-                onOpenMotion={() => setPhotoStudioTab("scriptmotion")}
-              />
-            </StudioErrorBoundary>
-          )}
 
           {photoStudioTab === "whiteboard" && (
             <StudioErrorBoundary>
@@ -4703,57 +4678,9 @@ ${tags}`;
             </StudioErrorBoundary>
           )}
 
-          {photoStudioTab === "videocover" && (
-            <StudioErrorBoundary>
-              <VideoCoverTitleStudio isEn={isEn} adLang={adLang} dialect={dialect} />
-            </StudioErrorBoundary>
-          )}
 
-          {photoStudioTab === "scriptmotion" && (
-            <StudioErrorBoundary>
-              {useClassicMotionV88 ? (
-                <div className="space-y-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setUseClassicMotionV88(false)}
-                    className="rounded-xl bg-amber-400 text-slate-950 font-black text-xs px-3.5 py-2 shadow"
-                  >
-                    ✨ {isEn ? "Back to NEW V88 AI Cinema Studio" : "العودة لاستوديو الأنيميشن AI الجديد V88"}
-                  </button>
-                  <ScriptToMotionStudio isEn={isEn} adLang={adLang} />
-                </div>
-              ) : (
-                <CinemaAnimStudioV88
-                  isEn={isEn}
-                  adLang={adLang}
-                  onSwitchClassic={() => setUseClassicMotionV88(true)}
-                />
-              )}
-            </StudioErrorBoundary>
-          )}
 
-          {photoStudioTab === "longvideo" && (
-            <StudioErrorBoundary>
-              <LongFormVideoStudio
-                isEn={isEn}
-                adLang={adLang}
-                dialect={dialect}
-                defaultTopic={productName}
-              />
-            </StudioErrorBoundary>
-          )}
 
-          {photoStudioTab === "titan" && (
-            <StudioErrorBoundary>
-              <TitanPowerSuite
-                isEn={isEn}
-                adLang={adLang}
-                dialect={dialect}
-                defaultTopic={productName}
-                defaultOffer={offer}
-              />
-            </StudioErrorBoundary>
-          )}
 
           {photoStudioTab === "montage" && (
             <StudioErrorBoundary>
@@ -4767,31 +4694,7 @@ ${tags}`;
             </StudioErrorBoundary>
           )}
 
-          {photoStudioTab === "motion" && (
-            <StudioErrorBoundary>
-              <MotionGraphicsStudio
-                isEn={isEn}
-                adLang={adLang}
-                dialect={dialect}
-                defaultTopic={productName}
-                defaultOffer={offer}
-                defaultBrandLogo={brandLogo}
-              />
-            </StudioErrorBoundary>
-          )}
 
-          {photoStudioTab === "portrait" && (
-            <StudioErrorBoundary>
-              <LuxuryPortraitStudio
-                isEn={isEn}
-                adLang={adLang}
-                onSendToPresenter={(dataUrl) => {
-                  setPresenterUrl(dataUrl);
-                  setPresenterKind("image");
-                }}
-              />
-            </StudioErrorBoundary>
-          )}
 
           {photoStudioTab === "product" && (
           <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3.5">
@@ -5224,26 +5127,6 @@ ${tags}`;
       )}
 
       {/* TAB 1: MAIN AD STUDIO */}
-      <WamdaPowerBar40
-        isEn={isEn}
-        activeTab={tab}
-        onSwitchTab={(nextTab) => setTab(nextTab as typeof tab)}
-        onToast={(msg) => flashUiToast(msg)}
-      />
-
-      <WamdaSessionRecovery40
-        isEn={isEn}
-        productName={productName}
-        offer={offer}
-        productLink={productLink}
-        activeTab={tab}
-        onRestore={(snap) => {
-          setProductName(snap.productName);
-          if (snap.offer) setOffer(snap.offer);
-          if (snap.productLink) setProductLink(snap.productLink);
-          flashUiToast(isEn ? "Session restored!" : "تمت استعادة آخر جلسة بنجاح ⚡");
-        }}
-      />
 
       {tab === "studio" && (
         <section className="max-w-xl mx-auto p-4 space-y-4">
@@ -5255,7 +5138,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v120 CLEAN FIVE
+                v121 ULTRA CLEAN
               </span>
             </div>
 
@@ -5517,7 +5400,7 @@ ${tags}`;
           {/* V15 VIRAL GROWTH & TRUST BAR */}
           <div className="rounded-2xl wamda-royal-bar px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div className="text-[11px] leading-snug">
-              <p className="font-extrabold text-amber-200">✦ 14 استوديو ذكاء اصطناعي — مونتاج سينمائي + قرآن + سبورة + قبل/بعد</p>
+              <p className="font-extrabold text-amber-200">✦ 5 استوديوهات كبرى — مونتاج سينمائي + قرآن + سبورة + عروض + راوي الشاشة</p>
               <p className="text-[10px] text-white/60">فيديو بدون موسيقى • مذيع بشري • صفحة هبوط • كاروسيل</p>
             </div>
             {!isPro && (
@@ -8249,7 +8132,7 @@ ${tags}`;
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v120 CLEAN FIVE" : "أهلاً بك في ومضة ستوديو v120 CLEAN FIVE"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v121 ULTRA CLEAN" : "أهلاً بك في ومضة ستوديو v121 ULTRA CLEAN"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}

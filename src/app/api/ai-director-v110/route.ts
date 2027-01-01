@@ -151,7 +151,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    topic = String(body.topic || "").trim().slice(0, 260);
+    topic = String(body.topic || body.prompt || body.idea || "").trim().slice(0, 260);
     const rawVibe = String(body.vibe || "luxury");
     vibe = (["luxury", "dawah", "edu", "viral"].includes(rawVibe) ? rawVibe : "luxury") as VibeKey;
     isEn = Boolean(body.isEn);

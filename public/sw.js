@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-v112-apex-commerce";
+const CACHE_NAME = "wamda-v113-capcut-killer";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

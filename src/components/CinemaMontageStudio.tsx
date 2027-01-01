@@ -295,6 +295,79 @@ export default function CinemaMontageStudio({
     reader.readAsDataURL(file);
   };
 
+  // === WAMDA v113 CAPCUT-KILLER NLE PRO (Visual Filmstrip + 1-Tap Viral Hooks + Quick Color + Speed Pills) ===
+  const [showHookBarV113, setShowHookBarV113] = useState(false);
+  const [showQuickColorV113, setShowQuickColorV113] = useState(false);
+
+  const VIRAL_HOOKS_V113 = isEn
+    ? [
+        "🔥 Stop Scrolling — Watch This!",
+        "⚡ The 3-Second Secret Nobody Tells You",
+        "💎 Pure Luxury Crafted to Perfection",
+        "🚀 3 Mistakes Costing You Results",
+        "📌 Save This Before It Disappears!",
+        "✨ Limited Offer — Don't Miss Out",
+      ]
+    : [
+        "🔥 توقّف ثانية — شوف اللي جاي ده!",
+        "⚡ السر اللي 99% مش واخدين بالهم منه",
+        "💎 فخامة استثنائية من أول نظرة",
+        "🚀 3 أخطاء بتضيع مجهودك كل يوم",
+        "📌 احفظ الفيديو ده قبل ما يضيع منك!",
+        "✨ عرض حصري لفترة محدودة جداً",
+      ];
+
+  const handleApplyViralHookV113 = (hookText: string) => {
+    setIntroHookTitle(hookText);
+    setRatio("9:16");
+    setShowRetentionBar(true);
+    setSfxEnabled(false);
+    if (clips.length > 0) {
+      setClips((prev) =>
+        prev.map((c, i) => (i === 0 ? { ...c, cameraMotion: "zoomPunch" } : c))
+      );
+      setCaptions((prev) => {
+        const filtered = prev.filter((cap) => cap.startSec >= 2.8);
+        return [
+          {
+            id: `hook_v113_${Date.now()}`,
+            startSec: 0.08,
+            endSec: Math.min(2.75, Math.max(1.5, getClipEffectiveDuration(clips[0]))),
+            text: hookText,
+            style: "hormozi",
+            anim: "bouncePop",
+            posY: "center",
+            scale: 1.12,
+          },
+          ...filtered,
+        ];
+      });
+    }
+    setShowHookBarV113(false);
+    setStatusMsg(
+      isEn
+        ? `🔥 3-Second Viral Hook injected: "${hookText}"`
+        : `🔥 تم حقن هوك أول 3 ثواني بنجاح: «${hookText}»`
+    );
+  };
+
+  const handleSetActiveClipSpeedV113 = (spd: number) => {
+    if (!clips[activeClipIdx]) return;
+    setClips((prev) =>
+      prev.map((c, i) => (i === activeClipIdx ? { ...c, speed: spd } : c))
+    );
+    setStatusMsg(
+      isEn ? `⚡ Clip ${activeClipIdx + 1} speed set to ${spd}x` : `⚡ سرعة اللقطة ${activeClipIdx + 1} أصبحت ${spd}x`
+    );
+  };
+
+  const handleToggleActiveClipMuteV113 = () => {
+    if (!clips[activeClipIdx]) return;
+    setClips((prev) =>
+      prev.map((c, i) => (i === activeClipIdx ? { ...c, muted: !c.muted } : c))
+    );
+  };
+
   useEffect(() => {
     try {
       const savedSig = localStorage.getItem("wamda_v111_brand_sig");
@@ -3805,6 +3878,272 @@ export default function CinemaMontageStudio({
               }}
               className="w-full accent-amber-400"
             />
+
+            {/* WAMDA v113 CAPCUT-KILLER INTERACTIVE VISUAL FILMSTRIP TIMELINE */}
+            <div className="rounded-2xl bg-black/55 border border-white/10 p-2 space-y-2">
+              <div className="relative flex items-stretch gap-1 h-12 overflow-hidden rounded-xl bg-black/60 p-1">
+                {clips.map((cl, idx) => {
+                  const dur = getClipEffectiveDuration(cl);
+                  const pct = totalDuration > 0 ? Math.max(12, (dur / totalDuration) * 100) : 100 / Math.max(1, clips.length);
+                  const startOffset = clips.slice(0, idx).reduce((acc, item) => acc + getClipEffectiveDuration(item), 0);
+                  const isActive = idx === activeClipIdx;
+                  return (
+                    <button
+                      key={cl.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveClipIdx(idx);
+                        playheadRef.current = startOffset + 0.05;
+                        setPlayheadSec(startOffset + 0.05);
+                      }}
+                      style={{ flexBasis: `${pct}%` }}
+                      className={`relative min-w-[44px] h-full rounded-lg overflow-hidden border transition text-right ${
+                        isActive
+                          ? "border-amber-300 ring-1 ring-amber-400/70"
+                          : "border-white/15 opacity-75 hover:opacity-100"
+                      }`}
+                    >
+                      {cl.thumbUrl && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={cl.thumbUrl}
+                          alt={cl.name}
+                          className="w-full h-full object-cover opacity-70"
+                        />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                      <span className="absolute bottom-0.5 right-1 text-[9px] font-black text-white drop-shadow">
+                        {dur.toFixed(1)}s{cl.speed !== 1 ? ` • ${cl.speed}x` : ""}
+                      </span>
+                      <span className="absolute top-0.5 left-1 text-[8px] font-black px-1 rounded bg-black/65 text-amber-300">
+                        #{idx + 1}
+                      </span>
+                    </button>
+                  );
+                })}
+                {/* Live Glowing Gold Playhead Needle */}
+                {totalDuration > 0 && (
+                  <div
+                    className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-amber-300 shadow-[0_0_10px_#fbbf24] z-10"
+                    style={{
+                      left: `${Math.min(99, Math.max(1, (playheadSec / totalDuration) * 100))}%`,
+                    }}
+                  />
+                )}
+              </div>
+
+              {/* 1-Tap CapCut Pro NLE Speed & Action Strip */}
+              <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                <div className="flex items-center gap-1 flex-wrap">
+                  <span className="text-[9.5px] font-black text-white/55 px-1">
+                    {isEn ? "Speed:" : "السرعة:"}
+                  </span>
+                  {[0.75, 1, 1.25, 1.5, 2].map((spd) => (
+                    <button
+                      key={spd}
+                      type="button"
+                      onClick={() => handleSetActiveClipSpeedV113(spd)}
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-black border transition ${
+                        (clips[activeClipIdx]?.speed ?? 1) === spd
+                          ? "bg-amber-400 text-slate-950 border-amber-300"
+                          : "bg-white/[0.04] text-white/75 border-white/10 hover:text-white"
+                      }`}
+                    >
+                      {spd}x
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setShowHookBarV113((v) => !v)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black border transition ${
+                      showHookBarV113
+                        ? "bg-amber-400 text-slate-950 border-amber-300"
+                        : "bg-amber-400/15 text-amber-200 border-amber-400/35"
+                    }`}
+                  >
+                    🔥 {isEn ? "3s Hook" : "هوك 3ث"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFreezeFrameV96}
+                    className="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-cyan-200 text-[10px] font-black"
+                  >
+                    ❄️ {isEn ? "Freeze" : "تثبيت"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCinemaBars((b) => !b)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                      cinemaBars
+                        ? "bg-amber-400/25 border-amber-300 text-amber-200"
+                        : "bg-white/[0.06] border-white/15 text-white/75"
+                    }`}
+                  >
+                    🎬 {isEn ? "Bars" : "سينما"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickColorV113((v) => !v)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                      showQuickColorV113
+                        ? "bg-emerald-500/25 border-emerald-400 text-emerald-200"
+                        : "bg-white/[0.06] border-white/15 text-white/75"
+                    }`}
+                  >
+                    🎨 {isEn ? "Color" : "ألوان"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleActiveClipMuteV113}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                      clips[activeClipIdx]?.muted
+                        ? "bg-rose-500/25 border-rose-400 text-rose-200"
+                        : "bg-white/[0.06] border-white/15 text-white/75"
+                    }`}
+                  >
+                    {clips[activeClipIdx]?.muted ? "🔇" : "🔊"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleUndo}
+                    disabled={undoStack.length === 0}
+                    className="px-2 py-1 rounded-lg bg-white/[0.06] border border-white/15 text-white/80 text-[10px] font-black disabled:opacity-30"
+                    title={isEn ? "Undo" : "تراجع"}
+                  >
+                    ↩️
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRedo}
+                    disabled={redoStack.length === 0}
+                    className="px-2 py-1 rounded-lg bg-white/[0.06] border border-white/15 text-white/80 text-[10px] font-black disabled:opacity-30"
+                    title={isEn ? "Redo" : "إعادة"}
+                  >
+                    ↪️
+                  </button>
+                </div>
+              </div>
+
+              {/* 1-Tap 3-Second Viral Hook Drawer */}
+              {showHookBarV113 && (
+                <div className="pt-1 border-t border-white/10 space-y-1.5">
+                  <div className="text-[10px] font-black text-amber-300">
+                    {isEn ? "🔥 Tap any hook to inject into the first 3 seconds:" : "🔥 اضغط على أي هوك لحقنه تلقائياً في أول 3 ثواني:"}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {VIRAL_HOOKS_V113.map((hk, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => handleApplyViralHookV113(hk)}
+                        className="text-right px-2.5 py-1.5 rounded-xl bg-amber-400/10 hover:bg-amber-400/25 border border-amber-400/30 text-[11px] font-bold text-amber-100 transition"
+                      >
+                        {hk}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Live Pro Color Grading Quick Sliders */}
+              {showQuickColorV113 && (
+                <div className="pt-1.5 border-t border-white/10 space-y-2">
+                  <div className="grid grid-cols-3 gap-2">
+                    <label className="space-y-0.5">
+                      <span className="text-[9.5px] font-bold text-white/75 block">
+                        ☀️ {isEn ? "Bright" : "سطوع"} ({brightness}%)
+                      </span>
+                      <input
+                        type="range"
+                        min={75}
+                        max={130}
+                        value={brightness}
+                        onChange={(e) => setBrightness(Number(e.target.value))}
+                        className="w-full accent-amber-400"
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span className="text-[9.5px] font-bold text-white/75 block">
+                        ◐ {isEn ? "Contrast" : "تباين"} ({contrast}%)
+                      </span>
+                      <input
+                        type="range"
+                        min={85}
+                        max={140}
+                        value={contrast}
+                        onChange={(e) => setContrast(Number(e.target.value))}
+                        className="w-full accent-amber-400"
+                      />
+                    </label>
+                    <label className="space-y-0.5">
+                      <span className="text-[9.5px] font-bold text-white/75 block">
+                        🌈 {isEn ? "Color" : "تشبع"} ({saturation}%)
+                      </span>
+                      <input
+                        type="range"
+                        min={60}
+                        max={150}
+                        value={saturation}
+                        onChange={(e) => setSaturation(Number(e.target.value))}
+                        className="w-full accent-amber-400"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setV69Lut("warmGolden");
+                        setBrightness(104);
+                        setContrast(114);
+                        setSaturation(118);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-black"
+                    >
+                      ✨ {isEn ? "Royal Gold" : "ذهبي ملكي"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setV69Lut("tealOrange");
+                        setBrightness(100);
+                        setContrast(118);
+                        setSaturation(115);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-black"
+                    >
+                      🎬 {isEn ? "Cinema" : "نتفليكس"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setV69Lut("emeraldQuran");
+                        setBrightness(102);
+                        setContrast(110);
+                        setSaturation(108);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-black"
+                    >
+                      🕌 {isEn ? "Emerald" : "زمردي هادئ"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setV69Lut("natural");
+                        setBrightness(100);
+                        setContrast(104);
+                        setSaturation(108);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-white/80 text-[10px] font-bold"
+                    >
+                      🔄 {isEn ? "Reset" : "إعادة ضبط"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
               <button

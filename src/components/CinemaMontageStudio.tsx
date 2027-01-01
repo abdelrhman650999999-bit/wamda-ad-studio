@@ -425,27 +425,6 @@ export default function CinemaMontageStudio({
   };
 
   // === WAMDA v117 PORTABLE PROJECT SYNC (.wamda.json) + NATIVE ANDROID SHARE ===
-  // WAMDA V119 IMPERIAL: 1-Tap Royal Cinema Master Look (2027)
-  const handleApplyImperialLookV119 = () => {
-    setV69Lut("warmGolden");
-    setShowGoldWaveformV112(true);
-    setNleV114((prev) => ({
-      ...prev,
-      vignette: 32,
-      filmGrain: 12,
-      temperature: 14,
-      keyframeEnabled: true,
-      kfStartScale: 1.0,
-      kfEndScale: 1.14,
-      mask: prev.mask === "none" ? "filmFrame" : prev.mask,
-    }));
-    setStatusMsg(
-      isEn
-        ? "👑 Imperial Royal Cinema Look 2027 applied (Warm Gold LUT + Ken Burns Pro + Gold Waveform + 35mm Grain)!"
-        : "👑 تم تفعيل «الفخامة الملكية 2027» بضغطة واحدة (ألوان ذهبية + حركة Ken Burns Pro + موجة صوتية ذهبية + عمق سينمائي)!"
-    );
-  };
-
   const handleExportProjectFileV117 = () => {
     try {
       const payload = {
@@ -3544,13 +3523,6 @@ export default function CinemaMontageStudio({
                   <span className="text-xs font-black text-white">
                     {isEn ? "Live Viral Readiness Meter" : "مقياس الجاهزية الفيروسية الحي"}
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleApplyImperialLookV119}
-                    className="px-2 py-0.5 rounded-lg bg-gradient-to-r from-amber-400/25 to-yellow-300/25 hover:from-amber-400/40 hover:to-yellow-300/40 border border-amber-300/60 text-amber-100 text-[9.5px] font-black transition active:scale-95"
-                  >
-                    👑 {isEn ? "Royal 2027 Look" : "فخامة ملكية 2027"}
-                  </button>
                   <span className="text-[9.5px] font-bold text-emerald-300/90">
                     {isEn ? "💾 Auto-saved" : "💾 محفوظ تلقائياً"}
                   </span>

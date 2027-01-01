@@ -4627,7 +4627,7 @@ ${tags}`;
                 );
               })}
             </div>
-            {/* WAMDA v118 BIG FIVE: 5th Flagship Studio (Screen Narrator) */}
+            {/* WAMDA v120 CLEAN FIVE: 5th Flagship Studio (Screen Narrator) */}
             <button
               type="button"
               onClick={() => setPhotoStudioTab("screennarrator")}
@@ -5255,7 +5255,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v118 BIG FIVE
+                v120 CLEAN FIVE
               </span>
             </div>
 
@@ -5429,6 +5429,8 @@ ${tags}`;
                   en: "Docs & Slides",
                   subAr: "بوربوينت وPDF وامتحانات ذكية",
                   subEn: "PowerPoint, PDF & smart exams",
+                  Icon: IconPresentation,
+                  tint: "text-amber-300",
                 },
                 {
                   id: "screennarrator" as const,
@@ -8247,7 +8249,7 @@ ${tags}`;
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v118 BIG FIVE" : "أهلاً بك في ومضة ستوديو v118 BIG FIVE"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v120 CLEAN FIVE" : "أهلاً بك في ومضة ستوديو v120 CLEAN FIVE"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}
@@ -8290,11 +8292,12 @@ ${tags}`;
                 },
                 {
                   id: "docssuite" as const,
-                  icon: "📊",
+                  emoji: "📊",
                   ar: "عروض وبوربوينت",
                   en: "Docs & Slides",
                   subAr: "بوربوينت وPDF وامتحانات",
                   subEn: "PowerPoint, PDF & exams",
+                  featured: false,
                 },
               ].map((opt) => (
                 <button

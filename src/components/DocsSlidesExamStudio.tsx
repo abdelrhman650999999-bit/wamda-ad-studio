@@ -3,12 +3,6 @@ import DocsSlidesPro30 from "./DocsSlidesPro30";
 import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import React, { useState, useRef, useEffect } from "react";
 import {
-  DOCS_BLUEPRINTS_V119,
-  buildImperialPublishPackV119,
-  shareMediaNativeV119,
-  startArabicVoiceDictationV119,
-} from "../lib/imperialFiveV119";
-import {
   DeckData,
   DeckThemeKey,
   DECK_THEMES,
@@ -196,8 +190,6 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
-  const [dictatingTopicV119, setDictatingTopicV119] = useState(false);
-  const stopDocDictRefV119 = useRef<(() => void) | null>(null);
   const [megaBookText, setMegaBookText] = useState("");
   const [megaBookMeta, setMegaBookMeta] = useState("");
   const [fromPage, setFromPage] = useState<string>("");
@@ -793,56 +785,6 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
       if (answers[i] === examData.questions[i].correctIndex) examScore++;
     }
   }
-  // WAMDA V119 IMPERIAL: Voice Topic Dictation + Viral Deck/Lesson Publish Pack
-  const handleToggleDocVoiceV119 = () => {
-    if (dictatingTopicV119 && stopDocDictRefV119.current) {
-      stopDocDictRefV119.current();
-      stopDocDictRefV119.current = null;
-      setDictatingTopicV119(false);
-      return;
-    }
-    setDictatingTopicV119(true);
-    const stop = startArabicVoiceDictationV119({
-      lang: isEn ? "en-US" : "ar-EG",
-      onTranscript: (txt) => {
-        setTopic((prev) => (prev ? `${prev} ${txt}` : txt));
-        setStatusMsg(isEn ? "🎤 Voice topic captured!" : "🎤 تم التقاط موضوع العرض/المذكرة بصوتك!");
-      },
-      onEnd: () => {
-        setDictatingTopicV119(false);
-        stopDocDictRefV119.current = null;
-      },
-      onError: (msg) => {
-        setDictatingTopicV119(false);
-        setErrorMsg(msg);
-      },
-    });
-    stopDocDictRefV119.current = stop;
-    if (!stop) setDictatingTopicV119(false);
-  };
-
-  const handleShareDocPackV119 = async () => {
-    const pack = buildImperialPublishPackV119({
-      studio: "docssuite",
-      topic: topic || "عرض تقديمي ومذكرة مراجعة ذكية",
-      brand: brandName || "ومضة ستوديو PRO",
-      isEn,
-    });
-    const res = await shareMediaNativeV119({
-      title: pack.titles[0],
-      text: pack.fullCopyText,
-    });
-    setStatusMsg(
-      res === "shared"
-        ? isEn
-          ? "📤 Shared Presentation Publish Pack!"
-          : "📤 تم فتح المشاركة الفورية لحزمة النشر!"
-        : isEn
-        ? "📋 Copied Viral Presentation Pack!"
-        : "📋 تم نسخ حزمة النشر الاحترافية (العناوين + الوصف + 12 هاشتاج)!"
-    );
-  };
-
   const examPct = examTotal > 0 ? Math.round((examScore / examTotal) * 100) : 0;
 
   return (
@@ -860,57 +802,6 @@ export default function DocsSlidesExamStudio({ isEn, adLang }: Props) {
               ? "Design real .pptx decks, printable A4 PDFs, HD infographics, and auto-graded exams"
               : "صمّم عروض بوربوينت (.pptx) حقيقية، ملفات PDF فاخرة، إنفوجرافيك HD، وامتحانات بتصحيح تلقائي وشهادة"}
           </p>
-        </div>
-
-        {/* WAMDA V119 IMPERIAL: 6 Academic & Business Blueprints + Voice Mic + Share Pack */}
-        <div className="rounded-2xl bg-gradient-to-r from-indigo-500/15 via-amber-500/10 to-emerald-500/10 border border-amber-400/30 p-2.5 space-y-2">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-[11px] font-black text-amber-200">
-              👑 {isEn ? "Imperial Instant Blueprints (Android-Standard MP4 Ready)" : "قوالب إمبراطورية فورية (بوربوينت + PDF + فيديو MP4)"}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleToggleDocVoiceV119}
-                className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black border transition ${
-                  dictatingTopicV119
-                    ? "bg-rose-500/30 border-rose-400 text-rose-100 animate-pulse"
-                    : "bg-amber-400/15 border-amber-300/40 text-amber-200 hover:bg-amber-400/25"
-                }`}
-              >
-                {dictatingTopicV119 ? "⏹️ إيقاف" : "🎤 املِ الموضوع بصوتك"}
-              </button>
-              <button
-                type="button"
-                onClick={handleShareDocPackV119}
-                className="px-2.5 py-1 rounded-lg text-[10.5px] font-black bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30 transition"
-              >
-                📤 {isEn ? "Share Pack" : "حزمة النشر"}
-              </button>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-            {DOCS_BLUEPRINTS_V119.map((bp) => (
-              <button
-                key={bp.id}
-                type="button"
-                onClick={() => {
-                  setTopic(bp.prompt);
-                  setErrorMsg("");
-                  setStatusMsg(`👑 تم تحميل قالب: ${bp.labelAr}`);
-                }}
-                className="text-right rounded-xl px-2.5 py-2 bg-black/45 hover:bg-amber-400/15 border border-white/10 hover:border-amber-300/50 transition active:scale-95"
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs">{bp.icon}</span>
-                  <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-white/10 text-amber-200">{bp.tag}</span>
-                </div>
-                <div className="text-[11px] font-black text-white truncate mt-1">
-                  {isEn ? bp.labelEn : bp.labelAr}
-                </div>
-              </button>
-            ))}
-          </div>
         </div>
 
         <DocsSlidesPro30

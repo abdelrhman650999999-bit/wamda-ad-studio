@@ -285,7 +285,7 @@ export async function exportWhiteboardVideoWebm50(
     if (mimeType.toLowerCase().includes("mp4")) {
       try {
         const remuxed = await remuxFragmentedMp4ToStandard(rawBlob);
-        blob = await fixMp4DurationForReels(remuxed, Math.max(1, totalMs / 1000));
+        blob = remuxed ? remuxed : await fixMp4DurationForReels(rawBlob, Math.max(1, totalMs / 1000));
       } catch {
         blob = rawBlob;
       }

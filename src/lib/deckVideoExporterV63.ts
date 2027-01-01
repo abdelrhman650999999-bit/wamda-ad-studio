@@ -496,7 +496,7 @@ export async function exportDeckToNarratedMp4V63(opts: {
         }
       }
     }
-    return { blob: finalBlob, ext: finalExt };
+    return { blob: finalBlob, durationSec: totalDurSec };
   } finally {
     stopKeepAlive();
     try {

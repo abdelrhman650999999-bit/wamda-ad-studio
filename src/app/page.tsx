@@ -280,6 +280,31 @@ export default function Home() {
   const [focusMode, setFocusMode] = useState(true);
   const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "screennarrator" | "whiteboard" | "videocover" | "scriptmotion" | "productad" | "docssuite" | "quran" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("montage");
   const [showBrandToolsV106, setShowBrandToolsV106] = useState(false);
+  const [showOnboardingV107, setShowOnboardingV107] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (typeof window !== "undefined" && !localStorage.getItem("wamda_v107_onboarded")) {
+        setShowOnboardingV107(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const finishOnboardingV107 = (targetStudio?: "montage" | "quran" | "whiteboard" | "productad") => {
+    try {
+      localStorage.setItem("wamda_v107_onboarded", "1");
+    } catch {
+      // ignore
+    }
+    setShowOnboardingV107(false);
+    if (targetStudio) {
+      triggerHaptic("tap");
+      setPhotoStudioTab(targetStudio);
+      setTab("photoshoot");
+    }
+  };
   const [showMoreStudios, setShowMoreStudios] = useState(false);
   const [useClassicMotionV88, setUseClassicMotionV88] = useState(false);
   const [socialProofPopups, setSocialProofPopups] = useState(true);
@@ -4353,6 +4378,17 @@ ${tags}`;
               type="button"
               onClick={() => {
                 triggerHaptic("tap");
+                setShowOnboardingV107(true);
+              }}
+              title={isEn ? "Quick Goal Launcher" : "الدليل السريع: ماذا تريد أن تصنع؟"}
+              className="w-8 h-8 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-300 flex items-center justify-center text-xs wamda-press"
+            >
+              🧭
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("tap");
                 setCmdOpen(true);
               }}
               title={isEn ? "Quick Jump to Studio" : "البحث السريع في الاستوديوهات"}
@@ -7927,6 +7963,91 @@ ${tags}`;
             </div>
           )}
         </section>
+      )}
+
+      {/* WAMDA v107 SMART 10-SECOND ONBOARDING LAUNCHER */}
+      {showOnboardingV107 && (
+        <div className="fixed inset-0 z-50 wamda-onboard-backdrop flex items-center justify-center p-4">
+          <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
+            <div className="text-center space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
+                <span>✨ {isEn ? "Welcome to Wamda Studio v107" : "أهلاً بك في ومضة ستوديو v107"}</span>
+              </span>
+              <h2 className="text-xl font-black wamda-gold-text">
+                {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}
+              </h2>
+              <p className="text-xs text-white/65">
+                {isEn
+                  ? "Pick your goal — jump straight into the studio in 1 tap (Zero Music • 1080p MP4)"
+                  : "اختار هدفك وهندخّلك مباشرة على الاستوديو المناسب في ثانية (بدون موسيقى • MP4 قياسي)"}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                {
+                  id: "montage" as const,
+                  emoji: "🎬",
+                  ar: "مونتاج فيديو ريلز",
+                  en: "Cinema Montage",
+                  subAr: "قص صمت + كابشن + قبل/بعد",
+                  subEn: "Auto-Cut + Captions + B/A",
+                  featured: true,
+                },
+                {
+                  id: "quran" as const,
+                  emoji: "🕌",
+                  ar: "ريلز قرآن كريم",
+                  en: "Quran Cinema 8.0",
+                  subAr: "كارايوكي ذهبي وتلاوات",
+                  subEn: "Gold word-glow reels",
+                  featured: false,
+                },
+                {
+                  id: "whiteboard" as const,
+                  emoji: "✍️",
+                  ar: "فيديو سبورة بيضاء",
+                  en: "Whiteboard Video",
+                  subAr: "رسم حي باليد + صوت بشري",
+                  subEn: "Hand-drawn explainer",
+                  featured: false,
+                },
+                {
+                  id: "productad" as const,
+                  emoji: "🔥",
+                  ar: "إعلان لمنتجي",
+                  en: "Product Ad Reel",
+                  subAr: "من صورة منتج لإعلان فيرال",
+                  subEn: "Photo to viral ad reel",
+                  featured: false,
+                },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => finishOnboardingV107(opt.id)}
+                  className={`p-3.5 rounded-2xl text-right flex flex-col gap-1 transition active:scale-95 ${
+                    opt.featured ? "wamda-portal-featured" : "wamda-portal-card"
+                  }`}
+                >
+                  <span className="text-2xl">{opt.emoji}</span>
+                  <span className="text-xs font-black text-white">{isEn ? opt.en : opt.ar}</span>
+                  <span className="text-[10px] text-white/60 leading-snug">
+                    {isEn ? opt.subEn : opt.subAr}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => finishOnboardingV107()}
+              className="w-full py-2.5 rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-black text-white/75 transition"
+            >
+              {isEn ? "Skip to Full Studio →" : "تخطي ودخول الاستوديو الكامل ←"}
+            </button>
+          </div>
+        </div>
       )}
 
       {/* WAMDA 3.0 FLOATING NATIVE GLASS DOCK */}

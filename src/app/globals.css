@@ -328,3 +328,14 @@ html.wamda-lite-mode *::after {
 .wamda-portal-card:active {
   transform: scale(0.968);
 }
+
+/* === WAMDA v107 MOBILE 60FPS SPEED BOOST === */
+.wamda-lazy-section {
+  content-visibility: auto;
+  contain-intrinsic-size: 420px;
+}
+.wamda-onboard-backdrop {
+  background: radial-gradient(circle at 50% 20%, rgba(245, 197, 66, 0.16), rgba(4, 6, 12, 0.94) 68%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}

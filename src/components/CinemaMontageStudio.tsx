@@ -618,6 +618,122 @@ export default function CinemaMontageStudio({
     setStatusMsg(isEn ? "↪️ Redone!" : "↪️ تم إعادة الخطوة بنجاح");
   };
 
+  // V107: 1-Tap Before/After Split-Screen Viral Showcase Reel Exporter (Android-Standard MP4, Zero Music)
+  const handleExportBeforeAfterReelV107 = async () => {
+    if (clips.length === 0 || exporting) return;
+    setExporting(true);
+    setExportProgress(2);
+    setStatusMsg(
+      isEn
+        ? "⚡ Rendering 5s Before/After Viral Split Reel (MP4)..."
+        : "⚡ جاري صناعة فيديو (قبل / بعد) الفيرال بجودة عالية (MP4 قياسي)..."
+    );
+    try {
+      const W = 720;
+      const H = 1280;
+      const outCanvas = document.createElement("canvas");
+      outCanvas.width = W;
+      outCanvas.height = H;
+      const ctx = outCanvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable");
+
+      const dur = Math.min(6, Math.max(4, totalDuration || 5));
+      const videoStream = outCanvas.captureStream(30);
+      const mimes = [
+        "video/mp4;codecs=avc1.42E01E",
+        "video/mp4",
+        "video/webm;codecs=vp9",
+        "video/webm",
+      ];
+      let chosenMime = "";
+      for (let i = 0; i < mimes.length; i++) {
+        if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mimes[i])) {
+          chosenMime = mimes[i];
+          break;
+        }
+      }
+      const isMp4 = chosenMime.indexOf("mp4") !== -1;
+      const chunks: Blob[] = [];
+      const recorder = new MediaRecorder(videoStream, {
+        mimeType: chosenMime || undefined,
+        videoBitsPerSecond: 5500000,
+      });
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+      const donePromise = new Promise<Blob>((resolve) => {
+        recorder.onstop = () =>
+          resolve(new Blob(chunks, { type: chosenMime || (isMp4 ? "video/mp4" : "video/webm") }));
+      });
+
+      const prevSplit = v97.splitMode;
+      const prevComp = v97.compareOriginal;
+      v97.splitMode = "beforeAfterWipe";
+      v97.compareOriginal = false;
+
+      recorder.start();
+      const startWall = performance.now();
+      await new Promise<void>((resolve) => {
+        const step = (now: number) => {
+          const elapsed = (now - startWall) / 1000;
+          const tSample = Math.min(elapsed, Math.max(0.1, totalDuration - 0.05));
+          renderMontageFrame(ctx, W, H, tSample, clips, true);
+          // Branded Viral Before/After Top Pill
+          ctx.save();
+          ctx.fillStyle = "rgba(5,6,12,0.72)";
+          ctx.beginPath();
+          ctx.roundRect(W / 2 - 210, 48, 420, 48, 24);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(245,197,66,0.75)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = "#fde68a";
+          ctx.font = "900 22px Cairo, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(isEn ? "✨ BEFORE vs AFTER • WAMDA PRO" : "✨ الفرق قبل وبعد • ومضة ستوديو PRO", W / 2, 80);
+          ctx.restore();
+
+          setExportProgress(Math.min(99, Math.round((elapsed / dur) * 100)));
+          if (elapsed < dur) {
+            requestAnimationFrame(step);
+          } else {
+            resolve();
+          }
+        };
+        requestAnimationFrame(step);
+      });
+
+      v97.splitMode = prevSplit;
+      v97.compareOriginal = prevComp;
+
+      recorder.stop();
+      let finalBlob = await donePromise;
+      if (isMp4) {
+        const std = await remuxFragmentedMp4ToStandard(finalBlob, dur);
+        if (std && std.size > 1000) finalBlob = std;
+        finalBlob = await fixMp4DurationForReels(finalBlob, dur);
+        finalBlob = await patchMp4DurationV72(finalBlob, dur);
+      }
+
+      setExportedExt(isMp4 ? "mp4" : "webm");
+      setExportedUrl(replaceTrackedBlobUrl("montage:export", finalBlob));
+      setExportProgress(100);
+      setStatusMsg(
+        isEn
+          ? `✅ Viral Before/After Reel ready (${dur.toFixed(1)}s Standard MP4 — Zero Music)!`
+          : `✅ فيديو (قبل / بعد) الفيرال جاهز للتحميل والنشر (${dur.toFixed(1)} ثانية • MP4 قياسي بدون موسيقى)!`
+      );
+    } catch (err: unknown) {
+      setStatusMsg(
+        isEn
+          ? `Before/After export error: ${err instanceof Error ? err.message : "Failed"}`
+          : `حصل خطأ في تصدير فيديو قبل/بعد: ${err instanceof Error ? err.message : "جرّب تاني"}`
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleExportCoverPngV97 = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -2536,6 +2652,15 @@ export default function CinemaMontageStudio({
                   title="حفظ صورة غلاف الريل HD"
                 >
                   🖼️ {isEn ? "Cover" : "غلاف HD"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportBeforeAfterReelV107}
+                  disabled={clips.length === 0 || exporting}
+                  className="px-2 py-1 rounded-lg bg-gradient-to-r from-amber-400/25 to-emerald-500/25 border border-amber-300/50 text-[10px] font-black text-amber-200 disabled:opacity-30"
+                  title="تصدير فيديو فيرال مقسوم (قبل وبعد ومضة) جاهز للريلز"
+                >
+                  ⚡ {isEn ? "B/A Reel" : "فيديو قبل/بعد"}
                 </button>
                 <button
                   type="button"

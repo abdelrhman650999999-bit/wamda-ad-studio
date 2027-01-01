@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-v117-infinite-ecosystem";
+const CACHE_NAME = "wamda-v118-big-five-pure";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

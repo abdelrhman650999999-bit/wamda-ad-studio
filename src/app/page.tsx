@@ -360,7 +360,7 @@ export default function Home() {
     }
   }, []);
 
-  const finishOnboardingV107 = (targetStudio?: "montage" | "quran" | "whiteboard" | "productad") => {
+  const finishOnboardingV107 = (targetStudio?: "montage" | "quran" | "whiteboard" | "docssuite") => {
     try {
       localStorage.setItem("wamda_v108_onboarded", "1");
     } catch {
@@ -4579,12 +4579,12 @@ ${tags}`;
                   Icon: IconFilm,
                 },
                 {
-                  id: "productad",
-                  ar: "ريلز منتج 🔥",
-                  en: "Product Ad Reel",
-                  subAr: "إعلان ريلز فوري من صورة منتج",
-                  subEn: "Instant product ad reel",
-                  Icon: IconMegaphone,
+                  id: "docssuite",
+                  ar: "عروض ومذكرات 📊",
+                  en: "Docs & Slides",
+                  subAr: "بوربوينت • PDF • امتحانات ذكية",
+                  subEn: "PowerPoint • PDF • Smart Exams",
+                  Icon: IconPresentation,
                 },
                 {
                   id: "whiteboard",
@@ -4627,33 +4627,31 @@ ${tags}`;
                 );
               })}
             </div>
-
-            {/* WAMDA v117 INFINITE: 3 Focused Pro Tools (Zero Redundant Clutter) */}
-            <div className="grid grid-cols-3 gap-1.5 pt-0.5">
-              {[
-                { id: "screennarrator", ar: "شرح الشاشة", en: "Screen Narrator", Icon: IconTvPlay },
-                { id: "docssuite", ar: "عروض ومذكرات", en: "Docs & Slides", Icon: IconPresentation },
-                { id: "videocover", ar: "غلاف وعنوان", en: "Cover + Title", Icon: IconImageCover },
-              ].map((st) => {
-                const active = photoStudioTab === st.id;
-                const IconComp = st.Icon;
-                return (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => setPhotoStudioTab(st.id as typeof photoStudioTab)}
-                    className={`py-2.5 px-2 rounded-2xl text-[11px] font-bold flex flex-col items-center justify-center gap-1.5 border transition active:scale-95 ${
-                      active
-                        ? "bg-white text-slate-950 border-white shadow-md"
-                        : "bg-white/[0.03] border-white/[0.08] text-white/75 hover:text-white hover:bg-white/[0.06]"
-                    }`}
-                  >
-                    <IconComp className={`w-4 h-4 ${active ? "text-slate-950" : "text-amber-300/90"}`} />
-                    <span className="truncate max-w-full">{isEn ? st.en : st.ar}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {/* WAMDA v118 BIG FIVE: 5th Flagship Studio (Screen Narrator) */}
+            <button
+              type="button"
+              onClick={() => setPhotoStudioTab("screennarrator")}
+              className={`w-full p-2.5 px-3.5 rounded-2xl flex items-center justify-between gap-2 border transition active:scale-[0.99] ${
+                photoStudioTab === "screennarrator"
+                  ? "bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 border-amber-300 shadow-lg"
+                  : "bg-white/[0.03] border-white/[0.08] text-white hover:bg-white/[0.07]"
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <IconTvPlay className={`w-4 h-4 shrink-0 ${photoStudioTab === "screennarrator" ? "text-slate-950" : "text-amber-300"}`} />
+                <div className="text-right min-w-0">
+                  <div className="text-xs font-black truncate">
+                    {isEn ? "Screen Narrator Studio 🎙️" : "شرح الشاشة والراوي الذكي 🎙️"}
+                  </div>
+                  <div className={`text-[10px] truncate ${photoStudioTab === "screennarrator" ? "text-slate-900/80 font-bold" : "text-white/55"}`}>
+                    {isEn ? "App & Course Demos • Auto-Zoom • Zero Music" : "شرح التطبيقات والكورسات • زووم تلقائي • بدون موسيقى"}
+                  </div>
+                </div>
+              </div>
+              <span className={`text-[10px] font-black shrink-0 ${photoStudioTab === "screennarrator" ? "text-slate-950" : "text-amber-300"}`}>
+                {isEn ? "Open →" : "افتح ←"}
+              </span>
+            </button>
           </div>
 
           <ProLabCommandBarV101 activeTab={photoStudioTab} isEn={isEn} />
@@ -5257,7 +5255,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v117 INFINITE
+                v118 BIG FIVE
               </span>
             </div>
 
@@ -5426,13 +5424,11 @@ ${tags}`;
                   tint: "text-sky-300",
                 },
                 {
-                  id: "productad" as const,
-                  ar: "ريلز منتج فوري 🔥",
-                  en: "Product Ad Reel",
-                  subAr: "حوّل صورة منتج لفيديو إعلان",
-                  subEn: "Photo to viral product ad",
-                  Icon: IconMegaphone,
-                  tint: "text-amber-300",
+                  id: "docssuite" as const,
+                  ar: "عروض ومذكرات 📊",
+                  en: "Docs & Slides",
+                  subAr: "بوربوينت وPDF وامتحانات ذكية",
+                  subEn: "PowerPoint, PDF & smart exams",
                 },
                 {
                   id: "screennarrator" as const,
@@ -8187,17 +8183,6 @@ ${tags}`;
                   },
                 },
                 {
-                  id: "productad" as const,
-                  icon: "🛍️",
-                  ar: "ريلز إعلان المنتجات",
-                  en: "Product Ad Reel Studio",
-                  kw: "منتج إعلان عطر متجر تسويق product ad",
-                  action: () => {
-                    setPhotoStudioTab("productad");
-                    setTab("photoshoot");
-                  },
-                },
-                {
                   id: "screennarrator" as const,
                   icon: "📱",
                   ar: "الراوي الذكي لتسجيل الشاشة",
@@ -8216,17 +8201,6 @@ ${tags}`;
                   kw: "بوربوينت ملف شرائح امتحان pdf pptx docs slides",
                   action: () => {
                     setPhotoStudioTab("docssuite");
-                    setTab("photoshoot");
-                  },
-                },
-                {
-                  id: "videocover" as const,
-                  icon: "🖼️",
-                  ar: "أغلفة يوتيوب والريلز",
-                  en: "Video Cover & Title Studio",
-                  kw: "غلاف صورة مصغرة يوتيوب thumbnail cover",
-                  action: () => {
-                    setPhotoStudioTab("videocover");
                     setTab("photoshoot");
                   },
                 },
@@ -8273,7 +8247,7 @@ ${tags}`;
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v117 INFINITE" : "أهلاً بك في ومضة ستوديو v117 INFINITE"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v118 BIG FIVE" : "أهلاً بك في ومضة ستوديو v118 BIG FIVE"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}
@@ -8315,13 +8289,12 @@ ${tags}`;
                   featured: false,
                 },
                 {
-                  id: "productad" as const,
-                  emoji: "🔥",
-                  ar: "إعلان لمنتجي",
-                  en: "Product Ad Reel",
-                  subAr: "من صورة منتج لإعلان فيرال",
-                  subEn: "Photo to viral ad reel",
-                  featured: false,
+                  id: "docssuite" as const,
+                  icon: "📊",
+                  ar: "عروض وبوربوينت",
+                  en: "Docs & Slides",
+                  subAr: "بوربوينت وPDF وامتحانات",
+                  subEn: "PowerPoint, PDF & exams",
                 },
               ].map((opt) => (
                 <button

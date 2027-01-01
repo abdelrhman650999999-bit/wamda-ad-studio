@@ -597,9 +597,10 @@ export async function renderDirectorSceneWithAiArtV110(
   sc: DirectorSceneSpec,
   isEn: boolean,
   aiImageDataUrl?: string | null,
-  brandSignature?: string
+  brandSignature?: string,
+  productPhotoDataUrl?: string | null
 ): Promise<string> {
-  if (!aiImageDataUrl) {
+  if (!aiImageDataUrl && !productPhotoDataUrl) {
     return renderDirectorSceneDataUrlV109(sc, isEn, brandSignature);
   }
   const cv = document.createElement("canvas");
@@ -608,26 +609,30 @@ export async function renderDirectorSceneWithAiArtV110(
   const g = cv.getContext("2d");
   if (!g) return renderDirectorSceneDataUrlV109(sc, isEn, brandSignature);
 
-  // Load AI artwork safely
-  const bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = aiImageDataUrl;
-  });
+  // Base Obsidian Luxury Gradient (fallback when no AI bg)
+  const baseBg = g.createLinearGradient(0, 0, 720, 1280);
+  baseBg.addColorStop(0, sc.c1);
+  baseBg.addColorStop(0.55, sc.c2);
+  baseBg.addColorStop(1, "#04060c");
+  g.fillStyle = baseBg;
+  g.fillRect(0, 0, 720, 1280);
 
-  if (!bgImg || !bgImg.naturalWidth) {
-    return renderDirectorSceneDataUrlV109(sc, isEn, brandSignature);
+  // Load AI artwork safely if provided
+  if (aiImageDataUrl) {
+    const bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = aiImageDataUrl;
+    });
+    if (bgImg && bgImg.naturalWidth) {
+      const scale = Math.max(720 / bgImg.naturalWidth, 1280 / bgImg.naturalHeight);
+      const drawW = bgImg.naturalWidth * scale;
+      const drawH = bgImg.naturalHeight * scale;
+      g.drawImage(bgImg, (720 - drawW) / 2, (1280 - drawH) / 2, drawW, drawH);
+    }
   }
-
-  // 1. Draw AI cinema artwork full-bleed cover crop
-  const scale = Math.max(720 / bgImg.naturalWidth, 1280 / bgImg.naturalHeight);
-  const drawW = bgImg.naturalWidth * scale;
-  const drawH = bgImg.naturalHeight * scale;
-  const dx = (720 - drawW) / 2;
-  const dy = (1280 - drawH) / 2;
-  g.drawImage(bgImg, dx, dy, drawW, drawH);
 
   // 2. Luxury Editorial Dark Scrim Vignette so golden Arabic typography pops like Netflix/Apple
   const scrim = g.createLinearGradient(0, 0, 0, 1280);
@@ -682,6 +687,95 @@ export async function renderDirectorSceneWithAiArtV110(
   g.fillStyle = sc.accent;
   g.font = "900 23px Cairo, Tajawal, sans-serif";
   g.fillText(`${sc.emblem} ${sc.badge}`, 360, 194);
+
+  // 6b. WAMDA v112 REAL PRODUCT PHOTO LUXURY SHOWCASE CARD (if merchant uploaded their product!)
+  if (productPhotoDataUrl) {
+    const prodImg = await new Promise<HTMLImageElement | null>((resolve) => {
+      const el = new Image();
+      el.crossOrigin = "anonymous";
+      el.onload = () => resolve(el);
+      el.onerror = () => resolve(null);
+      el.src = productPhotoDataUrl;
+    });
+    if (prodImg && prodImg.naturalWidth) {
+      const boxW = 460;
+      const boxH = 440;
+      const bx = (720 - boxW) / 2;
+      const by = 248;
+      const r = 34;
+
+      // Soft studio floor glow behind product card
+      const pGlow = g.createRadialGradient(360, by + boxH / 2, 30, 360, by + boxH / 2, 290);
+      pGlow.addColorStop(0, sc.accent + "55");
+      pGlow.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = pGlow;
+      g.fillRect(0, by - 60, 720, boxH + 120);
+
+      g.save();
+      g.shadowColor = "rgba(0,0,0,0.75)";
+      g.shadowBlur = 34;
+      g.shadowOffsetY = 16;
+      g.beginPath();
+      g.moveTo(bx + r, by);
+      g.lineTo(bx + boxW - r, by);
+      g.quadraticCurveTo(bx + boxW, by, bx + boxW, by + r);
+      g.lineTo(bx + boxW, by + boxH - r);
+      g.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - r, by + boxH);
+      g.lineTo(bx + r, by + boxH);
+      g.quadraticCurveTo(bx, by + boxH, bx, by + boxH - r);
+      g.lineTo(bx, by + r);
+      g.quadraticCurveTo(bx, by, bx + r, by);
+      g.closePath();
+      g.fillStyle = "#0b0e18";
+      g.fill();
+      g.restore();
+
+      // Clip and draw product photo with per-scene cinematic zoom (Scene 2 = macro detail!)
+      g.save();
+      g.beginPath();
+      g.moveTo(bx + r, by);
+      g.lineTo(bx + boxW - r, by);
+      g.quadraticCurveTo(bx + boxW, by, bx + boxW, by + r);
+      g.lineTo(bx + boxW, by + boxH - r);
+      g.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - r, by + boxH);
+      g.lineTo(bx + r, by + boxH);
+      g.quadraticCurveTo(bx, by + boxH, bx, by + boxH - r);
+      g.lineTo(bx, by + r);
+      g.quadraticCurveTo(bx, by, bx + r, by);
+      g.closePath();
+      g.clip();
+
+      const zoomFactor = sc.stepIndex === 1 ? 1.24 : sc.stepIndex === 2 ? 1.12 : 1.03;
+      const pScale = Math.max(boxW / prodImg.naturalWidth, boxH / prodImg.naturalHeight) * zoomFactor;
+      const pw = prodImg.naturalWidth * pScale;
+      const ph = prodImg.naturalHeight * pScale;
+      g.drawImage(prodImg, bx + (boxW - pw) / 2, by + (boxH - ph) / 2, pw, ph);
+
+      // Subtle glossy top specular reflection
+      const sheen = g.createLinearGradient(bx, by, bx + boxW, by + boxH * 0.45);
+      sheen.addColorStop(0, "rgba(255,255,255,0.16)");
+      sheen.addColorStop(0.5, "rgba(255,255,255,0)");
+      g.fillStyle = sheen;
+      g.fillRect(bx, by, boxW, boxH);
+      g.restore();
+
+      // Luxury Gold Border around real product showcase
+      g.strokeStyle = sc.accent;
+      g.lineWidth = 3.5;
+      g.beginPath();
+      g.moveTo(bx + r, by);
+      g.lineTo(bx + boxW - r, by);
+      g.quadraticCurveTo(bx + boxW, by, bx + boxW, by + r);
+      g.lineTo(bx + boxW, by + boxH - r);
+      g.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - r, by + boxH);
+      g.lineTo(bx + r, by + boxH);
+      g.quadraticCurveTo(bx, by + boxH, bx, by + boxH - r);
+      g.lineTo(bx, by + r);
+      g.quadraticCurveTo(bx, by, bx + r, by);
+      g.closePath();
+      g.stroke();
+    }
+  }
 
   // 7. Bottom-Center Cinematic Typography Card (keeps center AI art unobstructed!)
   g.save();
@@ -855,3 +949,95 @@ export async function renderViralCover1080x1920V111(params: {
 
   return cv.toDataURL("image/png");
 }
+
+export function drawGoldWaveformV112(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number
+): void {
+  const barCount = 24;
+  const totalW = Math.min(W * 0.62, 420);
+  const gap = totalW / barCount;
+  const barW = Math.max(3, gap * 0.46);
+  const startX = (W - totalW) / 2;
+  const baseY = H - Math.round(H * 0.085);
+  const maxBarH = Math.round(Math.min(W, H) * 0.055);
+
+  ctx.save();
+  for (let i = 0; i < barCount; i++) {
+    const centerDist = Math.abs(i - (barCount - 1) / 2) / ((barCount - 1) / 2);
+    const envelope = Math.max(0.22, 1 - centerDist * 0.78);
+    const wave =
+      0.5 +
+      0.32 * Math.sin(t * 7.4 + i * 0.65) +
+      0.18 * Math.cos(t * 11.2 - i * 0.9);
+    const h = Math.max(5, maxBarH * envelope * wave);
+    const x = startX + i * gap;
+    const grad = ctx.createLinearGradient(x, baseY - h / 2, x, baseY + h / 2);
+    grad.addColorStop(0, "rgba(254, 240, 138, 0.95)");
+    grad.addColorStop(0.5, "rgba(245, 197, 66, 0.95)");
+    grad.addColorStop(1, "rgba(180, 118, 12, 0.85)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, baseY - h / 2, barW, h);
+  }
+  ctx.restore();
+}
+
+export const VIRAL_TEMPLATES_V112: Array<{
+  id: string;
+  vibe: DirectorVibeKey;
+  labelAr: string;
+  labelEn: string;
+  promptAr: string;
+  promptEn: string;
+}> = [
+  {
+    id: "perfume",
+    vibe: "luxury",
+    labelAr: "💎 إعلان منتج فاخر",
+    labelEn: "💎 Luxury Product",
+    promptAr: "عطر عود ملكي فاخر بخصم 40% والتوصيل مجاني لفترة محدودة",
+    promptEn: "Royal Oud Luxury Perfume 40% Off with Free Express Delivery",
+  },
+  {
+    id: "dawah",
+    vibe: "dawah",
+    labelAr: "🕌 تدبّر قرآني",
+    labelEn: "🕌 Islamic Reflection",
+    promptAr: "وقفة تدبر مع آية إن مع العسر يسراً واطمئنان القلب بالله",
+    promptEn: "Peaceful reflection on ease after hardship and trusting Allah",
+  },
+  {
+    id: "edu",
+    vibe: "edu",
+    labelAr: "🎓 درس 30 ثانية",
+    labelEn: "🎓 30s Micro-Lesson",
+    promptAr: "أسرع طريقة لإتقان النطق الأمريكي في 10 دقائق يومياً",
+    promptEn: "Fastest way to master American English pronunciation in 10 min/day",
+  },
+  {
+    id: "cafe",
+    vibe: "luxury",
+    labelAr: "☕ افتتاح كافيه",
+    labelEn: "☕ Specialty Cafe",
+    promptAr: "افتتاح كافيه قهوة مختصة فاخرة — مشروبك الثاني مجاناً اليوم",
+    promptEn: "Grand opening specialty coffee lounge — buy one get one free today",
+  },
+  {
+    id: "app",
+    vibe: "viral",
+    labelAr: "📱 مراجعة تطبيق",
+    labelEn: "📱 App / Course",
+    promptAr: "أداة ذكاء اصطناعي بتصنع فيديوهات ومونتاج سينمائي في 5 ثواني",
+    promptEn: "AI tool that builds full cinema reels and voiceovers in 5 seconds",
+  },
+  {
+    id: "estate",
+    vibe: "luxury",
+    labelAr: "🏡 عرض عقار",
+    labelEn: "🏡 Real Estate",
+    promptAr: "شقة فاخرة بالتجمع الخامس استلام فوري بمقدم 10% وتقسيط 8 سنوات",
+    promptEn: "Luxury apartment ready to move in with 10% down payment",
+  },
+];

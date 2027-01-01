@@ -1,4 +1,5 @@
 "use client";
+import { VIRAL_TEMPLATES_V112 } from "../lib/instantDirectorV109";
 import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
 const WamdaCommerceTitan40 = dynamic(() => import("../components/WamdaCommerceTitan40"), { ssr: false });
@@ -5277,7 +5278,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v111 SINGULARITY
+                v112 APEX
               </span>
             </div>
 
@@ -5359,6 +5360,31 @@ ${tags}`;
                     }`}
                   >
                     {isEn ? v.en : v.ar}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pt-0.5 no-scrollbar">
+                {VIRAL_TEMPLATES_V112.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic("tap");
+                      const p = isEn ? tpl.promptEn : tpl.promptAr;
+                      setHeroDirectorPromptV109(p);
+                      setHeroDirectorVibeV109(tpl.vibe);
+                      try {
+                        sessionStorage.setItem(
+                          "wamda_v109_pending_director",
+                          JSON.stringify({ prompt: p, vibe: tpl.vibe })
+                        );
+                      } catch {}
+                      setPhotoStudioTab("montage");
+                      setTab("photoshoot");
+                    }}
+                    className="shrink-0 px-2.5 py-1 rounded-full bg-white/[0.04] hover:bg-amber-400/20 border border-white/10 hover:border-amber-400/40 text-[10px] font-bold text-white/80 hover:text-amber-200 transition"
+                  >
+                    {isEn ? tpl.labelEn : tpl.labelAr}
                   </button>
                 ))}
               </div>
@@ -8268,7 +8294,7 @@ ${tags}`;
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v111 SINGULARITY" : "أهلاً بك في ومضة ستوديو v111 سينجولاريتي"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v112 APEX" : "أهلاً بك في ومضة ستوديو v112 أبيكس"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}

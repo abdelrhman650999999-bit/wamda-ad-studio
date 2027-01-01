@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-v111-sovereign-singularity";
+const CACHE_NAME = "wamda-v112-apex-commerce";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

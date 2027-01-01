@@ -6,6 +6,7 @@ import {
   renderDirectorSceneDataUrlV109,
   renderDirectorSceneWithAiArtV110,
   renderViralCover1080x1920V111,
+  drawGoldWaveformV112,
   computeViralScoreV109,
   type DirectorVibeKey,
   type DirectorSceneSpec,
@@ -274,6 +275,25 @@ export default function CinemaMontageStudio({
   const [directorArtPromptsV111, setDirectorArtPromptsV111] = useState<string[]>([]);
   const [showStoryboardV111, setShowStoryboardV111] = useState(false);
   const [rerollingIdxV111, setRerollingIdxV111] = useState<number | null>(null);
+  const [productPhotoUrlV112, setProductPhotoUrlV112] = useState<string | null>(null);
+  const [showGoldWaveformV112, setShowGoldWaveformV112] = useState(true);
+
+  const handleProductPhotoUploadV112 = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setProductPhotoUrlV112(reader.result);
+        setStatusMsg(
+          isEn
+            ? "📸 Product photo loaded! It will star in all 4 scenes & HD Cover."
+            : "📸 تم تحميل صورة منتجك الحقيقي! هتظهر في الـ 4 مشاهد والغلاف HD."
+        );
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   useEffect(() => {
     try {
@@ -349,7 +369,8 @@ export default function CinemaMontageStudio({
       updatedSc,
       isEn,
       directorArtUrlsV111[idx] || null,
-      brandSigV111
+      brandSigV111,
+      productPhotoUrlV112
     );
     const img = new Image();
     await new Promise<void>((res) => {
@@ -397,7 +418,7 @@ export default function CinemaMontageStudio({
           const nextArt = [...directorArtUrlsV111];
           nextArt[idx] = json.dataUrl;
           setDirectorArtUrlsV111(nextArt);
-          const dataUrl = await renderDirectorSceneWithAiArtV110(sc, isEn, json.dataUrl, brandSigV111);
+          const dataUrl = await renderDirectorSceneWithAiArtV110(sc, isEn, json.dataUrl, brandSigV111, productPhotoUrlV112);
           const img = new Image();
           await new Promise<void>((r) => {
             img.onload = () => r();
@@ -423,7 +444,7 @@ export default function CinemaMontageStudio({
       const firstSc = directorScenesV111[0];
       const title = firstSc?.headline || aiTopic.trim() || clips[0]?.name || (isEn ? "WAMDA CINEMA" : "ومضة سينما PRO");
       const subtitle = firstSc?.subline || (isEn ? "Watch till the end" : "شاهد التفاصيل للنهاية");
-      const bgUrl = directorArtUrlsV111[0] || clips[0]?.thumbUrl || null;
+      const bgUrl = productPhotoUrlV112 || directorArtUrlsV111[0] || clips[0]?.thumbUrl || null;
       const pngUrl = await renderViralCover1080x1920V111({
         title,
         subtitle,
@@ -572,7 +593,7 @@ export default function CinemaMontageStudio({
 
       for (let idx = 0; idx < bp.scenes.length; idx++) {
         const sc = bp.scenes[idx];
-        const dataUrl = await renderDirectorSceneWithAiArtV110(sc, isEn, aiArtUrls[idx], brandSigV111);
+        const dataUrl = await renderDirectorSceneWithAiArtV110(sc, isEn, aiArtUrls[idx], brandSigV111, productPhotoUrlV112);
         const img = new Image();
         await new Promise<void>((res) => {
           img.onload = () => res();
@@ -2014,6 +2035,9 @@ export default function CinemaMontageStudio({
     if (showRetentionBar) {
       drawMontageProgressBarV69(ctx, W, tot > 0 ? t / tot : 0);
     }
+    if (showGoldWaveformV112) {
+      drawGoldWaveformV112(ctx, W, H, t);
+    }
 
     // Channel Handle Watermark & Optional Brand Logo
     const pad = Math.round(Math.min(W, H) * 0.045);
@@ -3028,6 +3052,43 @@ export default function CinemaMontageStudio({
               }
               className="w-full rounded-xl bg-black/35 border border-white/15 px-3 py-1.5 text-[11px] text-amber-100 placeholder:text-white/40 focus:outline-none focus:border-amber-400/50"
             />
+            <div className="flex items-center justify-between gap-2 bg-white/[0.03] border border-white/10 rounded-xl px-2.5 py-1.5">
+              <label className="inline-flex items-center gap-2 text-[11px] font-black text-amber-200 cursor-pointer flex-1 min-w-0">
+                <span>📸</span>
+                <span className="truncate">
+                  {productPhotoUrlV112
+                    ? isEn
+                      ? "Product photo ready ✓ (Tap to change)"
+                      : "صورة منتجك جاهزة ✓ (اضغط للتغيير)"
+                    : isEn
+                    ? "Upload Real Product Photo (Optional — Stars in all 4 scenes!)"
+                    : "ارفع صورة منتجك الحقيقي (اختياري — تظهر في الـ 4 مشاهد!)"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleProductPhotoUploadV112}
+                  className="hidden"
+                />
+              </label>
+              {productPhotoUrlV112 && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={productPhotoUrlV112}
+                    alt="product"
+                    className="w-7 h-7 rounded-lg object-cover border border-amber-400/50"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setProductPhotoUrlV112(null)}
+                    className="text-[10px] text-rose-300 hover:text-rose-200 font-black px-1"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="grid grid-cols-4 gap-1.5">
               {(
                 [
@@ -3223,6 +3284,17 @@ export default function CinemaMontageStudio({
                 className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/20 text-white font-black text-[11px] active:scale-95 transition"
               >
                 {isEn ? "🖼️ HD Cover" : "🖼️ غلاف HD"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGoldWaveformV112((v) => !v)}
+                className={`px-3 py-2 rounded-xl border font-black text-[11px] active:scale-95 transition ${
+                  showGoldWaveformV112
+                    ? "bg-amber-400/20 border-amber-300/50 text-amber-200"
+                    : "bg-white/[0.04] border-white/15 text-white/60"
+                }`}
+              >
+                {isEn ? "〰️ Gold Wave" : "〰️ موجة ذهبية"}
               </button>
               {directorScenesV111.length > 0 && (
                 <button

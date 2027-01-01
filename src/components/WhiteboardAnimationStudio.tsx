@@ -1,6 +1,12 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import {
+  WHITEBOARD_BLUEPRINTS_V119,
+  buildImperialPublishPackV119,
+  shareMediaNativeV119,
+  startArabicVoiceDictationV119,
+} from "../lib/imperialFiveV119";
+import {
   estimateSceneDurationSec50,
   getAudioDurationFromUrl50,
 } from "../lib/whiteboardAudio50";
@@ -129,6 +135,8 @@ export default function WhiteboardAnimationStudio({
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0.85);
   const [toast, setToast] = useState("");
+  const [dictatingV119, setDictatingV119] = useState(false);
+  const stopDictationRefV119 = useRef<(() => void) | null>(null);
 
   const [building, setBuilding] = useState(false);
   const [buildStatus, setBuildStatus] = useState("");
@@ -1246,6 +1254,56 @@ export default function WhiteboardAnimationStudio({
     e.target.value = "";
   };
 
+  // WAMDA V119 IMPERIAL: Voice Dictation + Viral Lesson Publish Pack
+  const handleToggleVoiceDictationV119 = () => {
+    if (dictatingV119 && stopDictationRefV119.current) {
+      stopDictationRefV119.current();
+      stopDictationRefV119.current = null;
+      setDictatingV119(false);
+      return;
+    }
+    setDictatingV119(true);
+    const stop = startArabicVoiceDictationV119({
+      lang: isEn ? "en-US" : "ar-EG",
+      onTranscript: (txt) => {
+        setAiIdea((prev) => (prev ? `${prev} ${txt}` : txt));
+        setToast(isEn ? "🎤 Voice captured!" : "🎤 تم تحويل صوتك لفكرة درس فورًا!");
+      },
+      onEnd: () => {
+        setDictatingV119(false);
+        stopDictationRefV119.current = null;
+      },
+      onError: (msg) => {
+        setDictatingV119(false);
+        setToast(`⚠️ ${msg}`);
+      },
+    });
+    stopDictationRefV119.current = stop;
+    if (!stop) setDictatingV119(false);
+  };
+
+  const handleShareWhiteboardPackV119 = async () => {
+    const pack = buildImperialPublishPackV119({
+      studio: "whiteboard",
+      topic: aiIdea || fullScript.slice(0, 60) || "شرح مرئي بالسبورة البيضاء",
+      brand: "@WamdaWai",
+      isEn,
+    });
+    const res = await shareMediaNativeV119({
+      title: pack.titles[0],
+      text: pack.fullCopyText,
+    });
+    setToast(
+      res === "shared"
+        ? isEn
+          ? "📤 Shared Lesson Publish Pack!"
+          : "📤 تم فتح المشاركة الفورية لحزمة نشر الدرس!"
+        : isEn
+        ? "📋 Copied Viral Lesson Publish Pack!"
+        : "📋 تم نسخ حزمة النشر الفيروسية للدرس (العناوين + 12 هاشتاج)!"
+    );
+  };
+
   const canvasW = project.aspect === "9:16" ? 540 : 960;
   const canvasH = project.aspect === "9:16" ? 960 : 540;
 
@@ -1277,6 +1335,56 @@ export default function WhiteboardAnimationStudio({
               }`}
             >
               {m === "9:16" ? (isEn ? "📱 9:16 Reels" : "📱 9:16 ريلز") : isEn ? "📺 16:9 YouTube" : "📺 16:9 يوتيوب"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* WAMDA V119 IMPERIAL: 6 Viral Lesson Blueprints + Voice Mic + Share Pack */}
+      <div className="rounded-2xl bg-gradient-to-r from-amber-500/10 via-cyan-500/10 to-emerald-500/10 border border-amber-400/30 p-3 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] font-black text-amber-200">
+            👑 {isEn ? "Imperial 1-Tap Lesson Blueprints" : "قوالب دروس وشروحات سبورة فاخرة بضغطة واحدة"}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleToggleVoiceDictationV119}
+              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black border transition ${
+                dictatingV119
+                  ? "bg-rose-500/30 border-rose-400 text-rose-100 animate-pulse"
+                  : "bg-amber-400/15 border-amber-300/40 text-amber-200 hover:bg-amber-400/25"
+              }`}
+            >
+              {dictatingV119 ? "⏹️ إيقاف الإملاء" : "🎤 املِ فكرة الدرس بصوتك"}
+            </button>
+            <button
+              type="button"
+              onClick={handleShareWhiteboardPackV119}
+              className="px-2.5 py-1 rounded-lg text-[10.5px] font-black bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/30 transition"
+            >
+              📤 {isEn ? "Publish Pack" : "حزمة النشر + مشاركة"}
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+          {WHITEBOARD_BLUEPRINTS_V119.map((bp) => (
+            <button
+              key={bp.id}
+              type="button"
+              onClick={() => {
+                setAiIdea(bp.prompt);
+                setToast(`👑 تم تحميل قالب: ${bp.labelAr} — اضغط «توليد بالذكاء الاصطناعي» الآن!`);
+              }}
+              className="text-right rounded-xl px-2.5 py-2 bg-black/45 hover:bg-amber-400/15 border border-white/10 hover:border-amber-300/50 transition active:scale-95"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-xs">{bp.icon}</span>
+                <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-white/10 text-amber-200">{bp.tag}</span>
+              </div>
+              <div className="text-[11px] font-black text-white truncate mt-1">
+                {isEn ? bp.labelEn : bp.labelAr}
+              </div>
             </button>
           ))}
         </div>

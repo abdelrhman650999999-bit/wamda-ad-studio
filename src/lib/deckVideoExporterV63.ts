@@ -19,6 +19,8 @@ import {
   waitMs,
 } from "./audioSyncEngine";
 import { exportStandardMp4WithWebCodecs } from "./standardMp4Encoder";
+import { remuxFragmentedMp4ToStandard } from "./fmp4ToStandardMp4";
+import { fixMp4DurationForReels } from "./mp4Fix";
 import { drawViralFreeWatermarkV58 } from "./viralWatermarkV58";
 
 function loadImgSafe(src: string): Promise<HTMLImageElement | null> {
@@ -437,10 +439,64 @@ export async function exportDeckToNarratedMp4V63(opts: {
       },
     });
 
-    if (!mp4 || !mp4.blob) {
-      throw new Error("متصفحك لا يدعم تصدير WebCodecs MP4 حاليًا — جرّب Chrome الحديث");
+    if (mp4 && mp4.blob) {
+      return mp4;
     }
-    return mp4;
+    // WAMDA V119: Universal Android-Standard MP4 fallback via MediaRecorder + Remux
+    onProgress("🎬 جاري التصدير عبر المحرك الاحتياطي المتوافق مع كل موبايلات أندرويد...", 65);
+    const stream = canvas.captureStream(24);
+    const mimeCandidates = [
+      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+      "video/mp4",
+      "video/webm;codecs=vp9,opus",
+      "video/webm",
+    ];
+    let chosenMime = "";
+    for (let i = 0; i < mimeCandidates.length; i++) {
+      if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mimeCandidates[i])) {
+        chosenMime = mimeCandidates[i];
+        break;
+      }
+    }
+    const rec = chosenMime
+      ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 3_500_000 })
+      : new MediaRecorder(stream);
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+    const recDone = new Promise<Blob>((resolve) => {
+      rec.onstop = () => resolve(new Blob(chunks, { type: chosenMime || "video/mp4" }));
+    });
+    rec.start(250);
+    const t0 = performance.now();
+    const totalMs = Math.max(2000, Math.round(totalDurSec * 1000));
+    while (performance.now() - t0 < totalMs) {
+      const elapsedSec = (performance.now() - t0) / 1000;
+      renderFrame(elapsedSec);
+      onProgress(
+        `🎬 جاري التصدير الاحتياطي (${Math.min(96, Math.round((elapsedSec / totalDurSec) * 100))}%)...`,
+        Math.min(96, Math.round(65 + (elapsedSec / totalDurSec) * 30))
+      );
+      await waitMs(42);
+    }
+    rec.stop();
+    let finalBlob = await recDone;
+    let finalExt: "mp4" | "webm" = chosenMime.includes("mp4") ? "mp4" : "webm";
+    if (finalExt === "mp4") {
+      try {
+        const remuxed = await remuxFragmentedMp4ToStandard(finalBlob, totalDurSec);
+        if (remuxed && remuxed.size > 1000) finalBlob = remuxed;
+      } catch {
+        try {
+          const fixed = await fixMp4DurationForReels(finalBlob, totalDurSec);
+          if (fixed && fixed.size > 1000) finalBlob = fixed;
+        } catch {
+          // keep original
+        }
+      }
+    }
+    return { blob: finalBlob, ext: finalExt };
   } finally {
     stopKeepAlive();
     try {

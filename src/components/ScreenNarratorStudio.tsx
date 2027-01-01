@@ -3,6 +3,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { remuxFragmentedMp4ToStandard } from "@/lib/fmp4ToStandardMp4";
 import { fixMp4DurationForReels } from "@/lib/mp4Fix";
+import {
+  SCREEN_NARRATOR_BLUEPRINTS_V119,
+  buildImperialPublishPackV119,
+  drawImperialScreenHudV119,
+  shareMediaNativeV119,
+} from "@/lib/imperialFiveV119";
 
 type Dialect = "egyptian" | "gulf" | "msa" | "english";
 type Tone = "sales" | "tutorial" | "viral_hook";
@@ -166,6 +172,9 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
   const [autoZoom, setAutoZoom] = useState<boolean>(true);
   const [showHookCard, setShowHookCard] = useState<boolean>(true);
   const [showWaveform, setShowWaveform] = useState<boolean>(true);
+  const [showRecHudV119, setShowRecHudV119] = useState<boolean>(true);
+  const [showLaserSpotlightV119, setShowLaserSpotlightV119] = useState<boolean>(true);
+  const [imperialStatusV119, setImperialStatusV119] = useState<string>("");
 
   const [frames, setFrames] = useState<ExtractedFrame[]>([]);
   const [segments, setSegments] = useState<NarratorSegment[]>([]);
@@ -796,8 +805,18 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
         });
         ctx.restore();
       }
+
+      // WAMDA V119 IMPERIAL: Live Broadcast 4K REC HUD + Animated Gold Laser Spotlight
+      if (showRecHudV119 || showLaserSpotlightV119) {
+        drawImperialScreenHudV119(ctx, w, h, curTime, {
+          showRecBadge: showRecHudV119,
+          showSpotlightRing: showLaserSpotlightV119,
+          showWaveform: false,
+          brandName: appName || "@WamdaWai",
+        });
+      }
     },
-    [autoZoom, layoutMode, showBadge, showCaptions, showHookCard, showWaveform, skin]
+    [autoZoom, layoutMode, showBadge, showCaptions, showHookCard, showWaveform, skin, showRecHudV119, showLaserSpotlightV119, appName]
   );
 
   const handleTogglePreview = async () => {
@@ -1099,6 +1118,28 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
     }
   };
 
+  const handleShareScreenPackV119 = async () => {
+    const pack = buildImperialPublishPackV119({
+      studio: "screennarrator",
+      topic: appName || hookTitle || "شرح تطبيق وميزة احترافية",
+      brand: "@WamdaWai",
+      isEn,
+    });
+    const res = await shareMediaNativeV119({
+      title: pack.titles[0],
+      text: pack.fullCopyText,
+    });
+    setImperialStatusV119(
+      res === "shared"
+        ? isEn
+          ? "📤 Shared Tutorial Publish Pack!"
+          : "📤 تم فتح المشاركة الفورية لحزمة نشر الشرح!"
+        : isEn
+        ? "📋 Copied Tutorial Publish Pack!"
+        : "📋 تم نسخ حزمة النشر التقنية (العناوين + الوصف + 12 هاشتاج)!"
+    );
+  };
+
   const hasAnyAudio = segments.some((s) => Boolean(s.audioBuffer));
 
   return (
@@ -1121,6 +1162,73 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
             ? "Upload any screen recording — AI reads every UI screen, pans & zooms onto each feature with a golden spotlight, writes synced narration, generates pure human voiceover, and exports a CapCut-grade MP4 Reel + 9:16 Cover."
             : "ارفع أي تسجيل شاشة لتطبيقك — الذكاء البصري بيعمل زوم سينمائي تلقائي وهالة ذهبية على كل زرار وميزة، يكتب الشرح المتزامن، يولّد صوت بشري صافي مع موجات صوتية وترجمة كاريوكي، ويصدّرلك MP4 + غلاف 9:16."}
         </p>
+      </div>
+
+      {/* WAMDA V119 IMPERIAL: Live Broadcast HUD Toggles + 6 Pro Tutorial Blueprints + Share Pack */}
+      <div className="rounded-2xl bg-gradient-to-r from-amber-500/10 via-slate-900/90 to-emerald-500/10 border border-amber-400/30 p-3 space-y-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] font-black text-amber-200">
+            👑 {isEn ? "Imperial Broadcast HUD & Pro Tutorial Blueprints" : "إضافات البث الإمبراطوري وقوالب الشرح الجاهزة"}
+          </span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShowRecHudV119((v) => !v)}
+              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black border transition ${
+                showRecHudV119
+                  ? "bg-rose-500/20 border-rose-400/50 text-rose-100"
+                  : "bg-white/5 border-white/15 text-white/60"
+              }`}
+            >
+              🔴 {isEn ? "4K PRO HUD" : "شارة 4K PRO"} {showRecHudV119 ? "✓" : ""}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowLaserSpotlightV119((v) => !v)}
+              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black border transition ${
+                showLaserSpotlightV119
+                  ? "bg-amber-400/20 border-amber-300/60 text-amber-100"
+                  : "bg-white/5 border-white/15 text-white/60"
+              }`}
+            >
+              🎯 {isEn ? "Gold Spotlight" : "ليزر ذهبي"} {showLaserSpotlightV119 ? "✓" : ""}
+            </button>
+            <button
+              type="button"
+              onClick={handleShareScreenPackV119}
+              className="px-2.5 py-1 rounded-lg text-[10.5px] font-black bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 hover:bg-emerald-500/30 transition"
+            >
+              📤 {isEn ? "Publish Pack" : "حزمة النشر"}
+            </button>
+          </div>
+        </div>
+        {imperialStatusV119 && (
+          <div className="text-[11px] font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-400/30 rounded-xl px-2.5 py-1.5">
+            {imperialStatusV119}
+          </div>
+        )}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+          {SCREEN_NARRATOR_BLUEPRINTS_V119.map((bp) => (
+            <button
+              key={bp.id}
+              type="button"
+              onClick={() => {
+                setAppName(isEn ? bp.labelEn : bp.labelAr);
+                setHookTitle(isEn ? bp.labelEn : bp.labelAr);
+                setImperialStatusV119(`👑 تم ضبط عنوان وأسلوب القالب: ${bp.labelAr}`);
+              }}
+              className="text-right rounded-xl px-2.5 py-2 bg-black/45 hover:bg-amber-400/15 border border-white/10 hover:border-amber-300/50 transition active:scale-95"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-xs">{bp.icon}</span>
+                <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-white/10 text-amber-200">{bp.tag}</span>
+              </div>
+              <div className="text-[11px] font-black text-white truncate mt-1">
+                {isEn ? bp.labelEn : bp.labelAr}
+              </div>
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Step 1: Upload + Options */}

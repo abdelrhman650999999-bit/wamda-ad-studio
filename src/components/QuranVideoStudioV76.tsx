@@ -4,6 +4,12 @@ import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import React, { useEffect, useRef, useState } from "react";
 import { SURAH_LIST_V76 } from "../lib/quranCatalogV76";
 import {
+  QURAN_VIRAL_PRESETS_V119,
+  buildImperialPublishPackV119,
+  renderQuranLuxuryCoverPngV119,
+  shareMediaNativeV119,
+} from "../lib/imperialFiveV119";
+import {
   QURAN_BACKDROPS_70,
   QURAN_VIRAL_PRESETS_70,
   QuranAspect70,
@@ -828,6 +834,59 @@ export default function QuranVideoStudioV76({ isEn = false }: { isEn?: boolean }
     }
   };
 
+  // WAMDA V119 IMPERIAL: 1-Tap Viral Quran Preset, 1080x1920 Luxury Cover PNG & Native Share Pack
+  const applyImperialQuranPresetV119 = (preset: (typeof QURAN_VIRAL_PRESETS_V119)[number]) => {
+    setSurah(preset.surah);
+    setFromAyah(preset.fromAyah);
+    setToAyah(preset.toAyah);
+    setReciter(preset.reciter);
+    setStatusMsg(
+      isEn
+        ? `Loaded ${preset.titleEn} — tap Load Verses to preview!`
+        : `👑 تم ضبط ${preset.titleAr} — اضغط «تحميل الآيات والتلاوة» للمعاينة الفورية!`
+    );
+    setErrorMsg("");
+  };
+
+  const handleExportQuranCoverV119 = () => {
+    const sampleAyah = verses[activeIdx]?.text || verses[0]?.text || "";
+    const url = renderQuranLuxuryCoverPngV119({
+      surahNameAr: surahNameAr || `سورة ${surah}`,
+      ayahRangeLabel: `الآيات ${fromAyah} – ${toAyah}`,
+      reciterLabel: reciter,
+      channelName: channelName || "@WamdaQuran",
+      sampleAyahText: sampleAyah,
+    });
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `wamda-quran-cover-1080x1920-s${surah}.png`;
+    a.click();
+    setStatusMsg(isEn ? "Luxury 1080x1920 Cover PNG saved!" : "👑 تم تحميل غلاف ريلز القرآن الفخم 1080×1920!");
+  };
+
+  const handleShareQuranPackV119 = async () => {
+    const pack = buildImperialPublishPackV119({
+      studio: "quran",
+      topic: `${surahNameAr || `سورة ${surah}`} (${fromAyah}-${toAyah})`,
+      brand: channelName || "@WamdaQuran",
+      isEn,
+    });
+    const res = await shareMediaNativeV119({
+      title: pack.titles[0],
+      text: pack.fullCopyText,
+    });
+    setStatusMsg(
+      res === "shared"
+        ? isEn
+          ? "Shared Quran Viral Pack!"
+          : "📤 تم فتح المشاركة الفورية لحزمة النشر القرآنية!"
+        : isEn
+        ? "Copied Viral Quran Publish Pack!"
+        : "📋 تم نسخ حزمة النشر القرآنية الكاملة (العناوين + الوصف + 12 هاشتاج)!"
+    );
+  };
+
   const previewMaxWClass =
     aspect === "9:16" ? "max-w-[240px]" : aspect === "1:1" ? "max-w-[270px]" : "max-w-[360px]";
 
@@ -849,6 +908,34 @@ export default function QuranVideoStudioV76({ isEn = false }: { isEn?: boolean }
               ? "Word-by-word glow • Video/Photo BG • 4 Islamic frames • 9:16 / 1:1 / 16:9 MP4"
               : "تظليل كلمة بكلمة • خلفية فيديو/صورة • 4 إطارات فاخرة • تصدير MP4 بكل المقاسات"}
           </p>
+        </div>
+      </div>
+
+      {/* WAMDA V119 IMPERIAL: 1-Tap High-Retention Quran Viral Packages */}
+      <div className="rounded-2xl bg-gradient-to-r from-amber-500/10 via-emerald-500/10 to-amber-500/10 border border-amber-400/30 p-2.5 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11px] font-black text-amber-200">
+            👑 {isEn ? "Imperial 1-Tap Viral Quran Presets" : "قوالب ريلز قرآنية فاخرة جاهزة بضغطة واحدة"}
+          </span>
+          <span className="text-[10px] font-bold text-emerald-300/90">
+            {isEn ? "100% Pure Recitation • Zero Music" : "تلاوة نقية 100% • بدون موسيقى"}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+          {QURAN_VIRAL_PRESETS_V119.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => applyImperialQuranPresetV119(preset)}
+              className="text-right rounded-xl px-2.5 py-2 bg-black/45 hover:bg-amber-400/15 border border-white/10 hover:border-amber-300/50 transition active:scale-95"
+            >
+              <div className="text-[9.5px] font-black text-amber-300">{preset.badge}</div>
+              <div className="text-[11px] font-black text-white truncate mt-0.5">
+                {isEn ? preset.titleEn : preset.titleAr}
+              </div>
+              <div className="text-[9.5px] text-white/55 truncate">{preset.vibeNote}</div>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -1439,6 +1526,25 @@ export default function QuranVideoStudioV76({ isEn = false }: { isEn?: boolean }
               className="py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-amber-200 text-[11px] font-black disabled:opacity-60"
             >
               🗂️ {isEn ? "All Carousel PNGs" : "كاروسيل كل الآيات PNG"}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={handleExportQuranCoverV119}
+              className="py-2.5 rounded-xl bg-gradient-to-r from-amber-500/25 to-emerald-500/25 hover:from-amber-500/35 hover:to-emerald-500/35 border border-amber-300/45 text-amber-100 text-[11px] font-black disabled:opacity-60"
+            >
+              👑 {isEn ? "1080×1920 Luxury Cover" : "غلاف ريلز فخم 1080×1920"}
+            </button>
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={handleShareQuranPackV119}
+              className="py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-100 text-[11px] font-black disabled:opacity-60"
+            >
+              📤 {isEn ? "Share Viral Pack" : "مشاركة + حزمة النشر"}
             </button>
           </div>
 

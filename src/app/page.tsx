@@ -1,14 +1,14 @@
 "use client";
-import WamdaCommerceTitan40 from "../components/WamdaCommerceTitan40";
-import WamdaPowerBar40 from "../components/WamdaPowerBar40";
-import WamdaSessionRecovery40 from "../components/WamdaSessionRecovery40";
-import WamdaMonetizePro30 from "../components/WamdaMonetizePro30";
-import MultiBrandKitBar30 from "../components/MultiBrandKitBar30";
-import WamdaCloudVaultSheet30 from "../components/WamdaCloudVaultSheet30";
 import React, { useState, useRef, useEffect } from "react";
 import dynamic from "next/dynamic";
-import WamdaProSuiteV100 from "../components/WamdaProSuiteV100";
-import WamdaGenesis20 from "../components/WamdaGenesis20";
+const WamdaCommerceTitan40 = dynamic(() => import("../components/WamdaCommerceTitan40"), { ssr: false });
+const WamdaPowerBar40 = dynamic(() => import("../components/WamdaPowerBar40"), { ssr: false });
+const WamdaSessionRecovery40 = dynamic(() => import("../components/WamdaSessionRecovery40"), { ssr: false });
+const WamdaMonetizePro30 = dynamic(() => import("../components/WamdaMonetizePro30"), { ssr: false });
+const MultiBrandKitBar30 = dynamic(() => import("../components/MultiBrandKitBar30"), { ssr: false });
+const WamdaCloudVaultSheet30 = dynamic(() => import("../components/WamdaCloudVaultSheet30"), { ssr: false });
+const WamdaProSuiteV100 = dynamic(() => import("../components/WamdaProSuiteV100"), { ssr: false });
+const WamdaGenesis20 = dynamic(() => import("../components/WamdaGenesis20"), { ssr: false });
 import StudioErrorBoundary from "../components/StudioErrorBoundary";
 import {
   WamdaCommandPalette30,
@@ -105,6 +105,7 @@ const VideoCoverTitleStudio = dynamic(() => import("../components/VideoCoverTitl
 const WhiteboardAnimationStudio = dynamic(() => import("../components/WhiteboardAnimationStudio"), { ssr: false, loading: StudioLazyFallback });
 const AutoPilotEpisodeStudio = dynamic(() => import("../components/AutoPilotEpisodeStudio"), { ssr: false, loading: StudioLazyFallback });
 const QuranVideoStudioV76 = dynamic(() => import("../components/QuranVideoStudioV76"), { ssr: false, loading: StudioLazyFallback });
+const ScreenNarratorStudio = dynamic(() => import("../components/ScreenNarratorStudio"), { ssr: false, loading: StudioLazyFallback });
 const ProductAdReelStudio = dynamic(() => import("../components/ProductAdReelStudio"), { ssr: false, loading: StudioLazyFallback });
 const DocsSlidesExamStudio = dynamic(() => import("../components/DocsSlidesExamStudio"), { ssr: false, loading: StudioLazyFallback });
 
@@ -277,7 +278,8 @@ export default function Home() {
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
   const [focusMode, setFocusMode] = useState(true);
-  const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "whiteboard" | "videocover" | "scriptmotion" | "productad" | "docssuite" | "quran" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("autopilot");
+  const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "screennarrator" | "whiteboard" | "videocover" | "scriptmotion" | "productad" | "docssuite" | "quran" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("screennarrator");
+  const [showMoreStudios, setShowMoreStudios] = useState(false);
   const [useClassicMotionV88, setUseClassicMotionV88] = useState(false);
   const [socialProofPopups, setSocialProofPopups] = useState(true);
   const [previewPlaying, setPreviewPlaying] = useState(false);
@@ -4196,13 +4198,13 @@ ${tags}`;
       if (Array.isArray(u)) usedCodes = u;
     } catch {}
 
-    if (code !== "WAMDA-2026-VIP" && usedCodes.includes(code)) {
+    if (usedCodes.includes(code)) {
       setPromoMsg("تم استخدام هذا الكود من قبل على هذا الجهاز");
       return;
     }
 
     let matchedTier: PlanTier | null = null;
-    if (code === "WAMDA-2026-VIP" || /^WAMDA-LT-[A-Z0-9]{4}$/.test(code)) {
+    if (/^WAMDA-LT-[A-Z0-9]{4}$/.test(code)) {
       matchedTier = "lifetime";
     } else if (/^WAMDA-ST-[A-Z0-9]{4}$/.test(code)) {
       matchedTier = "starter";
@@ -4230,10 +4232,8 @@ ${tags}`;
 
     localStorage.setItem("wamda_plan_v12", JSON.stringify(nextPlan));
     localStorage.setItem("wamda_pro", "1");
-    if (code !== "WAMDA-2026-VIP") {
-      const nextUsed = [code, ...usedCodes].slice(0, 50);
-      localStorage.setItem("wamda_used_codes", JSON.stringify(nextUsed));
-    }
+    const nextUsed = [code, ...usedCodes].slice(0, 50);
+    localStorage.setItem("wamda_used_codes", JSON.stringify(nextUsed));
     setActivePlan(nextPlan);
     setIsPro(true);
     setPromoCode("");
@@ -4441,44 +4441,51 @@ ${tags}`;
       {/* TAB 2: STUDIO PRODUCT PHOTOSHOOT */}
       {tab === "photoshoot" && (
         <section className="max-w-xl mx-auto p-4 space-y-4">
-          {/* V100 FLAGSHIP PRO LAB STUDIO SWITCHER (UNIFIED OBSIDIAN + SVG ICONS) */}
-          <div className="p-2 rounded-3xl bg-white/[0.03] border border-white/[0.09] space-y-2 shadow-[0_16px_44px_-22px_rgba(0,0,0,0.9)]">
-            <button
-              type="button"
-              onClick={() => setPhotoStudioTab("autopilot")}
-              className={`w-full py-3 px-3.5 rounded-2xl text-xs font-black flex items-center justify-between gap-2 transition active:scale-[0.98] ${
-                photoStudioTab === "autopilot"
-                  ? "bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 shadow-lg"
-                  : "bg-white/[0.04] border border-white/[0.08] text-white hover:bg-white/[0.07]"
-              }`}
-            >
-              <span className="inline-flex items-center gap-2">
-                <IconClapper className="w-4 h-4" />
-                <span>
-                  {isEn
-                    ? "1-Click Episode Factory • Brand Brain"
-                    : "مصنع الحلقات بضغطة واحدة • ذاكرة القناة ومشاريعي"}
-                </span>
+          {/* V102 CLEAN FLAGSHIP PRO LAB SWITCHER (TOP 4 CORE STUDIOS + COLLAPSIBLE MORE TOOLS) */}
+          <div className="p-3 rounded-3xl bg-white/[0.03] border border-white/[0.09] space-y-2.5 shadow-[0_16px_44px_-22px_rgba(0,0,0,0.9)]">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-black text-amber-300/90">
+                {isEn ? "⚡ Core Flagship Studios" : "⚡ أقوى 4 استوديوهات أساسية"}
               </span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-black ${photoStudioTab === "autopilot" ? "bg-slate-950/15 text-slate-950" : "bg-amber-400/15 text-amber-300"}`}>
-                PRO
+              <span className="text-[10px] font-bold text-white/45">
+                {isEn ? "Clean Focus Mode" : "واجهة مركّزة وسريعة"}
               </span>
-            </button>
+            </div>
 
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {[
-                { id: "montage", ar: "المونتاج", en: "Montage", Icon: IconFilm },
-                { id: "motion", ar: "موشن جرافيك", en: "Motion", Icon: IconClapper },
-                { id: "whiteboard", ar: "أنيميشن بورد", en: "Whiteboard", Icon: IconPenBoard },
-                { id: "videocover", ar: "غلاف وعنوان", en: "Cover + Title", Icon: IconImageCover },
-                { id: "scriptmotion", ar: "اسكربت ← موشن", en: "Script → Motion", Icon: IconScript },
-                { id: "longvideo", ar: "فيديو طويل", en: "Long Video", Icon: IconTvPlay },
-                { id: "titan", ar: "أدوات خارقة", en: "4-in-1 Pro", Icon: IconBolt },
-                { id: "portrait", ar: "صور فخمة", en: "Portrait", Icon: IconPortrait },
-                { id: "product", ar: "منتجات 3D", en: "3D Studio", Icon: IconCube3D },
-                { id: "productad", ar: "ريلز منتج", en: "Product Reel", Icon: IconMegaphone },
-                { id: "quran", ar: "القرآن الكريم", en: "Quran Studio", Icon: IconBookOpen },
-                { id: "docssuite", ar: "عروض ومذكرات", en: "Docs & Slides", Icon: IconPresentation },
+                {
+                  id: "screennarrator",
+                  ar: "شرح الشاشة 🎙️",
+                  en: "Screen Narrator",
+                  subAr: "ارفع تسجيل شاشة والذكاء يشرحه",
+                  subEn: "AI synced demo voiceover",
+                  Icon: IconTvPlay,
+                },
+                {
+                  id: "productad",
+                  ar: "ريلز منتج 🔥",
+                  en: "Product Ad Reel",
+                  subAr: "إعلان ريلز فوري من صورة منتج",
+                  subEn: "Instant product ad reel",
+                  Icon: IconMegaphone,
+                },
+                {
+                  id: "whiteboard",
+                  ar: "أنيميشن بورد ✍️",
+                  en: "Whiteboard",
+                  subAr: "فيديوهات شرح وايت بورد احترافية",
+                  subEn: "Hand-drawn explainer video",
+                  Icon: IconPenBoard,
+                },
+                {
+                  id: "quran",
+                  ar: "القرآن الكريم 🕌",
+                  en: "Quran Cinema",
+                  subAr: "تلاوات وكاروسيل وريلز فخم",
+                  subEn: "Luxury Quran reels & cards",
+                  Icon: IconBookOpen,
+                },
               ].map((st) => {
                 const active = photoStudioTab === st.id;
                 const IconComp = st.Icon;
@@ -4487,18 +4494,71 @@ ${tags}`;
                     key={st.id}
                     type="button"
                     onClick={() => setPhotoStudioTab(st.id as typeof photoStudioTab)}
-                    className={`py-2.5 px-2 rounded-2xl text-[11px] font-bold flex flex-col items-center justify-center gap-1.5 border transition active:scale-95 ${
+                    className={`p-3 rounded-2xl text-right flex flex-col gap-1 border transition active:scale-[0.98] ${
                       active
-                        ? "bg-white text-slate-950 border-white shadow-md"
-                        : "bg-white/[0.025] border-white/[0.06] text-white/70 hover:text-white hover:bg-white/[0.05]"
+                        ? "bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-slate-950 border-amber-300 shadow-lg"
+                        : "bg-white/[0.035] border-white/[0.08] text-white hover:bg-white/[0.07]"
                     }`}
                   >
-                    <IconComp className={`w-4 h-4 ${active ? "text-slate-950" : "text-amber-300/90"}`} />
-                    <span className="truncate max-w-full">{isEn ? st.en : st.ar}</span>
+                    <div className="flex items-center gap-2">
+                      <IconComp className={`w-4 h-4 shrink-0 ${active ? "text-slate-950" : "text-amber-300"}`} />
+                      <span className="text-xs font-black truncate">{isEn ? st.en : st.ar}</span>
+                    </div>
+                    <span className={`text-[10px] leading-snug line-clamp-1 ${active ? "text-slate-900/80 font-bold" : "text-white/55"}`}>
+                      {isEn ? st.subEn : st.subAr}
+                    </span>
                   </button>
                 );
               })}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowMoreStudios((v) => !v)}
+              className="w-full py-2.5 px-3 rounded-2xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.08] text-[11px] font-black text-white/80 flex items-center justify-between transition"
+            >
+              <span>
+                {isEn
+                  ? "✨ More Specialized Studios (10 tools)"
+                  : "✨ أدوات واستوديوهات إضافية متقدمة (10 أدوات)"}
+              </span>
+              <span className="text-amber-300">{showMoreStudios ? "▲ إخفاء" : "▼ عرض الكل"}</span>
+            </button>
+
+            {showMoreStudios && (
+              <div className="grid grid-cols-3 gap-1.5 pt-1">
+                {[
+                  { id: "autopilot", ar: "مصنع الحلقات", en: "Episode Factory", Icon: IconClapper },
+                  { id: "montage", ar: "المونتاج", en: "Montage", Icon: IconFilm },
+                  { id: "motion", ar: "موشن جرافيك", en: "Motion", Icon: IconClapper },
+                  { id: "videocover", ar: "غلاف وعنوان", en: "Cover + Title", Icon: IconImageCover },
+                  { id: "scriptmotion", ar: "اسكربت ← موشن", en: "Script → Motion", Icon: IconScript },
+                  { id: "longvideo", ar: "فيديو طويل", en: "Long Video", Icon: IconTvPlay },
+                  { id: "titan", ar: "أدوات خارقة", en: "4-in-1 Pro", Icon: IconBolt },
+                  { id: "portrait", ar: "صور فخمة", en: "Portrait", Icon: IconPortrait },
+                  { id: "product", ar: "منتجات 3D", en: "3D Studio", Icon: IconCube3D },
+                  { id: "docssuite", ar: "عروض ومذكرات", en: "Docs & Slides", Icon: IconPresentation },
+                ].map((st) => {
+                  const active = photoStudioTab === st.id;
+                  const IconComp = st.Icon;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setPhotoStudioTab(st.id as typeof photoStudioTab)}
+                      className={`py-2.5 px-2 rounded-2xl text-[11px] font-bold flex flex-col items-center justify-center gap-1.5 border transition active:scale-95 ${
+                        active
+                          ? "bg-white text-slate-950 border-white shadow-md"
+                          : "bg-white/[0.025] border-white/[0.06] text-white/70 hover:text-white hover:bg-white/[0.05]"
+                      }`}
+                    >
+                      <IconComp className={`w-4 h-4 ${active ? "text-slate-950" : "text-amber-300/90"}`} />
+                      <span className="truncate max-w-full">{isEn ? st.en : st.ar}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <ProLabCommandBarV101 activeTab={photoStudioTab} isEn={isEn} />
@@ -4516,6 +4576,12 @@ ${tags}`;
           {photoStudioTab === "productad" && (
             <StudioErrorBoundary>
               <ProductAdReelStudio isEn={isEn} adLang={adLang} />
+            </StudioErrorBoundary>
+          )}
+
+          {photoStudioTab === "screennarrator" && (
+            <StudioErrorBoundary>
+              <ScreenNarratorStudio isEn={isEn} />
             </StudioErrorBoundary>
           )}
 
@@ -4967,13 +5033,7 @@ ${tags}`;
                     dir="ltr"
                     className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-left"
                   />
-                  <input
-                    value={ownerInstaPay}
-                    onChange={(e) => setOwnerInstaPay(e.target.value)}
-                    placeholder="عنوان إنستاباي (مثال: name@instapay)"
-                    dir="ltr"
-                    className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 text-xs text-left"
-                  />
+
                   <input
                     value={ownerPayLink}
                     onChange={(e) => setOwnerPayLink(e.target.value)}

@@ -1,5 +1,7 @@
 "use client";
 import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
+import { remuxFragmentedMp4ToStandard } from "../lib/fmp4ToStandardMp4";
+import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import React, { useState, useRef, useEffect } from "react";
 import {
   CameraMotionKey,
@@ -240,7 +242,167 @@ export default function CinemaMontageStudio({
   const [showSafeZone, setShowSafeZone] = useState(false);
   const [fxSubTab, setFxSubTab] = useState<"lut" | "mg" | "pro" | "director" | "sfx">("lut");
 
-  const applyCommercialLookV102 = (mode: "tiktok" | "luxury" | "edu" | "promo") => {
+  const [proWorkbenchOpen, setProWorkbenchOpen] = useState(false);
+
+  // V105 LEGENDARY: Instant 1-Tap Live Demo Project (Zero network, renders 3 luxury 9:16 scenes in 0.2s!)
+  const handleLaunchInstantDemoV105 = async () => {
+    try {
+      const scenes = [
+        {
+          id: `demo_v105_1_${Date.now()}`,
+          title: isEn ? "WAMDA CINEMA" : "ومضة سينما PRO",
+          sub: isEn ? "Turn any phone clip into a viral ad" : "حوّل أي فيديو من موبايلك لإعلان سينمائي",
+          badge: isEn ? "SCENE 01 • HOOK" : "المشهد 1 • خطف الانتباه",
+          c1: "#090d1a", c2: "#1e1b4b", accent: "#f5c542",
+          trans: "whip" as MontageTransKey,
+          cam: "zoomIn" as CameraMotionKey,
+        },
+        {
+          id: `demo_v105_2_${Date.now()}`,
+          title: isEn ? "AI AUTO-CUT & CAPTIONS" : "قص ذكي + كابشن كارايوكي",
+          sub: isEn ? "Remove silences + Studio Voice + Zero Music" : "حذف الصمت تلقائياً • صوت نقي بدون موسيقى",
+          badge: isEn ? "SCENE 02 • MAGIC" : "المشهد 2 • السحر السينمائي",
+          c1: "#071a16", c2: "#0f2f25", accent: "#10b981",
+          trans: "lightLeak" as MontageTransKey,
+          cam: "panRight" as CameraMotionKey,
+        },
+        {
+          id: `demo_v105_3_${Date.now()}`,
+          title: isEn ? "1080p ANDROID MP4" : "تصدير 1080p قياسي للأندرويد",
+          sub: isEn ? "Ready for TikTok, Reels & WhatsApp in 1 Tap" : "جاهز للواتساب وتيك توك وريلز بضغطة واحدة",
+          badge: isEn ? "SCENE 03 • EXPORT" : "المشهد 3 • جاهز للنشر",
+          c1: "#1a0b14", c2: "#2e1065", accent: "#fbbf24",
+          trans: "dissolve" as MontageTransKey,
+          cam: "zoomOut" as CameraMotionKey,
+        },
+      ];
+
+      const newClips: MontageClip[] = [];
+      for (const sc of scenes) {
+        const cv = document.createElement("canvas");
+        cv.width = 720;
+        cv.height = 1280;
+        const g = cv.getContext("2d");
+        if (g) {
+          const bg = g.createLinearGradient(0, 0, 720, 1280);
+          bg.addColorStop(0, sc.c1);
+          bg.addColorStop(1, sc.c2);
+          g.fillStyle = bg;
+          g.fillRect(0, 0, 720, 1280);
+
+          // Volumetric golden/emerald studio glow orbs
+          const orb = g.createRadialGradient(360, 420, 30, 360, 420, 420);
+          orb.addColorStop(0, sc.accent + "44");
+          orb.addColorStop(1, "rgba(0,0,0,0)");
+          g.fillStyle = orb;
+          g.fillRect(0, 0, 720, 1280);
+
+          // Subtle luxury geometric frame
+          g.strokeStyle = sc.accent + "55";
+          g.lineWidth = 3;
+          g.strokeRect(42, 90, 636, 1100);
+
+          // Badge pill
+          g.fillStyle = sc.accent + "28";
+          g.fillRect(180, 290, 360, 56);
+          g.strokeStyle = sc.accent;
+          g.lineWidth = 2;
+          g.strokeRect(180, 290, 360, 56);
+
+          g.textAlign = "center";
+          g.fillStyle = sc.accent;
+          g.font = "900 24px Cairo, sans-serif";
+          g.fillText(sc.badge, 360, 326);
+
+          // Main Title
+          g.fillStyle = "#ffffff";
+          g.font = "900 54px Cairo, sans-serif";
+          g.fillText(sc.title, 360, 520);
+
+          // Subtitle
+          g.fillStyle = "#e2e8f0";
+          g.font = "700 30px Cairo, sans-serif";
+          g.fillText(sc.sub, 360, 600);
+        }
+        const dataUrl = cv.toDataURL("image/jpeg", 0.9);
+        const img = new Image();
+        await new Promise<void>((res) => {
+          img.onload = () => res();
+          img.onerror = () => res();
+          img.src = dataUrl;
+        });
+        imageMapRef.current.set(sc.id, img);
+        newClips.push({
+          id: sc.id,
+          name: sc.title,
+          kind: "image",
+          url: dataUrl,
+          thumbUrl: dataUrl,
+          sourceDuration: 3.2,
+          trimStart: 0,
+          trimEnd: 3.2,
+          speed: 1,
+          volume: 1,
+          muted: false,
+          fitMode: "cover",
+          zoom: 1.04,
+          flipX: false,
+          rotation: 0,
+          cameraMotion: sc.cam,
+          transitionOut: sc.trans,
+        });
+      }
+
+      setClips(newClips);
+      setActiveClipIdx(0);
+      setRatio("9:16");
+      setV69Lut("warmGolden");
+      setShowRetentionBar(true);
+      setSfxEnabled(false);
+      setCaptions([
+        {
+          id: `demo_cap_1_${Date.now()}`,
+          startSec: 0.1,
+          endSec: 3.0,
+          text: isEn ? "Transform raw phone clips into cinema!" : "حوّل أي لقطة عادية لإعلان سينمائي فاخر!",
+          style: "hormozi",
+          anim: "zoomBurst",
+          posY: "bottom",
+          scale: 1.05,
+        },
+        {
+          id: `demo_cap_2_${Date.now()}`,
+          startSec: 3.2,
+          endSec: 6.2,
+          text: isEn ? "Auto silence cut + 100% Zero Music" : "قص السكوت تلقائياً + بدون موسيقى 100%",
+          style: "gold",
+          anim: "bouncePop",
+          posY: "bottom",
+          scale: 1.05,
+        },
+        {
+          id: `demo_cap_3_${Date.now()}`,
+          startSec: 6.4,
+          endSec: 9.4,
+          text: isEn ? "Export Standard 1080p MP4 in 1 Tap!" : "تصدير MP4 قياسي 1080p بضغطة واحدة!",
+          style: "fire",
+          anim: "slideUp",
+          posY: "bottom",
+          scale: 1.05,
+        },
+      ]);
+      setActiveCapIdx(0);
+      setAiMsg(
+        isEn
+          ? "⚡ Live Demo loaded! Hit Play or tap Before/After to see the magic!"
+          : "⚡ تم تحميل المشروع التجريبي السينمائي! اضغط تشغيل أو جرّب زر (قبل/بعد) وشوف الفرق!"
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const applyCommercialLookV102 = (mode: "tiktok" | "luxury" | "edu" | "promo" | "dawah" | "netflix") => {
     if (mode === "tiktok") {
       setRatio("9:16");
       setBrightness(104);
@@ -249,7 +411,7 @@ export default function CinemaMontageStudio({
       setVignette(18);
       setCinemaBars(false);
       setShowRetentionBar(true);
-      setSfxEnabled(true);
+      setSfxEnabled(false);
       setClips((prev) =>
         prev.map((c, idx) => ({
           ...c,
@@ -266,7 +428,7 @@ export default function CinemaMontageStudio({
       setVignette(34);
       setCinemaBars(true);
       setShowRetentionBar(false);
-      setSfxEnabled(true);
+      setSfxEnabled(false);
       setClips((prev) =>
         prev.map((c) => ({ ...c, cameraMotion: "zoomIn", transitionOut: "dissolve" }))
       );
@@ -279,11 +441,34 @@ export default function CinemaMontageStudio({
       setVignette(8);
       setCinemaBars(false);
       setShowRetentionBar(true);
-      setSfxEnabled(true);
+      setSfxEnabled(false);
       setClips((prev) =>
         prev.map((c) => ({ ...c, cameraMotion: "none", transitionOut: "cut" }))
       );
       setAiMsg(isEn ? "Applied Crisp YouTube Explainer Look (16:9 + Clean Cuts)" : "تم تطبيق ستايل الشرح التعليمي الواضح (16:9 يوتيوب + إضاءة نقية)");
+    } else if (mode === "dawah") {
+      setRatio("9:16");
+      setV69Lut("emeraldQuran");
+      setVignette(35);
+      setShowRetentionBar(false);
+      setSfxEnabled(false);
+      setClips((prev) =>
+        prev.map((c) => ({ ...c, cameraMotion: "zoomIn", transitionOut: "dissolve" }))
+      );
+      setCaptions((prev) => prev.map((cp) => ({ ...cp, style: "glass", posY: "center" })));
+      setAiMsg(isEn ? "Applied Pure Calm Look (100% Zero Music)!" : "تم تطبيق ستايل المحتوى الديني والتوعوي النقي (بدون موسيقى 100%) ✨");
+    } else if (mode === "netflix") {
+      setRatio("16:9");
+      setV69Lut("tealOrange");
+      setVignette(42);
+      setContrast(118);
+      setShowRetentionBar(false);
+      setSfxEnabled(false);
+      setClips((prev) =>
+        prev.map((c) => ({ ...c, cameraMotion: "panRight", transitionOut: "shutter" }))
+      );
+      setCaptions((prev) => prev.map((cp) => ({ ...cp, style: "lowerThird", posY: "bottom" })));
+      setAiMsg(isEn ? "Applied Netflix Documentary Look (16:9)!" : "تم تطبيق ستايل سينما نيتفليكس الوثائقي (16:9) 🎬");
     } else {
       setRatio("4:5");
       setBrightness(103);
@@ -292,7 +477,7 @@ export default function CinemaMontageStudio({
       setVignette(22);
       setCinemaBars(false);
       setShowRetentionBar(true);
-      setSfxEnabled(true);
+      setSfxEnabled(false);
       setClips((prev) =>
         prev.map((c) => ({ ...c, cameraMotion: "zoomOut", transitionOut: "flash" }))
       );
@@ -320,7 +505,7 @@ export default function CinemaMontageStudio({
   const [pasteScript, setPasteScript] = useState("");
 
   // Audio, Original Video Audio, Voiceover & Pure Cinema SFX (ZERO MUSIC!)
-  const [sfxEnabled, setSfxEnabled] = useState(true);
+  const [sfxEnabled, setSfxEnabled] = useState(false);
   const [customSfxMarkers, setCustomSfxMarkers] = useState<Array<{ id: string; timeSec: number; kind: SfxKindV70 }>>([]);
   const [voiceFxPreset, setVoiceFxPreset] = useState<VoiceFxPresetV93>("radioDeep");
   const [waveformStyle, setWaveformStyle] = useState<WaveformStyleV94>("none");
@@ -1506,7 +1691,7 @@ export default function CinemaMontageStudio({
       }
 
       if (data.voiceoverScript) setVoScript(String(data.voiceoverScript));
-      setSfxEnabled(true);
+      setSfxEnabled(false);
       playheadRef.current = 0;
       setPlayheadSec(0);
 
@@ -1958,6 +2143,11 @@ export default function CinemaMontageStudio({
       recorder.stop();
       let finalBlob = await donePromise;
       if (isMp4) {
+        const standardMp4 = await remuxFragmentedMp4ToStandard(finalBlob, totalDuration);
+        if (standardMp4 && standardMp4.size > 1000) {
+          finalBlob = standardMp4;
+        }
+        finalBlob = await fixMp4DurationForReels(finalBlob, totalDuration);
         finalBlob = await patchMp4DurationV72(finalBlob, totalDuration);
       }
 
@@ -1966,8 +2156,8 @@ export default function CinemaMontageStudio({
       setExportProgress(100);
       setStatusMsg(
         isEn
-          ? `✅ ${quality} Video ready (${totalDuration.toFixed(1)}s — Original Audio + SFX, Zero Music)!`
-          : `✅ الفيديو جاهز بجودة ${quality} (${totalDuration.toFixed(1)} ثانية — بالصوت الأصلي والمؤثرات وبدون موسيقى)!`
+          ? `✅ ${quality} Android-Standard MP4 ready (${totalDuration.toFixed(1)}s — 100% Original Audio, Zero Music)!`
+          : `✅ الفيديو جاهز بصيغة MP4 قياسية للأندرويد والواتساب وتيك توك (${quality} • ${totalDuration.toFixed(1)} ثانية — صوت نقي بدون موسيقى)!`
       );
     } catch (err: unknown) {
       setStatusMsg(
@@ -2008,7 +2198,7 @@ export default function CinemaMontageStudio({
               )}
             </div>
             <h2 className="text-base font-black text-white tracking-tight">
-              {isEn ? "Cinema Montage Studio 3.0" : "استوديو المونتاج السينمائي 3.0"}
+              {isEn ? "Wamda Cinema Montage v105 LEGENDARY" : "استوديو المونتاج السينمائي الخارق v105"}
             </h2>
             <p className="text-[11px] text-white/60 mt-0.5">
               {isEn
@@ -2053,20 +2243,30 @@ export default function CinemaMontageStudio({
               {isEn ? "AI Auto-Captions" : "تفريغ كلام AI"}
             </div>
             <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] py-2 px-1.5 text-[10px] font-bold text-white/75">
-              {isEn ? "Zero-Music SFX" : "مؤثرات بدون موسيقى"}
+              {isEn ? "Android Standard MP4" : "تصدير MP4 قياسي للأندرويد"}
             </div>
           </div>
-          <label className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-black text-xs shadow-xl cursor-pointer active:scale-95 transition">
-            <IconSparkles className="w-4 h-4" />
-            <span>{isEn ? "Choose Videos or Photos" : "اختار فيديوهات أو صور من الموبايل"}</span>
-            <input
-              type="file"
-              accept="video/*,image/*"
-              multiple
-              onChange={handleAddMediaFiles}
-              className="hidden"
-            />
-          </label>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+            <label className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-black text-xs shadow-xl cursor-pointer active:scale-95 transition">
+              <IconSparkles className="w-4 h-4" />
+              <span>{isEn ? "Choose Videos or Photos" : "اختار فيديوهات أو صور من الموبايل"}</span>
+              <input
+                type="file"
+                accept="video/*,image/*"
+                multiple
+                onChange={handleAddMediaFiles}
+                className="hidden"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleLaunchInstantDemoV105}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 font-black text-xs shadow-lg active:scale-95 transition"
+            >
+              <IconBolt className="w-4 h-4" />
+              <span>{isEn ? "Try Instant Cinema Demo" : "⚡ جرّب المونتاج السينمائي فوراً"}</span>
+            </button>
+          </div>
         </div>
       ) : (
         <>
@@ -2129,13 +2329,15 @@ export default function CinemaMontageStudio({
                   : "✂️ احذف السكوت تلقائياً"}
               </button>
             </div>
-            {/* V102 1-Tap Commercial Look Presets */}
-            <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+            {/* V105 6 Legendary 1-Tap Commercial Master Looks */}
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-0.5">
               {[
-                { id: "tiktok" as const, ar: "تيك توك سريع", en: "TikTok Ad" },
-                { id: "luxury" as const, ar: "ريلز فخم", en: "Luxury" },
-                { id: "edu" as const, ar: "شرح 16:9", en: "YouTube" },
-                { id: "promo" as const, ar: "عرض 4:5", en: "Promo 4:5" },
+                { id: "tiktok" as const, ar: "🔥 تيك توك فيرال", en: "🔥 TikTok Viral" },
+                { id: "luxury" as const, ar: "👑 دبي الذهبي", en: "👑 Dubai Gold" },
+                { id: "edu" as const, ar: "🎙️ بودكاست/شرح", en: "🎙️ Podcast" },
+                { id: "promo" as const, ar: "🛍️ عرض وخصم", en: "🛍️ Promo 4:5" },
+                { id: "dawah" as const, ar: "📖 توعوي نقي", en: "📖 Pure Calm" },
+                { id: "netflix" as const, ar: "🎬 نيتفليكس", en: "🎬 Cinema" },
               ].map((lk) => (
                 <button
                   key={lk.id}
@@ -2154,6 +2356,28 @@ export default function CinemaMontageStudio({
             )}
           </div>
 
+          {/* V105 Clean Quick vs Pro Workbench Switch */}
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="text-[11px] font-black text-white/75">
+              {proWorkbenchOpen
+                ? isEn ? "🎛️ Pro Director Suite Active" : "🎛️ وضع المحترفين مفتوح (كل الأدوات المتقدمة)"
+                : isEn ? "⚡ Clean Quick Mode (CapCut-Simple)" : "⚡ الوضع السريع المبسّط (نظيف وسريع على الموبايل)"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setProWorkbenchOpen((v) => !v)}
+              className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition active:scale-95 ${
+                proWorkbenchOpen
+                  ? "bg-amber-400 text-slate-950 border-amber-300"
+                  : "bg-white/10 text-amber-200 border-amber-400/35"
+              }`}
+            >
+              {proWorkbenchOpen
+                ? isEn ? "Switch to Quick Mode" : "✨ رجوع للوضع السريع"
+                : isEn ? "🎛️ Open Pro Tools" : "🎛️ فتح أدوات المحترفين"}
+            </button>
+          </div>
+          {proWorkbenchOpen && (
           <MontageProEngine30
             isEn={isEn}
             clips={clips}
@@ -2182,7 +2406,7 @@ export default function CinemaMontageStudio({
               );
             }}
             onAutoFixReadiness={() => {
-              setSfxEnabled(true);
+              setSfxEnabled(false);
               setShowRetentionBar(true);
               if (captions.length === 0 && clips.length > 0) {
                 const dur = Math.max(4, totalDuration || 10);
@@ -2217,6 +2441,7 @@ export default function CinemaMontageStudio({
             }}
             onNotify={(msg) => setAiMsg(msg)}
           />
+          )}
 
           {/* LIVE MONITOR STAGE */}
           <div className="rounded-3xl bg-[#05050a] border border-white/15 p-3 space-y-2.5 shadow-2xl">

@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-v102-clean-flagship";
+const CACHE_NAME = "wamda-v103-miracle-cinema";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

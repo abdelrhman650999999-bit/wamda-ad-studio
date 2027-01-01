@@ -20,6 +20,9 @@ type NarratorSegment = {
   featureBadge: string;
   caption: string;
   narration: string;
+  focusX: number;
+  focusY: number;
+  zoom: number;
 };
 
 function formatSec(sec: number): string {
@@ -36,7 +39,7 @@ function getDialectInstruction(dialect: string): string {
     case "msa":
       return "اكتب الشرح بالعربية الفصحى السلسة الحديثة الواضحة المناسبة للتعليق الصوتي الاحترافي.";
     case "english":
-      return "Write the entire narration, feature badges, captions, and social caption in natural, punchy American English.";
+      return "Write the entire hookTitle, narration, feature badges, captions, and social caption in natural, punchy American English.";
     default:
       return "اكتب الشرح باللهجة المصرية العامية الطبيعية الواضحة والقريبة للناس (مثل: بص هنا، بضغطة واحدة، هيطلعلك فوراً).";
   }
@@ -75,6 +78,10 @@ function parseJsonSafe(raw: string): Record<string, unknown> | null {
   }
 }
 
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
 export async function POST(req: NextRequest) {
   try {
     const keys = getGeminiApiKeys();
@@ -106,7 +113,7 @@ export async function POST(req: NextRequest) {
 
     const targetSegments = Math.max(3, Math.min(7, Math.round(durationSec / 5)));
 
-    const promptText = `أنت مخرج إعلانات ومعلّق صوتي محترف متخصص في شرح التطبيقات والمواقع (App Demo & Product Walkthrough Reels).
+    const promptText = `أنت مخرج إعلانات ومونتير سينمائي ومعلّق صوتي محترف متخصص في فيديوهات شرح التطبيقات الفيرال (Apple-style App Demo Reels).
 أمامك ${frames.length} لقطات حقيقية مأخوذة بالترتيب الزمني من تسجيل شاشة مدته ${durationSec.toFixed(1)} ثانية.
 ${appName ? `اسم التطبيق / المنتج: ${appName}` : ""}
 ${offer ? `العرض أو الدعوة المطلوبة في نهاية الفيديو: ${offer}` : ""}
@@ -116,22 +123,31 @@ ${getToneInstruction(tone)}
 قواعد صارمة جداً:
 1. انظر بدقة لكل لقطة واقرأ الأزرار والنصوص والنتائج والشاشات الظاهرة فعلياً فيها. اشرح الميزات الحقيقية التي تراها أمامك بالترتيب الزمني ولا تخترع ميزات غير موجودة.
 2. قسّم الشرح إلى ${targetSegments} مقاطع متتالية تغطي الفيديو من الثانية 0 إلى الثانية ${Math.round(durationSec)} بدون فراغات.
-3. طول نص narration في كل مقطع يجب أن يناسب مدة المقطع بالثواني (حوالي 2.3 كلمة لكل ثانية — يعني مقطع 4 ثواني = 8 إلى 11 كلمة فقط) حتى لا يسبق الصوت الفيديو.
+3. طول نص narration في كل مقطع يجب أن يناسب مدة المقطع بالثواني (حوالي 2.3 كلمة لكل ثانية) حتى يظل الصوت متزامناً مع الشاشة.
 4. نص narration يكون كلاماً منطوقاً طبيعياً 100% بدون أي إيموجي أو رموز أو أقواس أو نجوم.
-5. featureBadge عنوان قصير جداً (2 إلى 4 كلمات) يظهر كشارة فوق الفيديو للميزة الظاهرة في هذا المقطع.
-6. caption جملة مختصرة وجذابة (4 إلى 9 كلمات) تظهر كترجمة سفلية على الفيديو.
-7. socialCaption كابشن جاهز للنشر على تيك توك وإنستجرام مع 5 هاشتاجات مناسبة.
+5. لكل مقطع حدّد إحداثيات الزوم والتركيز السينمائي على أهم زر أو بطاقة ظاهرة في الشاشة:
+   - focusX: رقم من 20 إلى 80 (الموضع الأفقي للميزة بنسبة مئوية من الشاشة)
+   - focusY: رقم من 20 إلى 80 (الموضع الرأسي للميزة بنسبة مئوية من الشاشة)
+   - zoom: رقم بين 1.0 (شاشة كاملة) و 1.38 (زوم سينمائي على الميزة)
+6. hookTitle: عنوان خطاف قصير وقوي جداً (3 إلى 7 كلمات) يظهر كغلاف وكارت افتتاحي في أول ثانيتين يوقف المشاهد.
+7. featureBadge: عنوان قصير (2 إلى 4 كلمات) يظهر كشارة فوق الفيديو للميزة الظاهرة.
+8. caption: جملة مختصرة وجذابة (4 إلى 9 كلمات) تظهر كترجمة كاريوكي متحركة.
+9. socialCaption: كابشن جاهز للنشر على تيك توك وإنستجرام مع 5 هاشتاجات.
 
 أرجع JSON فقط بهذا الشكل الدقيق بدون أي كلام إضافي:
 {
   "detectedAppTitle": "اسم التطبيق أو الخدمة الظاهرة في الشاشة",
+  "hookTitle": "عنوان خطاف قوي يوقف التمرير",
   "segments": [
     {
       "startSec": 0,
       "endSec": 4,
       "featureBadge": "اختبار سريع",
       "caption": "اختبر مستواك الحقيقي في 60 ثانية",
-      "narration": "بص هنا أول ما تفتح التطبيق هيطلعلك اختبار سريع يعرفك مستواك الحقيقي"
+      "narration": "بص هنا أول ما تفتح التطبيق هيطلعلك اختبار سريع يعرفك مستواك الحقيقي",
+      "focusX": 50,
+      "focusY": 42,
+      "zoom": 1.18
     }
   ],
   "socialCaption": "كابشن جاهز للنشر مع هاشتاجات"
@@ -230,10 +246,12 @@ ${getToneInstruction(tone)}
               featureBadge: String(obj.featureBadge || `ميزة ${idx + 1}`).trim().slice(0, 42),
               caption: String(obj.caption || cleanNarration).trim().slice(0, 110),
               narration: cleanNarration,
+              focusX: clamp(Number(obj.focusX) || 50, 20, 80),
+              focusY: clamp(Number(obj.focusY) || 45, 20, 80),
+              zoom: clamp(Number(obj.zoom) || (idx % 2 === 0 ? 1.08 : 1.22), 1.0, 1.38),
             };
           });
 
-          // Normalize boundaries so segments stay cleanly ordered and cover the video
           for (let i = 0; i < segments.length; i++) {
             if (i === 0) segments[i].startSec = 0;
             else segments[i].startSec = segments[i - 1].endSec;
@@ -249,6 +267,11 @@ ${getToneInstruction(tone)}
           return NextResponse.json({
             model,
             detectedAppTitle: String(parsed?.detectedAppTitle || appName || "التطبيق").trim(),
+            hookTitle: String(
+              parsed?.hookTitle || segments[0]?.caption || appName || "اكتشف الميزة الجديدة"
+            )
+              .trim()
+              .slice(0, 70),
             segments,
             socialCaption: String(parsed?.socialCaption || "").trim(),
           });

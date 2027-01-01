@@ -7,6 +7,7 @@ import { fixMp4DurationForReels } from "@/lib/mp4Fix";
 type Dialect = "egyptian" | "gulf" | "msa" | "english";
 type Tone = "sales" | "tutorial" | "viral_hook";
 type LayoutMode = "reels916" | "original";
+type StudioSkin = "obsidian" | "apple" | "cyber";
 
 type ExtractedFrame = {
   timestampSec: number;
@@ -21,6 +22,9 @@ type NarratorSegment = {
   featureBadge: string;
   caption: string;
   narration: string;
+  focusX: number;
+  focusY: number;
+  zoom: number;
   audioUrl?: string;
   audioBuffer?: AudioBuffer;
   audioDurSec?: number;
@@ -34,11 +38,65 @@ const VOICE_OPTIONS = [
   { id: "Aoede", ar: "دافئ وهادئ (Aoede)", en: "Warm & Calm (Aoede)" },
 ];
 
+const SKIN_STYLES: Record<
+  StudioSkin,
+  {
+    bgTop: string;
+    bgMid: string;
+    bgBot: string;
+    accent: string;
+    accentSoft: string;
+    frameBorder: string;
+    pillBg: string;
+    pillText: string;
+    badgeText: string;
+  }
+> = {
+  obsidian: {
+    bgTop: "#050814",
+    bgMid: "#0d1528",
+    bgBot: "#040711",
+    accent: "#f5c542",
+    accentSoft: "rgba(245, 197, 66, 0.35)",
+    frameBorder: "rgba(245, 197, 66, 0.55)",
+    pillBg: "rgba(7, 11, 20, 0.90)",
+    pillText: "#ffffff",
+    badgeText: "#fde68a",
+  },
+  apple: {
+    bgTop: "#f1f5f9",
+    bgMid: "#e2e8f0",
+    bgBot: "#cbd5e1",
+    accent: "#0f172a",
+    accentSoft: "rgba(15, 23, 42, 0.22)",
+    frameBorder: "rgba(15, 23, 42, 0.25)",
+    pillBg: "rgba(15, 23, 42, 0.92)",
+    pillText: "#ffffff",
+    badgeText: "#ffffff",
+  },
+  cyber: {
+    bgTop: "#09041c",
+    bgMid: "#130b33",
+    bgBot: "#050919",
+    accent: "#38bdf8",
+    accentSoft: "rgba(56, 189, 248, 0.35)",
+    frameBorder: "rgba(168, 85, 247, 0.65)",
+    pillBg: "rgba(10, 8, 28, 0.90)",
+    pillText: "#ffffff",
+    badgeText: "#7dd3fc",
+  },
+};
+
 function fmtTime(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
   const m = Math.floor(s / 60);
   const r = s % 60;
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function easeInOutCubic(t: number): number {
+  const x = Math.max(0, Math.min(1, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
 function drawRoundedRect(
@@ -59,31 +117,32 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function wrapCanvasText(
+function wrapWordsToLines(
   ctx: CanvasRenderingContext2D,
-  text: string,
+  words: string[],
   maxWidth: number,
   maxLines = 2
-): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+): Array<{ words: string[]; startIdx: number }> {
   if (!words.length) return [];
-  const lines: string[] = [];
-  let line = words[0];
+  const lines: Array<{ words: string[]; startIdx: number }> = [];
+  let cur: string[] = [words[0]];
+  let startIdx = 0;
+
   for (let i = 1; i < words.length; i++) {
-    const test = `${line} ${words[i]}`;
+    const test = [...cur, words[i]].join(" ");
     if (ctx.measureText(test).width <= maxWidth) {
-      line = test;
+      cur.push(words[i]);
     } else {
-      lines.push(line);
-      line = words[i];
+      lines.push({ words: cur, startIdx });
+      cur = [words[i]];
+      startIdx = i;
       if (lines.length >= maxLines - 1) {
-        const rest = words.slice(i + 1).join(" ");
-        line = rest ? `${line} ${rest}` : line;
+        cur = words.slice(i);
         break;
       }
     }
   }
-  lines.push(line);
+  lines.push({ words: cur, startIdx });
   return lines.slice(0, maxLines);
 }
 
@@ -95,12 +154,18 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
 
   const [appName, setAppName] = useState<string>("");
   const [offer, setOffer] = useState<string>("");
+  const [hookTitle, setHookTitle] = useState<string>("");
   const [dialect, setDialect] = useState<Dialect>("egyptian");
   const [tone, setTone] = useState<Tone>("sales");
   const [voice, setVoice] = useState<string>("Charon");
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("reels916");
+  const [skin, setSkin] = useState<StudioSkin>("obsidian");
+
   const [showCaptions, setShowCaptions] = useState<boolean>(true);
   const [showBadge, setShowBadge] = useState<boolean>(true);
+  const [autoZoom, setAutoZoom] = useState<boolean>(true);
+  const [showHookCard, setShowHookCard] = useState<boolean>(true);
+  const [showWaveform, setShowWaveform] = useState<boolean>(true);
 
   const [frames, setFrames] = useState<ExtractedFrame[]>([]);
   const [segments, setSegments] = useState<NarratorSegment[]>([]);
@@ -121,12 +186,18 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewRafRef = useRef<number>(0);
   const previewAudioCtxRef = useRef<AudioContext | null>(null);
+  const previewAnalyserRef = useRef<AnalyserNode | null>(null);
   const previewSourcesRef = useRef<AudioBufferSourceNode[]>([]);
   const segmentsRef = useRef<NarratorSegment[]>([]);
+  const hookTitleRef = useRef<string>("");
 
   useEffect(() => {
     segmentsRef.current = segments;
   }, [segments]);
+
+  useEffect(() => {
+    hookTitleRef.current = hookTitle;
+  }, [hookTitle]);
 
   useEffect(() => {
     return () => {
@@ -148,9 +219,7 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
       previewRafRef.current = 0;
     }
     const vid = previewVideoRef.current;
-    if (vid) {
-      vid.pause();
-    }
+    if (vid) vid.pause();
     previewSourcesRef.current.forEach((s) => {
       try {
         s.stop();
@@ -173,6 +242,7 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
     setVideoName(file.name);
     setFrames([]);
     setSegments([]);
+    setHookTitle("");
     setSocialCaption("");
     setExportedUrl("");
     setErrorMsg("");
@@ -251,89 +321,10 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
         imageBase64: base64,
         previewUrl: dataUrl,
       });
-      setProgressPct(Math.round(((i + 1) / count) * 45));
+      setProgressPct(Math.round(((i + 1) / count) * 35));
     }
 
     return extracted;
-  };
-
-  const handleAnalyzeScreen = async () => {
-    if (!videoUrl) {
-      setErrorMsg(isEn ? "Upload a screen recording first." : "ارفع تسجيل الشاشة الأول.");
-      return;
-    }
-    stopPreview();
-    setAnalyzing(true);
-    setErrorMsg("");
-    setProgressPct(5);
-    setStatusMsg(
-      isEn
-        ? "Extracting keyframes from your screen recording..."
-        : "جاري استخراج لقطات الشاشة بالثواني..."
-    );
-
-    try {
-      const dur = videoDuration > 0 ? videoDuration : 18;
-      const extracted = await extractKeyframes(videoUrl, dur);
-      setFrames(extracted);
-
-      setProgressPct(55);
-      setStatusMsg(
-        isEn
-          ? "AI Vision is reading every screen and writing synced narration..."
-          : "الذكاء البصري بيقرأ الشاشة وبيكتب شرح الميزات المتزامن..."
-      );
-
-      const res = await fetch("/api/screen-narrator", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          frames: extracted.map((f) => ({
-            timestampSec: f.timestampSec,
-            imageBase64: f.imageBase64,
-            mimeType: "image/jpeg",
-          })),
-          durationSec: dur,
-          appName,
-          offer,
-          dialect,
-          tone,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "فشل تحليل الشاشة");
-      }
-
-      const nextSegments: NarratorSegment[] = (data.segments || []).map(
-        (s: Omit<NarratorSegment, "id">, idx: number) => ({
-          id: `seg-${Date.now()}-${idx}`,
-          startSec: Number(s.startSec || 0),
-          endSec: Number(s.endSec || 4),
-          featureBadge: String(s.featureBadge || ""),
-          caption: String(s.caption || ""),
-          narration: String(s.narration || ""),
-        })
-      );
-
-      setSegments(nextSegments);
-      if (data.detectedAppTitle && !appName.trim()) {
-        setAppName(String(data.detectedAppTitle));
-      }
-      setSocialCaption(String(data.socialCaption || ""));
-      setProgressPct(100);
-      setStatusMsg(
-        isEn
-          ? `Ready! ${nextSegments.length} synced feature segments written. Now generate voiceover.`
-          : `تم بنجاح! اتكتب ${nextSegments.length} مقاطع شرح متزامنة مع الشاشة. اضغط توليد الصوت دلوقتي.`
-      );
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "حدث خطأ أثناء تحليل الشاشة");
-      setStatusMsg("");
-    } finally {
-      setAnalyzing(false);
-    }
   };
 
   const synthesizeSegmentAudio = async (
@@ -370,6 +361,134 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
     return { url, buffer: decoded, dur: decoded.duration };
   };
 
+  const generateAllAudioForList = async (list: NarratorSegment[], basePct = 0) => {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioCtx();
+    try {
+      const updated = [...list];
+      for (let i = 0; i < updated.length; i++) {
+        setStatusMsg(
+          isEn
+            ? `Generating studio human voice (${i + 1}/${updated.length})...`
+            : `جاري توليد الصوت البشري الصافي للمشهد ${i + 1} من ${updated.length}...`
+        );
+        const result = await synthesizeSegmentAudio(updated[i], ctx);
+        updated[i] = {
+          ...updated[i],
+          audioUrl: result.url,
+          audioBuffer: result.buffer,
+          audioDurSec: result.dur,
+          generatingAudio: false,
+        };
+        setSegments([...updated]);
+        const span = 100 - basePct;
+        setProgressPct(Math.round(basePct + ((i + 1) / updated.length) * span));
+      }
+      return updated;
+    } finally {
+      await ctx.close().catch(() => {});
+    }
+  };
+
+  const runAnalysis = async (autoVoice: boolean) => {
+    if (!videoUrl) {
+      setErrorMsg(isEn ? "Upload a screen recording first." : "ارفع تسجيل الشاشة الأول.");
+      return;
+    }
+    stopPreview();
+    setAnalyzing(true);
+    setErrorMsg("");
+    setProgressPct(5);
+    setStatusMsg(
+      isEn
+        ? "Extracting keyframes from your screen recording..."
+        : "جاري استخراج لقطات الشاشة بالثواني..."
+    );
+
+    try {
+      const dur = videoDuration > 0 ? videoDuration : 18;
+      const extracted = await extractKeyframes(videoUrl, dur);
+      setFrames(extracted);
+
+      setProgressPct(45);
+      setStatusMsg(
+        isEn
+          ? "AI Cinema Director is mapping focus zoom & writing synced narration..."
+          : "المخرج البصري بيحدد نقاط الزوم وبيكتب الشرح المتزامن مع كل ميزة..."
+      );
+
+      const res = await fetch("/api/screen-narrator", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          frames: extracted.map((f) => ({
+            timestampSec: f.timestampSec,
+            imageBase64: f.imageBase64,
+            mimeType: "image/jpeg",
+          })),
+          durationSec: dur,
+          appName,
+          offer,
+          dialect,
+          tone,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "فشل تحليل الشاشة");
+
+      const nextSegments: NarratorSegment[] = (data.segments || []).map(
+        (s: Omit<NarratorSegment, "id">, idx: number) => ({
+          id: `seg-${Date.now()}-${idx}`,
+          startSec: Number(s.startSec || 0),
+          endSec: Number(s.endSec || 4),
+          featureBadge: String(s.featureBadge || ""),
+          caption: String(s.caption || ""),
+          narration: String(s.narration || ""),
+          focusX: Number(s.focusX || 50),
+          focusY: Number(s.focusY || 45),
+          zoom: Number(s.zoom || 1.15),
+        })
+      );
+
+      setSegments(nextSegments);
+      if (data.detectedAppTitle && !appName.trim()) {
+        setAppName(String(data.detectedAppTitle));
+      }
+      setHookTitle(String(data.hookTitle || ""));
+      setSocialCaption(String(data.socialCaption || ""));
+
+      if (autoVoice && nextSegments.length > 0) {
+        setProgressPct(60);
+        setGeneratingAllAudio(true);
+        try {
+          await generateAllAudioForList(nextSegments, 60);
+          setStatusMsg(
+            isEn
+              ? "Auto-Pilot Complete! Preview or export your cinematic MP4 Reel now."
+              : "تم السحر بالكامل! شغّل المعاينة السينمائية أو صدّر الفيديو MP4 دلوقتي."
+          );
+        } finally {
+          setGeneratingAllAudio(false);
+        }
+      } else {
+        setProgressPct(100);
+        setStatusMsg(
+          isEn
+            ? `Ready! ${nextSegments.length} cinematic segments written.`
+            : `تم بنجاح! اتكتب ${nextSegments.length} مقاطع بالزوم التلقائي. اضغط توليد الصوت دلوقتي.`
+        );
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "حدث خطأ أثناء تحليل الشاشة");
+      setStatusMsg("");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
   const handleGenerateSingleAudio = async (id: string) => {
     const target = segments.find((s) => s.id === id);
     if (!target || !target.narration.trim()) return;
@@ -379,7 +498,9 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
     );
 
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new AudioCtx();
       const result = await synthesizeSegmentAudio(target, ctx);
       await ctx.close().catch(() => {});
@@ -411,39 +532,16 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
     setGeneratingAllAudio(true);
     setErrorMsg("");
     setProgressPct(0);
-
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AudioCtx();
-
     try {
-      const updated = [...segments];
-      for (let i = 0; i < updated.length; i++) {
-        setStatusMsg(
-          isEn
-            ? `Generating human voiceover (${i + 1}/${updated.length})...`
-            : `جاري توليد الصوت البشري للمشهد ${i + 1} من ${updated.length}...`
-        );
-        const result = await synthesizeSegmentAudio(updated[i], ctx);
-        updated[i] = {
-          ...updated[i],
-          audioUrl: result.url,
-          audioBuffer: result.buffer,
-          audioDurSec: result.dur,
-          generatingAudio: false,
-        };
-        setSegments([...updated]);
-        setProgressPct(Math.round(((i + 1) / updated.length) * 100));
-      }
-
+      await generateAllAudioForList(segments, 0);
       setStatusMsg(
         isEn
-          ? "All voiceovers are ready! Preview or export your MP4 Reel now."
+          ? "All human voiceovers are ready! Preview or export MP4."
           : "كل الأصوات البشرية جاهزة! شغّل المعاينة أو صدّر الفيديو MP4 دلوقتي."
       );
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "فشل توليد الصوت البشري");
     } finally {
-      await ctx.close().catch(() => {});
       setGeneratingAllAudio(false);
     }
   };
@@ -456,22 +554,51 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
       h: number,
       curTime: number,
       totalDur: number,
-      segs: NarratorSegment[]
+      segs: NarratorSegment[],
+      freqData?: Uint8Array | null
     ) => {
-      // Luxury dark studio backdrop
+      const theme = SKIN_STYLES[skin];
+
+      // 1. Studio Backdrop
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, "#050814");
-      bg.addColorStop(0.5, "#0b1224");
-      bg.addColorStop(1, "#050814");
+      bg.addColorStop(0, theme.bgTop);
+      bg.addColorStop(0.5, theme.bgMid);
+      bg.addColorStop(1, theme.bgBot);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      // Fit screen recording cleanly with rounded luxury phone frame
+      // Subtle ambient spotlight behind phone frame
+      const radGlow = ctx.createRadialGradient(w / 2, h * 0.45, w * 0.05, w / 2, h * 0.45, w * 0.72);
+      radGlow.addColorStop(0, theme.accentSoft);
+      radGlow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = radGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      // Active segment & smooth camera ease
+      const activeIdx = segs.findIndex((s) => curTime >= s.startSec && curTime <= s.endSec);
+      const segIdx = activeIdx !== -1 ? activeIdx : Math.max(0, segs.length - 1);
+      const activeSeg = segs[segIdx];
+      const segDur = activeSeg ? Math.max(0.5, activeSeg.endSec - activeSeg.startSec) : 3;
+      const segProgress = activeSeg ? Math.max(0, Math.min(1, (curTime - activeSeg.startSec) / segDur)) : 0;
+
+      // Compute smooth cinematic zoom & pan
+      const targetZoom = autoZoom && activeSeg ? activeSeg.zoom : 1.0;
+      const smoothRamp =
+        segProgress < 0.22
+          ? easeInOutCubic(segProgress / 0.22)
+          : segProgress > 0.85
+            ? easeInOutCubic((1 - segProgress) / 0.15)
+            : 1;
+      const curZoom = 1 + (targetZoom - 1) * smoothRamp;
+      const fx = activeSeg ? activeSeg.focusX / 100 : 0.5;
+      const fy = activeSeg ? activeSeg.focusY / 100 : 0.45;
+
+      // Phone frame geometry
       const vw = vid.videoWidth || 720;
       const vh = vid.videoHeight || 1280;
-      const padX = layoutMode === "reels916" ? Math.round(w * 0.045) : 0;
+      const padX = layoutMode === "reels916" ? Math.round(w * 0.05) : 0;
       const padTop = layoutMode === "reels916" ? Math.round(h * 0.095) : 0;
-      const padBot = layoutMode === "reels916" ? Math.round(h * 0.145) : 0;
+      const padBot = layoutMode === "reels916" ? Math.round(h * 0.17) : 0;
       const boxW = w - padX * 2;
       const boxH = h - padTop - padBot;
 
@@ -481,90 +608,196 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
       const drawX = Math.round((w - drawW) / 2);
       const drawY = Math.round(padTop + (boxH - drawH) / 2);
 
+      // Draw clipped screen recording with cinematic pan+zoom
       ctx.save();
-      drawRoundedRect(ctx, drawX, drawY, drawW, drawH, layoutMode === "reels916" ? 26 : 0);
+      drawRoundedRect(ctx, drawX, drawY, drawW, drawH, layoutMode === "reels916" ? 28 : 0);
       ctx.clip();
-      ctx.drawImage(vid, drawX, drawY, drawW, drawH);
+
+      const zoomedW = drawW * curZoom;
+      const zoomedH = drawH * curZoom;
+      const maxOffsetX = Math.max(0, zoomedW - drawW);
+      const maxOffsetY = Math.max(0, zoomedH - drawH);
+      const offsetX = maxOffsetX * fx;
+      const offsetY = maxOffsetY * fy;
+      ctx.drawImage(vid, drawX - offsetX, drawY - offsetY, zoomedW, zoomedH);
+
+      // Pulsing golden spotlight ring on focused UI element when zoomed
+      if (autoZoom && curZoom > 1.06 && activeSeg) {
+        const spotX = drawX - offsetX + zoomedW * fx;
+        const spotY = drawY - offsetY + zoomedH * fy;
+        const pulse = 1 + Math.sin(curTime * 7) * 0.12;
+        const ringR = Math.round(w * 0.055 * pulse);
+
+        ctx.beginPath();
+        ctx.arc(spotX, spotY, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(spotX, spotY, ringR * 1.45, 0, Math.PI * 2);
+        ctx.strokeStyle = theme.accentSoft;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
       ctx.restore();
 
+      // Luxury phone border
       if (layoutMode === "reels916") {
         ctx.save();
-        drawRoundedRect(ctx, drawX, drawY, drawW, drawH, 26);
-        ctx.strokeStyle = "rgba(245, 197, 66, 0.42)";
-        ctx.lineWidth = 3;
+        drawRoundedRect(ctx, drawX, drawY, drawW, drawH, 28);
+        ctx.strokeStyle = theme.frameBorder;
+        ctx.lineWidth = 3.5;
         ctx.stroke();
         ctx.restore();
       }
 
-      // Top thin gold progress bar
+      // Top thin progress bar
       const pct = totalDur > 0 ? Math.min(1, Math.max(0, curTime / totalDur)) : 0;
       ctx.fillStyle = "rgba(255,255,255,0.14)";
       ctx.fillRect(0, 0, w, 6);
-      ctx.fillStyle = "#f5c542";
+      ctx.fillStyle = theme.accent;
       ctx.fillRect(0, 0, Math.round(w * pct), 6);
 
-      // Active segment lookup
-      const activeSeg =
-        segs.find((s) => curTime >= s.startSec && curTime <= s.endSec) ||
-        segs[segs.length - 1];
+      // Opening Viral Hook Card (first 2.1 seconds)
+      if (showHookCard && hookTitleRef.current && curTime < 2.1) {
+        const alpha = curTime < 1.65 ? 1 : Math.max(0, (2.1 - curTime) / 0.45);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const hSize = Math.round(w * 0.052);
+        ctx.font = `900 ${hSize}px Cairo, sans-serif`;
+        const hWords = hookTitleRef.current.trim().split(/\s+/);
+        const hLines = wrapWordsToLines(ctx, hWords, w - 96, 2);
+        const lh = Math.round(hSize * 1.38);
+        const cardH = hLines.length * lh + 34;
+        const cardW = w - 56;
+        const cx = 28;
+        const cy = Math.round(h * 0.36);
 
+        drawRoundedRect(ctx, cx, cy, cardW, cardH, 22);
+        ctx.fillStyle = "rgba(5, 8, 20, 0.92)";
+        ctx.fill();
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = "#fde68a";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        hLines.forEach((ln, idx) => {
+          ctx.fillText(ln.words.join(" "), w / 2, cy + 17 + lh * idx + lh / 2);
+        });
+        ctx.restore();
+      }
+
+      // Top Feature Badge pill
       if (activeSeg && showBadge && activeSeg.featureBadge) {
         ctx.save();
         const fontSize = Math.round(w * 0.036);
         ctx.font = `800 ${fontSize}px Cairo, sans-serif`;
         const badgeTxt = `✨ ${activeSeg.featureBadge}`;
-        const tw = Math.min(w - 60, ctx.measureText(badgeTxt).width + 44);
+        const tw = Math.min(w - 56, ctx.measureText(badgeTxt).width + 44);
         const bh = Math.round(fontSize * 2.05);
         const bx = Math.round((w - tw) / 2);
-        const by = Math.round(h * 0.028);
+        const by = Math.round(h * 0.026);
 
         drawRoundedRect(ctx, bx, by, tw, bh, bh / 2);
-        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.fillStyle = theme.pillBg;
         ctx.fill();
-        ctx.strokeStyle = "#f5c542";
+        ctx.strokeStyle = theme.accent;
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        ctx.fillStyle = "#fde68a";
+        ctx.fillStyle = theme.badgeText;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(badgeTxt, w / 2, by + bh / 2 + 1);
         ctx.restore();
       }
 
+      // Live Human Voice Waveform Bars above Captions
+      if (showWaveform) {
+        ctx.save();
+        const barCount = 24;
+        const waveW = Math.round(w * 0.48);
+        const startX = Math.round((w - waveW) / 2);
+        const baseY = h - Math.round(h * 0.145);
+        const barGap = waveW / barCount;
+        const barW = Math.max(3, Math.floor(barGap * 0.55));
+        for (let i = 0; i < barCount; i++) {
+          let amp = 0.18;
+          if (freqData && freqData.length > i * 2) {
+            amp = Math.max(0.15, freqData[i * 2] / 255);
+          } else {
+            amp = 0.22 + Math.abs(Math.sin(curTime * 9 + i * 0.55)) * 0.55;
+          }
+          const bh = Math.round(6 + amp * 26);
+          ctx.fillStyle = theme.accent;
+          drawRoundedRect(ctx, startX + i * barGap, baseY - bh / 2, barW, bh, barW / 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Word-by-Word Golden Karaoke Captions
       if (activeSeg && showCaptions && (activeSeg.caption || activeSeg.narration)) {
         ctx.save();
+        const capText = (activeSeg.caption || activeSeg.narration).trim();
+        const capWords = capText.split(/\s+/).filter(Boolean);
         const capSize = Math.round(w * 0.042);
         ctx.font = `900 ${capSize}px Cairo, sans-serif`;
-        const lines = wrapCanvasText(
-          ctx,
-          activeSeg.caption || activeSeg.narration,
-          w - 76,
-          2
-        );
+        const lines = wrapWordsToLines(ctx, capWords, w - 76, 2);
         const lineH = Math.round(capSize * 1.42);
-        const pillH = lines.length * lineH + 28;
-        const pillW = w - 44;
-        const px = 22;
-        const py = h - pillH - Math.round(h * 0.035);
+        const pillH = lines.length * lineH + 26;
+        const pillW = w - 40;
+        const px = 20;
+        const py = h - pillH - Math.round(h * 0.024);
 
         drawRoundedRect(ctx, px, py, pillW, pillH, 20);
-        ctx.fillStyle = "rgba(7, 11, 20, 0.88)";
+        ctx.fillStyle = theme.pillBg;
         ctx.fill();
-        ctx.strokeStyle = "rgba(245, 197, 66, 0.55)";
+        ctx.strokeStyle = theme.frameBorder;
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        ctx.fillStyle = "#ffffff";
-        ctx.textAlign = "center";
+        const activeWordGlobal = Math.min(
+          capWords.length - 1,
+          Math.floor(segProgress * capWords.length)
+        );
+        const isArabic = /[\u0600-\u06FF]/.test(capText);
         ctx.textBaseline = "middle";
-        lines.forEach((ln, idx) => {
-          ctx.fillText(ln, w / 2, py + 14 + lineH * idx + lineH / 2);
+
+        lines.forEach((ln, lIdx) => {
+          const cy = py + 13 + lineH * lIdx + lineH / 2;
+          const spaceW = ctx.measureText(" ").width;
+          const widths = ln.words.map((wd) => ctx.measureText(wd).width);
+          const totalLineW =
+            widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, ln.words.length - 1);
+
+          if (isArabic) {
+            let cursorX = w / 2 + totalLineW / 2;
+            ctx.textAlign = "right";
+            ln.words.forEach((wd, wIdx) => {
+              const gIdx = ln.startIdx + wIdx;
+              ctx.fillStyle = gIdx === activeWordGlobal ? "#f5c542" : theme.pillText;
+              ctx.fillText(wd, cursorX, cy);
+              cursorX -= widths[wIdx] + spaceW;
+            });
+          } else {
+            let cursorX = w / 2 - totalLineW / 2;
+            ctx.textAlign = "left";
+            ln.words.forEach((wd, wIdx) => {
+              const gIdx = ln.startIdx + wIdx;
+              ctx.fillStyle = gIdx === activeWordGlobal ? "#f5c542" : theme.pillText;
+              ctx.fillText(wd, cursorX, cy);
+              cursorX += widths[wIdx] + spaceW;
+            });
+          }
         });
         ctx.restore();
       }
     },
-    [layoutMode, showBadge, showCaptions]
+    [autoZoom, layoutMode, showBadge, showCaptions, showHookCard, showWaveform, skin]
   );
 
   const handleTogglePreview = async () => {
@@ -575,16 +808,23 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
     const vid = previewVideoRef.current;
     const canvas = previewCanvasRef.current;
     if (!vid || !canvas || !videoUrl) return;
-
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!previewAudioCtxRef.current || previewAudioCtxRef.current.state === "closed") {
       previewAudioCtxRef.current = new AudioCtx();
     }
     const actx = previewAudioCtxRef.current;
     if (actx.state === "suspended") await actx.resume();
+
+    const analyser = actx.createAnalyser();
+    analyser.fftSize = 64;
+    analyser.connect(actx.destination);
+    previewAnalyserRef.current = analyser;
+    const freqBuf = new Uint8Array(analyser.frequencyBinCount);
 
     vid.muted = true;
     vid.currentTime = 0;
@@ -596,7 +836,7 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
       if (!seg.audioBuffer) continue;
       const src = actx.createBufferSource();
       src.buffer = seg.audioBuffer;
-      src.connect(actx.destination);
+      src.connect(analyser);
       src.start(now + Math.max(0, seg.startSec));
       srcs.push(src);
     }
@@ -608,6 +848,7 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
         stopPreview();
         return;
       }
+      analyser.getByteFrequencyData(freqBuf);
       renderCompositeFrame(
         ctx,
         vid,
@@ -615,11 +856,84 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
         canvas.height,
         vid.currentTime,
         videoDuration || vid.duration || 15,
-        segmentsRef.current
+        segmentsRef.current,
+        freqBuf
       );
       previewRafRef.current = requestAnimationFrame(tick);
     };
     previewRafRef.current = requestAnimationFrame(tick);
+  };
+
+  const handleDownloadCoverPng = async () => {
+    if (!frames.length) return;
+    const img = new Image();
+    img.src = frames[0].previewUrl;
+    await new Promise<void>((resolve) => {
+      img.onload = () => resolve();
+      img.onerror = () => resolve();
+    });
+
+    const w = 1080;
+    const h = 1920;
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return;
+
+    const theme = SKIN_STYLES[skin];
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, theme.bgTop);
+    bg.addColorStop(0.5, theme.bgMid);
+    bg.addColorStop(1, theme.bgBot);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Draw phone screenshot in center
+    const boxW = 820;
+    const boxH = 1220;
+    const scale = Math.min(boxW / Math.max(1, img.width), boxH / Math.max(1, img.height));
+    const dw = Math.round(img.width * scale);
+    const dh = Math.round(img.height * scale);
+    const dx = Math.round((w - dw) / 2);
+    const dy = 410;
+
+    ctx.save();
+    drawRoundedRect(ctx, dx, dy, dw, dh, 42);
+    ctx.clip();
+    ctx.drawImage(img, dx, dy, dw, dh);
+    ctx.restore();
+
+    ctx.save();
+    drawRoundedRect(ctx, dx, dy, dw, dh, 42);
+    ctx.strokeStyle = theme.accent;
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.restore();
+
+    // Bold Hook Headline at top
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "900 68px Cairo, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const title = hookTitle || segments[0]?.caption || appName || "شاهد الميزة الجديدة";
+    const lines = wrapWordsToLines(ctx, title.split(/\s+/), 940, 2);
+    lines.forEach((ln, i) => {
+      ctx.fillText(ln.words.join(" "), w / 2, 180 + i * 94);
+    });
+
+    // Bottom badge
+    drawRoundedRect(ctx, 180, 1710, 720, 110, 55);
+    ctx.fillStyle = theme.accent;
+    ctx.fill();
+    ctx.fillStyle = "#050814";
+    ctx.font = "900 44px Cairo, sans-serif";
+    ctx.fillText(appName || "Wamda Cinema Demo", w / 2, 1765);
+
+    const a = document.createElement("a");
+    a.download = `wamda-reel-cover-${Date.now()}.png`;
+    a.href = cv.toDataURL("image/png");
+    a.click();
   };
 
   const handleExportMp4 = async () => {
@@ -631,11 +945,13 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
     setProgressPct(2);
     setStatusMsg(
       isEn
-        ? "Rendering your narrated screen demo video..."
-        : "جاري تسجيل ودمج تسجيل الشاشة مع التعليق الصوتي البشري..."
+        ? "Rendering cinematic auto-zoom MP4 Reel..."
+        : "جاري تصدير الفيديو السينمائي بالزوم التلقائي والكاريوكي والصوت البشري..."
     );
 
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const actx = new AudioCtx();
 
     try {
@@ -666,6 +982,11 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
       );
 
       const dest = actx.createMediaStreamDestination();
+      const analyser = actx.createAnalyser();
+      analyser.fftSize = 64;
+      analyser.connect(dest);
+      const freqBuf = new Uint8Array(analyser.frequencyBinCount);
+
       const canvasStream = canvas.captureStream(30);
       const mixedStream = new MediaStream([
         ...canvasStream.getVideoTracks(),
@@ -680,12 +1001,13 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
         "video/webm",
       ];
       const chosenMime =
-        mimeCandidates.find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) ||
-        "";
+        mimeCandidates.find(
+          (m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)
+        ) || "";
 
       const recorder = new MediaRecorder(
         mixedStream,
-        chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 3_200_000 } : undefined
+        chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 3_500_000 } : undefined
       );
       const chunks: Blob[] = [];
       recorder.ondataavailable = (ev) => {
@@ -708,7 +1030,7 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
         if (!seg.audioBuffer) continue;
         const src = actx.createBufferSource();
         src.buffer = seg.audioBuffer;
-        src.connect(dest);
+        src.connect(analyser);
         src.start(startAudioAt + Math.max(0, seg.startSec));
       }
 
@@ -717,7 +1039,17 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
         const loop = () => {
           const elapsed = (performance.now() - startWall) / 1000;
           const vTime = Math.min(vid.currentTime, totalDur);
-          renderCompositeFrame(ctx, vid, outW, outH, Math.max(vTime, elapsed), totalDur, segments);
+          analyser.getByteFrequencyData(freqBuf);
+          renderCompositeFrame(
+            ctx,
+            vid,
+            outW,
+            outH,
+            Math.max(vTime, elapsed),
+            totalDur,
+            segments,
+            freqBuf
+          );
           setProgressPct(Math.min(92, Math.round((elapsed / totalDur) * 90)));
 
           if (elapsed >= totalDur + 0.25 || (vid.ended && elapsed >= totalDur - 0.1)) {
@@ -735,12 +1067,12 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
 
       const isMp4 = (finalBlob.type || "").toLowerCase().includes("mp4");
       if (isMp4) {
-        setStatusMsg(isEn ? "Finalizing Android-safe MP4..." : "جاري تثبيت ملف MP4 لتيك توك والأندرويد...");
+        setStatusMsg(
+          isEn ? "Finalizing Android-safe MP4..." : "جاري تثبيت ملف MP4 لتيك توك والأندرويد..."
+        );
         setProgressPct(96);
         const remuxed = await remuxFragmentedMp4ToStandard(finalBlob, totalDur);
-        if (remuxed && remuxed.size > 1000) {
-          finalBlob = remuxed;
-        }
+        if (remuxed && remuxed.size > 1000) finalBlob = remuxed;
         finalBlob = await fixMp4DurationForReels(finalBlob, totalDur);
       }
 
@@ -751,13 +1083,13 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
       setProgressPct(100);
       setStatusMsg(
         isEn
-          ? `Export complete! Ready to download (.${ext}).`
-          : `الفيديو جاهز للتحميل والنشر فوراً (.${ext})!`
+          ? `Cinematic MP4 ready! (.${ext})`
+          : `الريل السينمائي جاهز للتحميل والنشر فوراً (.${ext})!`
       );
 
       const a = document.createElement("a");
       a.href = dlUrl;
-      a.download = `wamda-screen-demo-${Date.now()}.${ext}`;
+      a.download = `wamda-cinema-screen-demo-${Date.now()}.${ext}`;
       a.click();
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : "حدث خطأ أثناء تصدير الفيديو");
@@ -772,22 +1104,22 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
   return (
     <div className="space-y-4 text-right" dir={isEn ? "ltr" : "rtl"}>
       {/* Header Card */}
-      <div className="rounded-3xl bg-gradient-to-br from-amber-500/15 via-slate-900/90 to-slate-950 border border-amber-400/30 p-4 sm:p-5">
+      <div className="rounded-3xl bg-gradient-to-br from-amber-500/20 via-slate-900/95 to-slate-950 border border-amber-400/35 p-4 sm:p-5 shadow-xl">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div className="inline-flex items-center gap-2">
-            <span className="text-2xl">📱🎙️</span>
+            <span className="text-2xl">🎬🎙️</span>
             <h2 className="text-lg sm:text-xl font-black text-amber-300">
-              {isEn ? "AI Screen Recording Narrator" : "شرح تسجيل الشاشة بالذكاء البصري"}
+              {isEn ? "AI Cinema Screen Narrator" : "المخرج السينمائي لشرح تسجيل الشاشة"}
             </h2>
           </div>
           <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300">
-            {isEn ? "Pure Human Voice • Zero Music" : "صوت بشري صافي • بدون موسيقى"}
+            {isEn ? "Auto-Zoom • Karaoke • Pure Voice" : "زوم تلقائي • كاريوكي • صوت بشري صافي"}
           </span>
         </div>
         <p className="text-xs sm:text-sm text-white/75 leading-relaxed">
           {isEn
-            ? "Upload any app or website screen recording — AI reads every screen by timestamp, writes a synced feature walkthrough, generates natural human voiceover, and exports a ready-to-post MP4 Reel."
-            : "ارفع أي تسجيل شاشة لتطبيقك أو موقعك — الذكاء البصري بيشوف اللي قدامه ثانية بثانية، يكتب شرح الميزات المتزامن، يولّد تعليق صوتي بشري طبيعي، ويدمجلك فيديو MP4 جاهز للريلز."}
+            ? "Upload any screen recording — AI reads every UI screen, pans & zooms onto each feature with a golden spotlight, writes synced narration, generates pure human voiceover, and exports a CapCut-grade MP4 Reel + 9:16 Cover."
+            : "ارفع أي تسجيل شاشة لتطبيقك — الذكاء البصري بيعمل زوم سينمائي تلقائي وهالة ذهبية على كل زرار وميزة، يكتب الشرح المتزامن، يولّد صوت بشري صافي مع موجات صوتية وترجمة كاريوكي، ويصدّرلك MP4 + غلاف 9:16."}
         </p>
       </div>
 
@@ -804,7 +1136,7 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
           )}
         </div>
 
-        <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-amber-400/35 hover:border-amber-400/70 bg-amber-400/[0.04] p-5 text-center transition">
+        <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-amber-400/40 hover:border-amber-400/80 bg-amber-400/[0.05] p-5 text-center transition">
           <input
             type="file"
             accept="video/mp4,video/webm,video/quicktime,video/*"
@@ -819,136 +1151,121 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
                 ? "Tap to choose Screen Recording (MP4 / WebM / MOV)"
                 : "اضغط لاختيار فيديو تسجيل الشاشة (MP4 / WebM / MOV)"}
           </div>
-          <div className="text-[11px] text-white/55 mt-1">
-            {isEn
-              ? "Processed locally in your browser — works smoothly even on large mobile recordings."
-              : "بيتحلل محلياً من المتصفح بدون ما يرفع الملف الكبير — سريع وخفيف على الموبايل."}
-          </div>
         </label>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[11px] font-bold text-white/70 mb-1">
-              {isEn ? "App / Product Name (optional)" : "اسم التطبيق أو المنتج (اختياري)"}
-            </label>
-            <input
-              type="text"
-              value={appName}
-              onChange={(e) => setAppName(e.target.value)}
-              placeholder={isEn ? "e.g. American Listening Pro" : "مثال: أكاديمية الاستماع الأمريكي"}
-              className="w-full rounded-xl bg-slate-950/70 border border-white/10 px-3 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-amber-400"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-white/70 mb-1">
-              {isEn ? "Ending Offer / CTA (optional)" : "العرض أو الدعوة في النهاية (اختياري)"}
-            </label>
-            <input
-              type="text"
-              value={offer}
-              onChange={(e) => setOffer(e.target.value)}
-              placeholder={isEn ? "e.g. Try free link in bio" : "مثال: جرّبه مجاناً من الرابط في البايو"}
-              className="w-full rounded-xl bg-slate-950/70 border border-white/10 px-3 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-amber-400"
-            />
-          </div>
+          <input
+            type="text"
+            value={appName}
+            onChange={(e) => setAppName(e.target.value)}
+            placeholder={isEn ? "App / Product Name (optional)" : "اسم التطبيق أو المنتج (اختياري)"}
+            className="w-full rounded-xl bg-slate-950/70 border border-white/10 px-3 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-amber-400"
+          />
+          <input
+            type="text"
+            value={offer}
+            onChange={(e) => setOffer(e.target.value)}
+            placeholder={isEn ? "Ending Offer / CTA (optional)" : "العرض أو الدعوة في النهاية (مثال: الرابط في البايو)"}
+            className="w-full rounded-xl bg-slate-950/70 border border-white/10 px-3 py-2.5 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-amber-400"
+          />
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div>
-            <label className="block text-[11px] font-bold text-white/70 mb-1">
-              {isEn ? "Dialect" : "اللهجة"}
-            </label>
-            <select
-              value={dialect}
-              onChange={(e) => setDialect(e.target.value as Dialect)}
-              className="w-full rounded-xl bg-slate-950 border border-white/10 px-2.5 py-2 text-xs font-bold text-white"
-            >
-              <option value="egyptian">مصري 🇪🇬</option>
-              <option value="gulf">خليجي 🇸🇦</option>
-              <option value="msa">عربي فصيح 🎙️</option>
-              <option value="english">English 🇺🇸</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-white/70 mb-1">
-              {isEn ? "Style" : "أسلوب الشرح"}
-            </label>
-            <select
-              value={tone}
-              onChange={(e) => setTone(e.target.value as Tone)}
-              className="w-full rounded-xl bg-slate-950 border border-white/10 px-2.5 py-2 text-xs font-bold text-white"
-            >
-              <option value="sales">{isEn ? "Sales & Persuasive" : "بيعي مقنع 🔥"}</option>
-              <option value="tutorial">{isEn ? "Step-by-Step Guide" : "شرح خطوة بخطوة 🎯"}</option>
-              <option value="viral_hook">{isEn ? "Viral Fast Hook" : "خطاف فيرال سريع ⚡"}</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-white/70 mb-1">
-              {isEn ? "Human Voice" : "الصوت البشري"}
-            </label>
-            <select
-              value={voice}
-              onChange={(e) => setVoice(e.target.value)}
-              className="w-full rounded-xl bg-slate-950 border border-white/10 px-2.5 py-2 text-xs font-bold text-white"
-            >
-              {VOICE_OPTIONS.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {isEn ? v.en : v.ar}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-white/70 mb-1">
-              {isEn ? "Output Size" : "مقاس التصدير"}
-            </label>
-            <select
-              value={layoutMode}
-              onChange={(e) => setLayoutMode(e.target.value as LayoutMode)}
-              className="w-full rounded-xl bg-slate-950 border border-white/10 px-2.5 py-2 text-xs font-bold text-white"
-            >
-              <option value="reels916">{isEn ? "9:16 Reels Frame" : "9:16 ريلز وتيك توك"}</option>
-              <option value="original">{isEn ? "Original Video Size" : "نفس مقاس التسجيل"}</option>
-            </select>
-          </div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <select
+            value={dialect}
+            onChange={(e) => setDialect(e.target.value as Dialect)}
+            className="rounded-xl bg-slate-950 border border-white/10 px-2.5 py-2 text-xs font-bold text-white"
+          >
+            <option value="egyptian">مصري 🇪🇬</option>
+            <option value="gulf">خليجي 🇸🇦</option>
+            <option value="msa">فصحى 🎙️</option>
+            <option value="english">English 🇺🇸</option>
+          </select>
+          <select
+            value={tone}
+            onChange={(e) => setTone(e.target.value as Tone)}
+            className="rounded-xl bg-slate-950 border border-white/10 px-2.5 py-2 text-xs font-bold text-white"
+          >
+            <option value="sales">{isEn ? "Sales" : "بيعي مقنع 🔥"}</option>
+            <option value="tutorial">{isEn ? "Tutorial" : "شرح عملي 🎯"}</option>
+            <option value="viral_hook">{isEn ? "Viral Hook" : "خطاف فيرال ⚡"}</option>
+          </select>
+          <select
+            value={voice}
+            onChange={(e) => setVoice(e.target.value)}
+            className="rounded-xl bg-slate-950 border border-white/10 px-2.5 py-2 text-xs font-bold text-white"
+          >
+            {VOICE_OPTIONS.map((v) => (
+              <option key={v.id} value={v.id}>
+                {isEn ? v.en : v.ar}
+              </option>
+            ))}
+          </select>
+          <select
+            value={skin}
+            onChange={(e) => setSkin(e.target.value as StudioSkin)}
+            className="rounded-xl bg-slate-950 border border-white/10 px-2.5 py-2 text-xs font-bold text-white"
+          >
+            <option value="obsidian">🖤 أسود ذهبي</option>
+            <option value="apple">🤍 أبيض Apple</option>
+            <option value="cyber">💜 نيون فيرال</option>
+          </select>
+          <select
+            value={layoutMode}
+            onChange={(e) => setLayoutMode(e.target.value as LayoutMode)}
+            className="rounded-xl bg-slate-950 border border-white/10 px-2.5 py-2 text-xs font-bold text-white"
+          >
+            <option value="reels916">9:16 ريلز</option>
+            <option value="original">نفس المقاس</option>
+          </select>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 pt-1">
-          <label className="inline-flex items-center gap-2 text-xs font-bold text-white/80 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showBadge}
-              onChange={(e) => setShowBadge(e.target.checked)}
-              className="accent-amber-400"
-            />
-            {isEn ? "Show Feature Badge" : "إظهار شارة اسم الميزة فوق"}
+        <div className="flex flex-wrap items-center gap-3.5 pt-1 text-xs font-bold text-white/80">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={autoZoom} onChange={(e) => setAutoZoom(e.target.checked)} className="accent-amber-400" />
+            {isEn ? "AI Auto-Zoom" : "🔍 زوم تلقائي وهالة ذهبية"}
           </label>
-          <label className="inline-flex items-center gap-2 text-xs font-bold text-white/80 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showCaptions}
-              onChange={(e) => setShowCaptions(e.target.checked)}
-              className="accent-amber-400"
-            />
-            {isEn ? "Show Synced Captions" : "إظهار الترجمة المتزامنة تحت"}
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={showHookCard} onChange={(e) => setShowHookCard(e.target.checked)} className="accent-amber-400" />
+            {isEn ? "Hook Intro Card" : "🔥 بطاقة خطاف افتتاحية"}
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={showCaptions} onChange={(e) => setShowCaptions(e.target.checked)} className="accent-amber-400" />
+            {isEn ? "Karaoke Captions" : "✨ ترجمة كاريوكي"}
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={showWaveform} onChange={(e) => setShowWaveform(e.target.checked)} className="accent-amber-400" />
+            {isEn ? "Voice Waveform" : "🌊 موجات الصوت"}
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={showBadge} onChange={(e) => setShowBadge(e.target.checked)} className="accent-amber-400" />
+            {isEn ? "Feature Badge" : "🏷️ شارة الميزة"}
           </label>
         </div>
 
-        <button
-          type="button"
-          onClick={handleAnalyzeScreen}
-          disabled={!videoUrl || analyzing}
-          className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-black text-sm shadow-lg disabled:opacity-40 active:scale-[0.99] transition"
-        >
-          {analyzing
-            ? isEn
-              ? `Analyzing screen... ${progressPct}%`
-              : `جاري قراءة الشاشة وكتابة الشرح... ${progressPct}%`
-            : isEn
-              ? "✨ Analyze Screen & Write Synced Narration"
-              : "✨ حلّل تسجيل الشاشة واكتب الشرح المتزامن"}
-        </button>
+        {/* 1-Click Auto-Pilot vs Script Only */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => runAnalysis(true)}
+            disabled={!videoUrl || analyzing || generatingAllAudio}
+            className="py-3.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-black text-sm shadow-lg disabled:opacity-40 active:scale-[0.99] transition"
+          >
+            {analyzing || generatingAllAudio
+              ? `${progressPct}% ...`
+              : isEn
+                ? "⚡ 1-Click Auto-Pilot (Analyze + Voice)"
+                : "⚡ سحر كامل بضغطة واحدة (تحليل + صوت فوراً)"}
+          </button>
+          <button
+            type="button"
+            onClick={() => runAnalysis(false)}
+            disabled={!videoUrl || analyzing || generatingAllAudio}
+            className="py-3.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-black text-xs sm:text-sm disabled:opacity-40 transition"
+          >
+            {isEn ? "✍️ Write Script First (Edit Before Voice)" : "✍️ اكتب السكريبت الأول (عشان أعدله قبل الصوت)"}
+          </button>
+        </div>
       </div>
 
       {/* Status / Error */}
@@ -978,15 +1295,15 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
           <div className="text-xs font-black text-white/75 mb-2">
             {isEn
               ? `Extracted Keyframes (${frames.length})`
-              : `اللقطات اللي الذكاء البصري شافها (${frames.length})`}
+              : `اللقطات اللي المخرج البصري شافها (${frames.length})`}
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1">
             {frames.map((f, i) => (
-              <div key={i} className="shrink-0 w-20 text-center">
+              <div key={i} className="shrink-0 w-18 text-center">
                 <img
                   src={f.previewUrl}
                   alt={`Frame ${i + 1}`}
-                  className="w-20 h-28 object-cover rounded-xl border border-white/15"
+                  className="w-16 h-24 object-cover rounded-xl border border-white/15"
                 />
                 <div className="text-[10px] font-bold text-amber-300 mt-1">
                   {fmtTime(f.timestampSec)}
@@ -997,12 +1314,12 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
         </div>
       )}
 
-      {/* Step 2: Editable Synced Narration Timeline */}
+      {/* Step 2: Hook Title + Timeline Editor */}
       {segments.length > 0 && (
         <div className="rounded-3xl bg-white/[0.03] border border-white/10 p-4 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-black text-white">
-              {isEn ? "2. Synced Feature Script & Voiceover" : "2. سكريبت الشرح المتزامن والتعليق الصوتي"}
+              {isEn ? "2. Cinema Script, Zoom & Voiceover" : "2. سكريبت الشرح والزوم والتعليق الصوتي"}
             </span>
             <button
               type="button"
@@ -1011,13 +1328,23 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
               className="px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs shadow disabled:opacity-50"
             >
               {generatingAllAudio
-                ? isEn
-                  ? `Generating... ${progressPct}%`
-                  : `جاري توليد الصوت... ${progressPct}%`
+                ? `${progressPct}%`
                 : isEn
-                  ? "🎙️ Generate All Human Voiceovers"
-                  : "🎙️ توليد الصوت البشري لكل المشاهد"}
+                  ? "🎙️ Generate / Refresh All Voices"
+                  : "🎙️ توليد / تحديث كل الأصوات"}
             </button>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-amber-300 mb-1">
+              {isEn ? "Opening Viral Hook Title (First 2s + Cover)" : "🔥 عنوان الخطاف الافتتاحي (أول ثانيتين + الغلاف)"}
+            </label>
+            <input
+              type="text"
+              value={hookTitle}
+              onChange={(e) => setHookTitle(e.target.value)}
+              className="w-full rounded-xl bg-slate-950/80 border border-amber-400/30 px-3 py-2 text-sm font-black text-amber-200"
+            />
           </div>
 
           <div className="space-y-3">
@@ -1028,7 +1355,7 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300">
-                    #{idx + 1} • {fmtTime(seg.startSec)} ← {fmtTime(seg.endSec)}
+                    #{idx + 1} • {fmtTime(seg.startSec)} ← {fmtTime(seg.endSec)} • 🔍 {seg.zoom.toFixed(2)}x
                   </span>
                   <div className="flex items-center gap-2">
                     {seg.audioUrl && (
@@ -1040,15 +1367,7 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
                       onClick={() => handleGenerateSingleAudio(seg.id)}
                       className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-bold text-white disabled:opacity-40"
                     >
-                      {seg.generatingAudio
-                        ? "..."
-                        : seg.audioUrl
-                          ? isEn
-                            ? "🔄 Redo Voice"
-                            : "🔄 إعادة الصوت"
-                          : isEn
-                            ? "🔊 Voice"
-                            : "🔊 توليد صوت"}
+                      {seg.generatingAudio ? "..." : seg.audioUrl ? "🔄 إعادة" : "🔊 صوت"}
                     </button>
                   </div>
                 </div>
@@ -1064,7 +1383,6 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
                         )
                       )
                     }
-                    placeholder="شارة الميزة"
                     className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-1.5 text-xs font-bold text-amber-200"
                   />
                   <input
@@ -1077,7 +1395,6 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
                         )
                       )
                     }
-                    placeholder="الترجمة على الشاشة"
                     className="rounded-xl bg-white/[0.04] border border-white/10 px-2.5 py-1.5 text-xs text-white/85"
                   />
                 </div>
@@ -1100,11 +1417,11 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
         </div>
       )}
 
-      {/* Step 3: Preview + Export MP4 + Viral Caption */}
+      {/* Step 3: Live Preview + Export MP4 + 9:16 Cover PNG */}
       {segments.length > 0 && (
         <div className="rounded-3xl bg-white/[0.03] border border-white/10 p-4 space-y-4">
           <div className="text-sm font-black text-white">
-            {isEn ? "3. Live Preview & Export MP4 Reel" : "3. المعاينة وتصدير فيديو MP4 جاهز للنشر"}
+            {isEn ? "3. Cinema Preview, MP4 Export & Cover" : "3. المعاينة السينمائية والتصدير"}
           </div>
 
           <div className="flex justify-center">
@@ -1112,30 +1429,18 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
               ref={previewCanvasRef}
               width={layoutMode === "reels916" ? 360 : Math.min(480, videoDims.w || 360)}
               height={layoutMode === "reels916" ? 640 : Math.min(640, videoDims.h || 640)}
-              className="rounded-2xl border border-amber-400/30 bg-slate-950 max-h-[420px] w-auto"
+              className="rounded-2xl border border-amber-400/30 bg-slate-950 max-h-[430px] w-auto shadow-2xl"
             />
-            <video
-              ref={previewVideoRef}
-              src={videoUrl}
-              muted
-              playsInline
-              className="hidden"
-            />
+            <video ref={previewVideoRef} src={videoUrl} muted playsInline className="hidden" />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <button
               type="button"
               onClick={handleTogglePreview}
               className="py-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-black text-sm"
             >
-              {previewPlaying
-                ? isEn
-                  ? "⏹ Stop Preview"
-                  : "⏹ إيقاف المعاينة"
-                : isEn
-                  ? "▶ Play Synced Preview"
-                  : "▶ معاينة الشاشة بالصوت"}
+              {previewPlaying ? "⏹ إيقاف المعاينة" : "▶ معاينة سينمائية"}
             </button>
 
             <button
@@ -1144,32 +1449,27 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
               disabled={exporting || !hasAnyAudio}
               className="py-3 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-black text-sm shadow-lg disabled:opacity-40"
             >
-              {exporting
-                ? isEn
-                  ? `Exporting... ${progressPct}%`
-                  : `جاري تصدير الفيديو... ${progressPct}%`
-                : isEn
-                  ? "📥 Export Narrated MP4"
-                  : "📥 تصدير فيديو MP4 جاهز للنشر"}
+              {exporting ? `جاري التصدير ${progressPct}%` : "📥 تصدير ريل MP4"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadCoverPng}
+              disabled={!frames.length}
+              className="py-3 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-black text-sm disabled:opacity-40"
+            >
+              📸 غلاف الريل 9:16
             </button>
           </div>
-
-          {!hasAnyAudio && (
-            <p className="text-[11px] text-amber-300/80 text-center">
-              {isEn
-                ? "Generate voiceover first in Step 2 to enable MP4 export."
-                : "اضغط «توليد الصوت البشري لكل المشاهد» في الخطوة 2 الأول عشان يتفعل التصدير."}
-            </p>
-          )}
 
           {exportedUrl && (
             <div className="rounded-2xl bg-emerald-500/10 border border-emerald-400/35 p-3 text-center">
               <a
                 href={exportedUrl}
-                download={`wamda-screen-demo.${exportedExt}`}
+                download={`wamda-cinema-demo.${exportedExt}`}
                 className="inline-block px-5 py-2.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs"
               >
-                ⬇️ {isEn ? `Download Again (.${exportedExt})` : `تحميل الفيديو مرة تانية (.${exportedExt})`}
+                ⬇️ تحميل الفيديو مرة تانية (.{exportedExt})
               </a>
             </div>
           )}
@@ -1178,7 +1478,7 @@ export default function ScreenNarratorStudio({ isEn = false }: { isEn?: boolean 
             <div className="rounded-2xl bg-slate-950/75 border border-white/10 p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black text-amber-300">
-                  {isEn ? "Ready-to-Post Caption & Hashtags" : "كابشن وهاشتاجات جاهزة للنشر"}
+                  كابشن وهاشتاجات جاهزة للنشر
                 </span>
                 <button
                   type="button"

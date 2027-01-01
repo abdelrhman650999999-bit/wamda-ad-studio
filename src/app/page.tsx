@@ -113,7 +113,7 @@ const DocsSlidesExamStudio = dynamic(() => import("../components/DocsSlidesExamS
 const QuickStartHubV58 = dynamic(() => import("../components/QuickStartHubV58"), { ssr: false });
 
 export default function Home() {
-  const [tab, setTab] = useState<TabKey>("studio");
+  const [tab, setTab] = useState<TabKey>("photoshoot");
 
   // Main Studio state
   const [productName, setProductName] = useState("تطبيق أكاديمية الاستماع الأمريكي");
@@ -4627,7 +4627,7 @@ ${tags}`;
                 );
               })}
             </div>
-            {/* WAMDA v121 ULTRA CLEAN: 5th Flagship Studio (Screen Narrator) */}
+            {/* WAMDA v122 DIRECT FIVE: 5th Flagship Studio (Screen Narrator) */}
             <button
               type="button"
               onClick={() => setPhotoStudioTab("screennarrator")}
@@ -5138,7 +5138,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v121 ULTRA CLEAN
+                v122 DIRECT FIVE
               </span>
             </div>
 
@@ -8132,7 +8132,7 @@ ${tags}`;
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v121 ULTRA CLEAN" : "أهلاً بك في ومضة ستوديو v121 ULTRA CLEAN"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v122 DIRECT FIVE" : "أهلاً بك في ومضة ستوديو v122 DIRECT FIVE"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}
@@ -8213,13 +8213,11 @@ ${tags}`;
 
       {/* WAMDA 3.0 FLOATING NATIVE GLASS DOCK */}
       <nav className="fixed bottom-2 inset-x-2.5 z-30 pointer-events-none pb-[env(safe-area-inset-bottom)]">
-        <div className="max-w-xl mx-auto wamda-dock-3 rounded-3xl p-1.5 grid grid-cols-5 gap-1 pointer-events-auto">
+        <div className="max-w-md mx-auto wamda-dock-3 rounded-3xl p-1.5 grid grid-cols-3 gap-1 pointer-events-auto">
           {[
-            { id: "studio", Icon: IconSparkles, label: isEn ? "Studio" : "الاستوديو" },
-            { id: "photoshoot", Icon: IconLayers, label: isEn ? "Pro Lab" : "أدوات PRO" },
-            { id: "cracker", Icon: IconRadar, label: isEn ? "Spy" : "المنافسين" },
-            { id: "vault", Icon: IconFolderVault, label: isEn ? `Vault (${vault.length})` : `حملاتي (${vault.length})` },
-            { id: "pricing", Icon: IconCrown, label: isEn ? "Plans" : "الباقات" },
+            { id: "photoshoot", Icon: IconSparkles, label: isEn ? "5 Studios" : "الاستوديوهات الـ 5" },
+            { id: "vault", Icon: IconFolderVault, label: isEn ? `Saved (${vault.length})` : `أعمالي (${vault.length})` },
+            { id: "pricing", Icon: IconCrown, label: isEn ? "Pro Plans" : "الباقات PRO" },
           ].map((item) => {
             const active = tab === item.id;
             const IconComp = item.Icon;

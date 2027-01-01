@@ -8,6 +8,16 @@ import {
   extractAudioToWavBlobV125,
 } from "../lib/capcutProV125";
 import {
+  acquireScreenWakeLockV126,
+  releaseScreenWakeLockV126,
+  computeCanvasNormPointV126,
+  normYToCaptionPosV126,
+  computeTimelineScrubSecV126,
+  drawDraggedPipV126,
+  type PipDragPosV126,
+  type ScreenWakeLockSentinelLike,
+} from "../lib/capcutExactV126";
+import {
   buildDirectorScenesV109,
   renderDirectorSceneDataUrlV109,
   renderDirectorSceneWithAiArtV110,
@@ -1514,6 +1524,173 @@ export default function CinemaMontageStudio({
     }
   };
 
+  // === WAMDA v126 CAPCUT-EXACT DIRECT TOUCH, TRIM HANDLES & DRAWER STATE ===
+  const [pipPosMapV126, setPipPosMapV126] = useState<Record<string, PipDragPosV126>>({});
+  const [canvasDragHintV126, setCanvasDragHintV126] = useState<string | null>(null);
+  const [capcutDrawerOpenV126, setCapcutDrawerOpenV126] = useState<boolean>(true);
+  const canvasDragRefV126 = useRef<{
+    active: boolean;
+    target: "none" | "pip" | "caption";
+    startX: number;
+    startY: number;
+    moved: boolean;
+  }>({ active: false, target: "none", startX: 0, startY: 0, moved: false });
+  const timelineTrackRefV126 = useRef<HTMLDivElement | null>(null);
+  const timelineScrubRefV126 = useRef<boolean>(false);
+  const trimDragRefV126 = useRef<{
+    side: "start" | "end";
+    clipId: string;
+    startClientX: number;
+    origStart: number;
+    origEnd: number;
+    sourceDur: number;
+    speed: number;
+  } | null>(null);
+
+  const handleCanvasPointerDownV126 = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const hasVisiblePip =
+      activePip && playheadRef.current >= activePip.startSec && playheadRef.current <= activePip.endSec;
+    const hasVisibleCap =
+      activeCap && playheadRef.current >= activeCap.startSec && playheadRef.current <= activeCap.endSec;
+    let target: "none" | "pip" | "caption" = "none";
+    if (dockTab === "pip" && activePip) target = "pip";
+    else if (dockTab === "text" && activeCap) target = "caption";
+    else if (hasVisiblePip) target = "pip";
+    else if (hasVisibleCap) target = "caption";
+
+    canvasDragRefV126.current = {
+      active: true,
+      target,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleCanvasPointerMoveV126 = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const st = canvasDragRefV126.current;
+    if (!st.active) return;
+    const dist = Math.hypot(e.clientX - st.startX, e.clientY - st.startY);
+    if (dist > 6) st.moved = true;
+    if (!st.moved || st.target === "none") return;
+
+    const norm = computeCanvasNormPointV126(e.clientX, e.clientY, canvasRef.current);
+    if (!norm) return;
+
+    if (st.target === "pip" && activePip) {
+      setPipPosMapV126((prev) => ({ ...prev, [activePip.id]: norm }));
+      setCanvasDragHintV126(
+        isEn
+          ? `✋ PiP (${Math.round(norm.nx * 100)}%, ${Math.round(norm.ny * 100)}%)`
+          : `✋ تحريك الطبقة (${Math.round(norm.nx * 100)}% • ${Math.round(norm.ny * 100)}%)`
+      );
+    } else if (st.target === "caption" && activeCap) {
+      const nextPos = normYToCaptionPosV126(norm.ny);
+      if (activeCap.posY !== nextPos) {
+        setCaptions((prev) =>
+          prev.map((c) => (c.id === activeCap.id ? { ...c, posY: nextPos } : c))
+        );
+      }
+      setCanvasDragHintV126(
+        isEn
+          ? `✋ Caption: ${nextPos.toUpperCase()}`
+          : `✋ مكان النص: ${nextPos === "top" ? "أعلى" : nextPos === "bottom" ? "أسفل" : "المنتصف"}`
+      );
+    }
+  };
+
+  const handleCanvasPointerUpV126 = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const st = canvasDragRefV126.current;
+    if (!st.active) return;
+    const wasTap = !st.moved;
+    canvasDragRefV126.current = { active: false, target: "none", startX: 0, startY: 0, moved: false };
+    setCanvasDragHintV126(null);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    if (wasTap) {
+      togglePlay();
+    }
+  };
+
+  const handleTimelinePointerDownV126 = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (trimDragRefV126.current) return;
+    timelineScrubRefV126.current = true;
+    const sec = computeTimelineScrubSecV126(e.clientX, timelineTrackRefV126.current, totalDuration);
+    playheadRef.current = sec;
+    setPlayheadSec(sec);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleTimelinePointerMoveV126 = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (trimDragRefV126.current) {
+      const td = trimDragRefV126.current;
+      const trackW = timelineTrackRefV126.current?.getBoundingClientRect().width || 300;
+      const deltaSec = ((e.clientX - td.startClientX) / Math.max(120, trackW)) * Math.max(1, totalDuration) * (td.speed || 1);
+      setClips((prev) =>
+        prev.map((cl) => {
+          if (cl.id !== td.clipId) return cl;
+          if (td.side === "start") {
+            const nextStart = Math.max(0, Math.min(td.origEnd - 0.35, Number((td.origStart + deltaSec).toFixed(2))));
+            return { ...cl, trimStart: nextStart };
+          }
+          const nextEnd = Math.max(td.origStart + 0.35, Math.min(td.sourceDur, Number((td.origEnd + deltaSec).toFixed(2))));
+          return { ...cl, trimEnd: nextEnd };
+        })
+      );
+      return;
+    }
+    if (!timelineScrubRefV126.current) return;
+    const sec = computeTimelineScrubSecV126(e.clientX, timelineTrackRefV126.current, totalDuration);
+    playheadRef.current = sec;
+    setPlayheadSec(sec);
+  };
+
+  const handleTimelinePointerUpV126 = (e: React.PointerEvent<HTMLDivElement>) => {
+    timelineScrubRefV126.current = false;
+    trimDragRefV126.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleTrimHandleDownV126 = (
+    e: React.PointerEvent<HTMLSpanElement>,
+    side: "start" | "end",
+    cl: MontageClip
+  ) => {
+    e.stopPropagation();
+    setUndoStack((prev) => [...prev.slice(-15), clips]);
+    setRedoStack([]);
+    trimDragRefV126.current = {
+      side,
+      clipId: cl.id,
+      startClientX: e.clientX,
+      origStart: cl.trimStart,
+      origEnd: cl.trimEnd,
+      sourceDur: cl.sourceDuration,
+      speed: cl.speed || 1,
+    };
+    try {
+      timelineTrackRefV126.current?.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
   // Lightweight Autosave (captions, topic, LUT, ratio, voiceover script)
   useEffect(() => {
     if (clips.length === 0 && !aiTopic.trim() && captions.length === 0) return;
@@ -2350,14 +2527,31 @@ export default function CinemaMontageStudio({
       ctx.fillRect(0, 0, W, H);
     }
 
-    // PiP / B-Roll Image Overlays (v125: Real Opacity & Blend Mode)
+    // PiP / B-Roll Image Overlays (v125 Opacity/Blend + v126 Direct Finger Drag Position)
     for (let pi = 0; pi < pips.length; pi++) {
-      const pImg = pipImgMapRef.current.get(pips[pi].id);
+      const pItem = pips[pi];
+      const pImg = pipImgMapRef.current.get(pItem.id);
       if (pImg) {
         ctx.save();
         ctx.globalAlpha = Math.max(0.1, Math.min(1, pipOpacityV125));
         ctx.globalCompositeOperation = pipBlendModeV125;
-        drawPipOverlayV72(ctx, W, H, t, pips[pi], pImg);
+        const draggedPos = pipPosMapV126[pItem.id];
+        if (draggedPos) {
+          drawDraggedPipV126(
+            ctx,
+            W,
+            H,
+            t,
+            pItem.startSec,
+            pItem.endSec,
+            pItem.scale,
+            pItem.rounded,
+            draggedPos,
+            pImg
+          );
+        } else {
+          drawPipOverlayV72(ctx, W, H, t, pItem, pImg);
+        }
         ctx.restore();
       }
     }
@@ -3081,6 +3275,7 @@ export default function CinemaMontageStudio({
     setExportedUrl(null);
     setIsPlaying(false);
     activeVideoKeyRef.current = "";
+    const wakeLockV126: ScreenWakeLockSentinelLike | null = await acquireScreenWakeLockV126();
     setStatusMsg(
       isEn
         ? `🎬 Rendering ${quality} HD Video (Original Audio + SFX + Zero Music)...`
@@ -3263,6 +3458,7 @@ export default function CinemaMontageStudio({
           : `حصل خطأ في التصدير: ${err instanceof Error ? err.message : "جرّب تاني"}`
       );
     } finally {
+      await releaseScreenWakeLockV126(wakeLockV126);
       if (audioCtx) {
         audioCtx.close().catch(() => {});
       }
@@ -3275,36 +3471,11 @@ export default function CinemaMontageStudio({
       {/* Hidden voiceover preview audio element */}
       {voUrl && <audio ref={voAudioElRef} src={voUrl} className="hidden" />}
 
-      {/* TOP V102 OBSIDIAN CINEMA NLE HEADER */}
-      <div className="rounded-3xl bg-gradient-to-br from-white/[0.05] via-black/90 to-amber-500/[0.06] border border-white/[0.1] p-4 shadow-[0_18px_48px_-24px_rgba(0,0,0,0.95)]">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400/15 text-amber-300 border border-amber-400/35">
-                <IconFilm className="w-3 h-3" />
-                <span>CINEMA NLE 3.0 PRO</span>
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
-                <IconShieldCheck className="w-3 h-3" />
-                <span>{isEn ? "Zero Music" : "بدون موسيقى"}</span>
-              </span>
-              {clips.length > 0 && (
-                <span className="text-[10px] font-mono text-white/60 bg-white/[0.05] px-2 py-0.5 rounded-full border border-white/10">
-                  {clips.length} {isEn ? "clips" : "لقطة"} • {fmtTime(totalDuration)}
-                </span>
-              )}
-            </div>
-            <h2 className="text-base font-black text-white tracking-tight">
-              {isEn ? "Wamda Cinema Montage v105 LEGENDARY" : "استوديو المونتاج السينمائي الخارق v105"}
-            </h2>
-            <p className="text-[11px] text-white/60 mt-0.5">
-              {isEn
-                ? "Original audio 100% + AI AutoCut + TikTok Safe-Zone + 5-Engine Pro FX Suite"
-                : "صوت أصلي 100% • مونتاج ذكي بضغطة واحدة • إطار أمان تيك توك • 5 محركات مؤثرات احترافية"}
-            </p>
-          </div>
-          <label className="shrink-0 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-black text-xs shadow-lg cursor-pointer active:scale-95 transition">
-            <span>{uploadingMedia ? "..." : isEn ? "+ Add Media" : "+ إضافة ميديا"}</span>
+      {/* WAMDA v126 CAPCUT-EXACT ULTRA-CLEAN 44px TOP BAR */}
+      <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-2xl bg-[#0b0b10] border border-white/10 shadow-lg">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <label className="shrink-0 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-black text-[11px] cursor-pointer active:scale-95 transition">
+            <span>{uploadingMedia ? "..." : isEn ? "+ Media" : "+ ميديا"}</span>
             <input
               type="file"
               accept="video/*,image/*"
@@ -3313,6 +3484,64 @@ export default function CinemaMontageStudio({
               className="hidden"
             />
           </label>
+          <button
+            type="button"
+            onClick={() => {
+              const order: MontageRatioKey[] = ["9:16", "4:5", "1:1", "16:9"];
+              setRatio(order[(order.indexOf(ratio) + 1) % order.length]);
+            }}
+            className="px-2 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-[10.5px] font-black text-amber-300 active:scale-95 transition"
+            title={isEn ? "Switch Aspect Ratio" : "تبديل مقاس الفيديو"}
+          >
+            {ratio}
+          </button>
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={undoStack.length === 0}
+            className="w-7 h-7 rounded-lg bg-white/[0.06] text-xs text-white disabled:opacity-30 flex items-center justify-center"
+            title={isEn ? "Undo" : "تراجع"}
+          >
+            ↩
+          </button>
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={redoStack.length === 0}
+            className="w-7 h-7 rounded-lg bg-white/[0.06] text-xs text-white disabled:opacity-30 flex items-center justify-center"
+            title={isEn ? "Redo" : "إعادة"}
+          >
+            ↪
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setProWorkbenchOpen((v) => !v)}
+            className={`px-2 py-1.5 rounded-xl text-[10px] font-black border transition ${
+              proWorkbenchOpen
+                ? "bg-amber-400 text-slate-950 border-amber-300"
+                : "bg-white/[0.06] text-white/75 border-white/10"
+            }`}
+            title={isEn ? "AI & Pro Tools" : "أدوات الذكاء والمحترفين"}
+          >
+            {proWorkbenchOpen ? "✕" : "✨ AI"}
+          </button>
+          <button
+            type="button"
+            disabled={clips.length === 0 || exporting}
+            onClick={() => {
+              setDockTab("export");
+              setCapcutDrawerOpenV126(true);
+              if (clips.length > 0 && !exporting) {
+                void exportMontageVideo();
+              }
+            }}
+            className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-teal-400 text-slate-950 font-black text-[11px] shadow-md disabled:opacity-35 active:scale-95 transition"
+          >
+            {exporting ? `${exportProgress}%` : isEn ? "Export" : "تصدير"}
+          </button>
         </div>
       </div>
 
@@ -3556,6 +3785,9 @@ export default function CinemaMontageStudio({
         </div>
       ) : (
         <>
+          {/* WAMDA v126: Keep pre-canvas AI/Pro panels collapsed by default so Video Monitor opens first like CapCut! */}
+          {proWorkbenchOpen && (
+          <div className="space-y-2.5">
           {/* WAMDA v109 LIVE VIRAL SCORE METER + 1-TAP OPTIMIZER + QUICK DIRECTOR */}
           <div className="wamda-viral-meter rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-3 min-w-0">
@@ -3916,7 +4148,12 @@ export default function CinemaMontageStudio({
             )}
           </div>
 
-          {/* V105 Clean Quick vs Pro Workbench Switch */}
+          </div>
+          )}
+
+          {/* V105 Clean Quick vs Pro Workbench Switch (Hidden unless Pro mode open) */}
+          {proWorkbenchOpen && (
+          <div className="space-y-2">
           <div className="flex items-center justify-between gap-2 px-1">
             <span className="text-[11px] font-black text-white/75">
               {proWorkbenchOpen
@@ -4003,134 +4240,26 @@ export default function CinemaMontageStudio({
           />
           )}
 
+          </div>
+          )}
+
           {/* LIVE MONITOR STAGE */}
           <div className="rounded-3xl bg-[#05050a] border border-white/15 p-3 space-y-2.5 shadow-2xl">
-            {/* Aspect Ratio & Quick Top Actions */}
-            <div className="flex items-center justify-between gap-1.5 flex-wrap">
-              <div className="flex items-center gap-1">
-                {(["9:16", "4:5", "1:1", "16:9"] as MontageRatioKey[]).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setRatio(r)}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-black transition ${
-                      ratio === r ? "bg-amber-400 text-slate-950" : "bg-white/10 text-white/70"
-                    }`}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleUndo}
-                  disabled={undoStack.length === 0}
-                  className="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-black text-white disabled:opacity-30"
-                >
-                  ↩️ {isEn ? "Undo" : "تراجع"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRedo}
-                  disabled={redoStack.length === 0}
-                  className="px-2 py-1 rounded-lg bg-white/10 text-[10px] font-black text-white disabled:opacity-30"
-                >
-                  ↪️ {isEn ? "Redo" : "إعادة"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleFreezeFrameV96}
-                  disabled={clips.length === 0}
-                  className="px-2 py-1 rounded-lg bg-sky-500/25 border border-sky-400/40 text-[10px] font-black text-sky-200 disabled:opacity-30"
-                  title={isEn ? "Freeze current frame (1.8s)" : "تجميد اللقطة الحالية (1.8 ثانية)"}
-                >
-                  ❄️ {isEn ? "Freeze" : "تجميد"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSaveDraftV96(false)}
-                  className="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black text-emerald-200"
-                  title={draftSavedAtV96 ? `آخر حفظ ${draftSavedAtV96}` : "حفظ المسودة"}
-                >
-                  💾 {draftSavedAtV96 ? draftSavedAtV96 : isEn ? "Save" : "حفظ"}
-                </button>
-                {hasSavedDraftV96 && (
-                  <button
-                    type="button"
-                    onClick={handleRestoreDraftV96}
-                    className="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-[10px] font-black text-amber-200"
-                  >
-                    📂 {isEn ? "Restore" : "استرجاع"}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setV97((x) => ({ ...x, safeZone: !x.safeZone }))}
-                  className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
-                    v97.safeZone
-                      ? "bg-rose-500 text-white border-rose-300"
-                      : "bg-white/10 border-white/15 text-white/85"
-                  }`}
-                  title="دليل المنطقة الآمنة لتيك توك وريلز (مخفي عند التصدير)"
-                >
-                  📱 {isEn ? "Safe" : "أمان ريلز"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setV97((x) => ({ ...x, compareOriginal: !x.compareOriginal }))}
-                  className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
-                    v97.compareOriginal
-                      ? "bg-amber-400 text-slate-950 border-amber-200"
-                      : "bg-white/10 border-white/15 text-white/85"
-                  }`}
-                  title="مقارنة الأصل قبل وبعد التعديل"
-                >
-                  👁️ {isEn ? "Compare" : "قبل/بعد"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportCoverPngV97}
-                  disabled={clips.length === 0}
-                  className="px-2 py-1 rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/45 text-[10px] font-black text-fuchsia-200 disabled:opacity-30"
-                  title="حفظ صورة غلاف الريل HD"
-                >
-                  🖼️ {isEn ? "Cover" : "غلاف HD"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportBeforeAfterReelV107}
-                  disabled={clips.length === 0 || exporting}
-                  className="px-2 py-1 rounded-lg bg-gradient-to-r from-amber-400/25 to-emerald-500/25 border border-amber-300/50 text-[10px] font-black text-amber-200 disabled:opacity-30"
-                  title="تصدير فيديو فيرال مقسوم (قبل وبعد ومضة) جاهز للريلز"
-                >
-                  ⚡ {isEn ? "B/A Reel" : "فيديو قبل/بعد"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowSafeZone((v) => !v)}
-                  className={`inline-flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded-lg border transition active:scale-95 ${
-                    showSafeZone
-                      ? "bg-amber-400 text-slate-950 border-amber-300"
-                      : "bg-black/60 text-white/75 border-white/12 hover:text-white"
-                  }`}
-                >
-                  <IconTarget className="w-3 h-3" />
-                  <span>{isEn ? "Safe Zone" : "إطار الأمان"}</span>
-                </button>
-                <span className="text-[10px] font-mono text-amber-300 bg-black/60 px-2 py-1 rounded-lg border border-white/10">
-                  {fmtTime(playheadSec)} / {fmtTime(totalDuration)}
-                </span>
-              </div>
-            </div>
-
-            {/* Canvas Monitor */}
+            {/* Canvas Monitor (v126: Direct Touch Drag for PiP & Captions + Tap to Play/Pause) */}
             <div className="relative flex justify-center bg-black rounded-2xl overflow-hidden border border-white/10">
               <canvas
                 ref={canvasRef}
-                onClick={togglePlay}
-                className="max-h-[340px] w-auto object-contain cursor-pointer"
+                onPointerDown={handleCanvasPointerDownV126}
+                onPointerMove={handleCanvasPointerMoveV126}
+                onPointerUp={handleCanvasPointerUpV126}
+                onPointerCancel={handleCanvasPointerUpV126}
+                className="max-h-[360px] w-auto object-contain cursor-pointer touch-none select-none"
               />
+              {canvasDragHintV126 && (
+                <div className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-black/80 border border-cyan-400/50 text-[10px] font-black text-cyan-200 shadow-lg">
+                  {canvasDragHintV126}
+                </div>
+              )}
               {showSafeZone && (
                 <div className="pointer-events-none absolute inset-0 flex justify-center">
                   <div className="relative h-full aspect-[9/16] max-w-full border border-dashed border-amber-400/60">
@@ -4157,20 +4286,52 @@ export default function CinemaMontageStudio({
               )}
             </div>
 
-            {/* Tactile Scrub Bar + CapCut Quick Action Strip */}
-            <input
-              type="range"
-              min={0}
-              max={totalDuration}
-              step={0.05}
-              value={Math.min(playheadSec, totalDuration)}
-              onChange={(e) => {
-                const v = parseFloat(e.target.value);
-                playheadRef.current = v;
-                setPlayheadSec(v);
-              }}
-              className="w-full accent-amber-400"
-            />
+            {/* WAMDA v126 CAPCUT-EXACT PLAYBACK & UTILITY STRIP */}
+            <div className="flex items-center justify-between gap-2 px-1">
+              <span className="text-[10.5px] font-mono font-bold text-white/85">
+                {fmtTime(playheadSec)} <span className="text-white/40">/ {fmtTime(totalDuration)}</span>
+              </span>
+              <button
+                type="button"
+                onClick={togglePlay}
+                className="w-8 h-8 rounded-full bg-white text-slate-950 font-black text-xs flex items-center justify-center shadow active:scale-90 transition"
+                title={isPlaying ? "Pause" : "Play"}
+              >
+                {isPlaying ? "❚❚" : "▶"}
+              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setV97((x) => ({ ...x, compareOriginal: !x.compareOriginal }))}
+                  className={`px-2 py-1 rounded-lg text-[9.5px] font-black border ${
+                    v97.compareOriginal
+                      ? "bg-cyan-400 text-slate-950 border-cyan-300"
+                      : "bg-white/[0.06] border-white/10 text-white/75"
+                  }`}
+                >
+                  {isEn ? "Compare" : "قبل/بعد"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSafeZone((v) => !v)}
+                  className={`px-2 py-1 rounded-lg text-[9.5px] font-black border ${
+                    showSafeZone
+                      ? "bg-amber-400 text-slate-950 border-amber-300"
+                      : "bg-white/[0.06] border-white/10 text-white/75"
+                  }`}
+                >
+                  {isEn ? "Safe" : "أمان"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveDraftV96(false)}
+                  className="px-2 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[9.5px] font-black text-emerald-300"
+                  title={draftSavedAtV96 ? `آخر حفظ ${draftSavedAtV96}` : "حفظ"}
+                >
+                  💾
+                </button>
+              </div>
+            </div>
 
             {/* WAMDA v113 + v125 INTERACTIVE VISUAL FILMSTRIP TIMELINE WITH ZOOM */}
             <div className="rounded-2xl bg-black/55 border border-white/10 p-2 space-y-2">
@@ -4198,26 +4359,34 @@ export default function CinemaMontageStudio({
                   </button>
                 </div>
               </div>
-              <div className="overflow-x-auto no-scrollbar rounded-xl bg-black/60 p-1">
-              <div style={{ width: `${Math.round(timelineZoomV125 * 100)}%`, minWidth: "100%" }} className="relative flex items-stretch gap-1 h-12">
+              <div className="overflow-x-auto no-scrollbar rounded-xl bg-black/75 p-1.5">
+              <div
+                ref={timelineTrackRefV126}
+                onPointerDown={handleTimelinePointerDownV126}
+                onPointerMove={handleTimelinePointerMoveV126}
+                onPointerUp={handleTimelinePointerUpV126}
+                onPointerCancel={handleTimelinePointerUpV126}
+                style={{ width: `${Math.round(timelineZoomV125 * 100)}%`, minWidth: "100%" }}
+                className="relative flex items-stretch gap-1 h-14 touch-none select-none cursor-ew-resize"
+              >
                 {clips.map((cl, idx) => {
                   const dur = getClipEffectiveDuration(cl);
                   const pct = totalDuration > 0 ? Math.max(12, (dur / totalDuration) * 100) : 100 / Math.max(1, clips.length);
                   const startOffset = clips.slice(0, idx).reduce((acc, item) => acc + getClipEffectiveDuration(item), 0);
                   const isActive = idx === activeClipIdx;
                   return (
-                    <button
+                    <div
                       key={cl.id}
-                      type="button"
-                      onClick={() => {
+                      onClick={(ev) => {
+                        ev.stopPropagation();
                         setActiveClipIdx(idx);
                         playheadRef.current = startOffset + 0.05;
                         setPlayheadSec(startOffset + 0.05);
                       }}
                       style={{ flexBasis: `${pct}%` }}
-                      className={`relative min-w-[44px] h-full rounded-lg overflow-hidden border transition text-right ${
+                      className={`relative min-w-[54px] h-full rounded-lg overflow-hidden border-2 transition text-right ${
                         isActive
-                          ? "border-amber-300 ring-1 ring-amber-400/70"
+                          ? "border-white ring-1 ring-cyan-400/70"
                           : "border-white/15 opacity-75 hover:opacity-100"
                       }`}
                     >
@@ -4226,17 +4395,35 @@ export default function CinemaMontageStudio({
                         <img
                           src={cl.thumbUrl}
                           alt={cl.name}
-                          className="w-full h-full object-cover opacity-70"
+                          className="w-full h-full object-cover opacity-75 pointer-events-none"
                         />
                       )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                      <span className="absolute bottom-0.5 right-1 text-[9px] font-black text-white drop-shadow">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent pointer-events-none" />
+                      {isActive && (
+                        <>
+                          <span
+                            onPointerDown={(ev) => handleTrimHandleDownV126(ev, "start", cl)}
+                            className="absolute inset-y-0 left-0 w-3 bg-white text-slate-950 text-[8px] font-black flex items-center justify-center cursor-ew-resize z-20"
+                            title={isEn ? "Drag to trim start" : "اسحب لقص البداية"}
+                          >
+                            ‹
+                          </span>
+                          <span
+                            onPointerDown={(ev) => handleTrimHandleDownV126(ev, "end", cl)}
+                            className="absolute inset-y-0 right-0 w-3 bg-white text-slate-950 text-[8px] font-black flex items-center justify-center cursor-ew-resize z-20"
+                            title={isEn ? "Drag to trim end" : "اسحب لقص النهاية"}
+                          >
+                            ›
+                          </span>
+                        </>
+                      )}
+                      <span className="absolute bottom-0.5 right-4 text-[9px] font-black text-white drop-shadow pointer-events-none">
                         {dur.toFixed(1)}s{cl.speed !== 1 ? ` • ${cl.speed}x` : ""}
                       </span>
-                      <span className="absolute top-0.5 left-1 text-[8px] font-black px-1 rounded bg-black/65 text-amber-300">
+                      <span className="absolute top-0.5 left-4 text-[8px] font-black px-1 rounded bg-black/70 text-cyan-300 pointer-events-none">
                         #{idx + 1}
                       </span>
-                    </button>
+                    </div>
                   );
                 })}
                 {/* Premiere Chapter Markers (Emerald Pins) */}
@@ -4266,6 +4453,59 @@ export default function CinemaMontageStudio({
                   />
                 )}
               </div>
+              </div>
+
+              {/* WAMDA v126 CAPCUT-EXACT 1-TAP QUICK BAR (SPLIT • DUPLICATE • FREEZE • DENOISE • WAV • DELETE) */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                <button
+                  type="button"
+                  onClick={splitClipAtPlayhead}
+                  className="shrink-0 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-[10px] font-black text-white active:scale-95"
+                >
+                  ✂️ {isEn ? "Split" : "تقسيم"}
+                </button>
+                <button
+                  type="button"
+                  onClick={duplicateClip}
+                  className="shrink-0 px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-[10px] font-black text-white/85 active:scale-95"
+                >
+                  📋 {isEn ? "Duplicate" : "تكرار"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleFreezeFrameV96}
+                  className="shrink-0 px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-[10px] font-black text-cyan-200 active:scale-95"
+                >
+                  ❄️ {isEn ? "Freeze" : "تجميد"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReduceNoiseV125((v) => !v)}
+                  className={`shrink-0 px-2.5 py-1.5 rounded-xl border text-[10px] font-black active:scale-95 ${
+                    reduceNoiseV125
+                      ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200"
+                      : "bg-white/[0.06] border-white/10 text-white/75"
+                  }`}
+                >
+                  🎙️ {isEn ? (reduceNoiseV125 ? "Denoise ON" : "Denoise") : (reduceNoiseV125 ? "تنقية الصوت ✓" : "تنقية الصوت")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExtractAudioWavV125()}
+                  disabled={extractingAudioV125}
+                  className="shrink-0 px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-[10px] font-black text-amber-200 disabled:opacity-40 active:scale-95"
+                >
+                  🔊 {extractingAudioV125 ? "..." : isEn ? "Extract WAV" : "فصل الصوت"}
+                </button>
+                {clips.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={deleteClip}
+                    className="shrink-0 px-2.5 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/35 text-[10px] font-black text-rose-200 active:scale-95"
+                  >
+                    🗑️ {isEn ? "Delete" : "حذف"}
+                  </button>
+                )}
               </div>
 
               {/* 1-Tap CapCut Pro NLE Speed & Action Strip */}
@@ -5019,30 +5259,37 @@ export default function CinemaMontageStudio({
             </div>
           </div>
 
-          {/* V102 OBSIDIAN 6-TAB SVG BOTTOM DOCK */}
-          <div className="grid grid-cols-6 gap-1 rounded-2xl bg-black/75 border border-white/[0.1] p-1 shadow-xl">
+          {/* WAMDA v126 CAPCUT-EXACT STICKY 6-TAB BOTTOM DOCK (TAP ACTIVE TO COLLAPSE/EXPAND) */}
+          <div className="sticky bottom-1 z-30 grid grid-cols-6 gap-1 rounded-2xl bg-[#0b0b10]/95 backdrop-blur-xl border border-white/15 p-1 shadow-[0_12px_32px_rgba(0,0,0,0.85)]">
             {[
-              { id: "edit" as DockTabKey, Icon: IconFilm, ar: "تحرير", en: "Edit" },
-              { id: "pip" as DockTabKey, Icon: IconLayers, ar: "طبقة", en: "PiP" },
-              { id: "text" as DockTabKey, Icon: IconMessage, ar: "نص", en: "Text" },
-              { id: "color" as DockTabKey, Icon: IconPalette, ar: "مؤثرات", en: "FX" },
+              { id: "edit" as DockTabKey, Icon: IconFilm, ar: "تعديل", en: "Edit" },
               { id: "audio" as DockTabKey, Icon: IconBolt, ar: "صوت", en: "Audio" },
+              { id: "text" as DockTabKey, Icon: IconMessage, ar: "نص", en: "Text" },
+              { id: "pip" as DockTabKey, Icon: IconLayers, ar: "طبقة", en: "Overlay" },
+              { id: "color" as DockTabKey, Icon: IconPalette, ar: "فلاتر", en: "Filters" },
               { id: "export" as DockTabKey, Icon: IconDownload, ar: "تصدير", en: "Export" },
             ].map((tb) => {
               const IconComp = tb.Icon;
-              const active = dockTab === tb.id;
+              const active = dockTab === tb.id && capcutDrawerOpenV126;
               return (
                 <button
                   key={tb.id}
                   type="button"
-                  onClick={() => setDockTab(tb.id)}
+                  onClick={() => {
+                    if (dockTab === tb.id) {
+                      setCapcutDrawerOpenV126((o) => !o);
+                    } else {
+                      setDockTab(tb.id);
+                      setCapcutDrawerOpenV126(true);
+                    }
+                  }}
                   className={`py-2 px-1 rounded-xl text-[10px] font-black flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
                     active
                       ? "bg-white text-slate-950 shadow-md"
-                      : "text-white/65 hover:text-white hover:bg-white/[0.05]"
+                      : "text-white/70 hover:text-white hover:bg-white/[0.06]"
                   }`}
                 >
-                  <IconComp className={`w-4 h-4 ${active ? "text-slate-950" : "text-amber-300/90"}`} />
+                  <IconComp className={`w-4 h-4 ${active ? "text-slate-950" : "text-cyan-300/90"}`} />
                   <span>{isEn ? tb.en : tb.ar}</span>
                 </button>
               );
@@ -5050,7 +5297,7 @@ export default function CinemaMontageStudio({
           </div>
 
           {/* TAB 1: EDIT (Templates, Trim, Speed, Zoom/Camera Motion, Transform, Transitions) */}
-          {dockTab === "edit" && activeClip && (
+          {capcutDrawerOpenV126 && dockTab === "edit" && activeClip && (
             <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
               {/* 4 Instant Pro Studio Templates */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -5219,7 +5466,7 @@ export default function CinemaMontageStudio({
           )}
 
           {/* TAB 2: PiP / B-ROLL OVERLAYS */}
-          {dockTab === "pip" && (
+          {capcutDrawerOpenV126 && dockTab === "pip" && (
             <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-black text-cyan-200">
@@ -5343,7 +5590,7 @@ export default function CinemaMontageStudio({
           )}
 
           {/* TAB 3: TEXT, SCRIPT-TO-CAPTIONS & VIRAL STICKERS */}
-          {dockTab === "text" && (
+          {capcutDrawerOpenV126 && dockTab === "text" && (
             <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
               {/* 1-Tap Paste Script -> Auto-Synced Viral Captions */}
               <div className="rounded-2xl bg-black/40 border border-emerald-400/30 p-3 space-y-2">
@@ -5505,7 +5752,7 @@ export default function CinemaMontageStudio({
           )}
 
           {/* TAB 4: V102 ORGANIZED 5-ENGINE PRO FX STUDIO */}
-          {dockTab === "color" && (
+          {capcutDrawerOpenV126 && dockTab === "color" && (
             <div className="rounded-3xl bg-white/[0.03] border border-white/[0.1] p-3.5 space-y-3">
               {/* V102 5-Sub-Pill Pro Engine Switcher (Zero Scroll Fatigue!) */}
               <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-black/60 border border-white/[0.08]">
@@ -6285,7 +6532,7 @@ export default function CinemaMontageStudio({
           )}
 
           {/* TAB 5: REAL ORIGINAL AUDIO, CINEMA SFX & HUMAN VOICEOVER (ZERO MUSIC!) */}
-          {dockTab === "audio" && (
+          {capcutDrawerOpenV126 && dockTab === "audio" && (
             <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
               {/* Original Video Clip Audio Control */}
               {activeClip && activeClip.kind === "video" && (
@@ -6403,7 +6650,7 @@ export default function CinemaMontageStudio({
           )}
 
           {/* TAB 6: EXPORT HD MP4 + VIRAL PUBLISH PACK */}
-          {dockTab === "export" && (
+          {capcutDrawerOpenV126 && dockTab === "export" && (
             <div className="rounded-3xl bg-white/[0.04] border border-white/12 p-3.5 space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <button

@@ -2387,7 +2387,7 @@ export default function CinemaMontageStudio({
       ) : (
         <>
           {/* 1-TAP AI AUTO-MONTAGE BAR (CAPCUT AUTOCUT) */}
-          <div className="rounded-2xl bg-gradient-to-r from-indigo-950/90 via-fuchsia-950/75 to-amber-950/80 border border-amber-400/40 p-3 space-y-2 shadow-xl">
+          <div className="rounded-2xl wamda-royal-bar p-3 space-y-2 shadow-xl">
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
@@ -2404,7 +2404,7 @@ export default function CinemaMontageStudio({
                 type="button"
                 onClick={runOneTapAutoMontage}
                 disabled={aiLoading}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-600 text-white font-black text-xs shadow-lg active:scale-95 transition disabled:opacity-50 shrink-0"
+                className="pro-sheen px-4 py-2 rounded-xl wamda-gold-btn font-black text-xs active:scale-95 transition disabled:opacity-50 shrink-0"
               >
                 {aiLoading
                   ? isEn

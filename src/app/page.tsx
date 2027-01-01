@@ -284,7 +284,7 @@ export default function Home() {
 
   useEffect(() => {
     try {
-      if (typeof window !== "undefined" && !localStorage.getItem("wamda_v107_onboarded")) {
+      if (typeof window !== "undefined" && !localStorage.getItem("wamda_v108_onboarded")) {
         setShowOnboardingV107(true);
       }
     } catch {
@@ -294,7 +294,7 @@ export default function Home() {
 
   const finishOnboardingV107 = (targetStudio?: "montage" | "quran" | "whiteboard" | "productad") => {
     try {
-      localStorage.setItem("wamda_v107_onboarded", "1");
+      localStorage.setItem("wamda_v108_onboarded", "1");
     } catch {
       // ignore
     }
@@ -5199,7 +5199,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v106 LUXURY
+                v108 ROYAL
               </span>
             </div>
 
@@ -5364,9 +5364,9 @@ ${tags}`;
           )}
 
           {/* V15 VIRAL GROWTH & TRUST BAR */}
-          <div className="rounded-2xl bg-gradient-to-r from-purple-900/40 via-fuchsia-900/30 to-indigo-900/40 border border-purple-400/25 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="rounded-2xl wamda-royal-bar px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div className="text-[11px] leading-snug">
-              <p className="font-extrabold text-purple-200">∞ 14 محرك ذكاء اصطناعي — عربي وإنجليزي + قبل/بعد</p>
+              <p className="font-extrabold text-amber-200">✦ 14 استوديو ذكاء اصطناعي — مونتاج سينمائي + قرآن + سبورة + قبل/بعد</p>
               <p className="text-[10px] text-white/60">فيديو بدون موسيقى • مذيع بشري • صفحة هبوط • كاروسيل</p>
             </div>
             {!isPro && (
@@ -7965,13 +7965,13 @@ ${tags}`;
         </section>
       )}
 
-      {/* WAMDA v107 SMART 10-SECOND ONBOARDING LAUNCHER */}
+      {/* WAMDA v108 SMART 10-SECOND ONBOARDING LAUNCHER */}
       {showOnboardingV107 && (
         <div className="fixed inset-0 z-50 wamda-onboard-backdrop flex items-center justify-center p-4">
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v107" : "أهلاً بك في ومضة ستوديو v107"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v108" : "أهلاً بك في ومضة ستوديو v108"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}

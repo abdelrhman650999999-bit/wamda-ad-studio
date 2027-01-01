@@ -4,8 +4,12 @@ import { remuxFragmentedMp4ToStandard } from "../lib/fmp4ToStandardMp4";
 import {
   buildDirectorScenesV109,
   renderDirectorSceneDataUrlV109,
+  renderDirectorSceneWithAiArtV110,
+  renderViralCover1080x1920V111,
   computeViralScoreV109,
   type DirectorVibeKey,
+  type DirectorSceneSpec,
+  type DirectorPublishPackV110,
 } from "../lib/instantDirectorV109";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import React, { useState, useRef, useEffect } from "react";
@@ -251,13 +255,193 @@ export default function CinemaMontageStudio({
   const [proWorkbenchOpen, setProWorkbenchOpen] = useState(false);
 
   // V105 LEGENDARY: Instant 1-Tap Live Demo Project (Zero network, renders 3 luxury 9:16 scenes in 0.2s!)
-  // === WAMDA v109 OMNIPOTENT INSTANT DIRECTOR + VIRAL METER + AUTOSAVE ===
+  // === WAMDA v110 TITAN APEX AUTONOMOUS AI FILM FACTORY + PUBLISH PACK + AUTO-SHORTS ===
   const [directorPromptV109, setDirectorPromptV109] = useState("");
   const [directorVibeV109, setDirectorVibeV109] = useState<DirectorVibeKey>("luxury");
   const [directorAutoVoV109, setDirectorAutoVoV109] = useState(true);
+  const [directorAiArtV110, setDirectorAiArtV110] = useState(true);
   const [directorBusyV109, setDirectorBusyV109] = useState(false);
+  const [directorStepV110, setDirectorStepV110] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [showDirectorModalV109, setShowDirectorModalV109] = useState(false);
   const [hasAutosaveV109, setHasAutosaveV109] = useState(false);
+  const [publishPackV110, setPublishPackV110] = useState<DirectorPublishPackV110 | null>(null);
+  const [showPublishPackV110, setShowPublishPackV110] = useState(false);
+  const [copiedPackV110, setCopiedPackV110] = useState(false);
+  const [brandSigV111, setBrandSigV111] = useState("");
+  const [micDictatingV111, setMicDictatingV111] = useState(false);
+  const [directorScenesV111, setDirectorScenesV111] = useState<DirectorSceneSpec[]>([]);
+  const [directorArtUrlsV111, setDirectorArtUrlsV111] = useState<Array<string | null>>([]);
+  const [directorArtPromptsV111, setDirectorArtPromptsV111] = useState<string[]>([]);
+  const [showStoryboardV111, setShowStoryboardV111] = useState(false);
+  const [rerollingIdxV111, setRerollingIdxV111] = useState<number | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedSig = localStorage.getItem("wamda_v111_brand_sig");
+      if (savedSig) setBrandSigV111(savedSig);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleVoiceDictateV111 = () => {
+    if (typeof window === "undefined") return;
+    const SR =
+      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+    if (!SR) {
+      setStatusMsg(
+        isEn
+          ? "Voice dictation is supported on Chrome/Android browsers."
+          : "الإملاء الصوتي المباشر مدعوم في متصفح Chrome على الأندرويد."
+      );
+      return;
+    }
+    try {
+      const rec = new SR() as {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onstart: () => void;
+        onend: () => void;
+        onerror: () => void;
+        onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        start: () => void;
+      };
+      rec.lang = isEn ? "en-US" : "ar-EG";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onstart = () => setMicDictatingV111(true);
+      rec.onend = () => setMicDictatingV111(false);
+      rec.onerror = () => setMicDictatingV111(false);
+      rec.onresult = (ev) => {
+        const spoken = ev.results?.[0]?.[0]?.transcript?.trim();
+        if (spoken) {
+          setDirectorPromptV109(spoken);
+          setStatusMsg(isEn ? `🎤 Captured: "${spoken}"` : `🎤 تم التقاط فكرتك: "${spoken}" — اضغط اصنع الآن!`);
+        }
+      };
+      rec.start();
+    } catch {
+      setMicDictatingV111(false);
+    }
+  };
+
+  const handleUpdateStoryboardSceneV111 = async (
+    idx: number,
+    newHeadline: string,
+    newSubline: string
+  ) => {
+    const sc = directorScenesV111[idx];
+    if (!sc) return;
+    const updatedSc: DirectorSceneSpec = {
+      ...sc,
+      headline: newHeadline,
+      subline: newSubline,
+      captionText: newHeadline.slice(0, 52),
+    };
+    const nextScenes = [...directorScenesV111];
+    nextScenes[idx] = updatedSc;
+    setDirectorScenesV111(nextScenes);
+
+    const dataUrl = await renderDirectorSceneWithAiArtV110(
+      updatedSc,
+      isEn,
+      directorArtUrlsV111[idx] || null,
+      brandSigV111
+    );
+    const img = new Image();
+    await new Promise<void>((res) => {
+      img.onload = () => res();
+      img.onerror = () => res();
+      img.src = dataUrl;
+    });
+    imageMapRef.current.set(updatedSc.id, img);
+    setClips((prev) =>
+      prev.map((c) =>
+        c.id === updatedSc.id
+          ? { ...c, name: newHeadline.slice(0, 28), url: dataUrl, thumbUrl: dataUrl }
+          : c
+      )
+    );
+    setCaptions((prev) =>
+      prev.map((cap) =>
+        cap.id === `${updatedSc.id}_cap` ? { ...cap, text: updatedSc.captionText } : cap
+      )
+    );
+    setStatusMsg(isEn ? `✓ Scene ${idx + 1} updated live!` : `✓ تم تحديث المشهد ${idx + 1} فوراً!`);
+  };
+
+  const handleRerollSceneArtV111 = async (idx: number) => {
+    const sc = directorScenesV111[idx];
+    if (!sc) return;
+    setRerollingIdxV111(idx);
+    try {
+      const promptTxt =
+        directorArtPromptsV111[idx] ||
+        `Luxury cinematic studio scene for ${sc.headline}, golden dramatic lighting, 8k, no people, no women, no faces, no text`;
+      const res = await fetch("/api/scene-art", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: `${sc.headline.slice(0, 70)} v${Date.now() % 99}`,
+          narration: promptTxt,
+          mode: directorVibeV109 === "dawah" ? "islamic_story" : "ultra4k",
+          ratio: "9:16",
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { dataUrl?: string };
+        if (json.dataUrl && json.dataUrl.startsWith("data:image/")) {
+          const nextArt = [...directorArtUrlsV111];
+          nextArt[idx] = json.dataUrl;
+          setDirectorArtUrlsV111(nextArt);
+          const dataUrl = await renderDirectorSceneWithAiArtV110(sc, isEn, json.dataUrl, brandSigV111);
+          const img = new Image();
+          await new Promise<void>((r) => {
+            img.onload = () => r();
+            img.onerror = () => r();
+            img.src = dataUrl;
+          });
+          imageMapRef.current.set(sc.id, img);
+          setClips((prev) =>
+            prev.map((c) => (c.id === sc.id ? { ...c, url: dataUrl, thumbUrl: dataUrl } : c))
+          );
+          setStatusMsg(isEn ? `🎨 Fresh AI art applied to Scene ${idx + 1}!` : `🎨 تم توليد خلفية AI جديدة للمشهد ${idx + 1}!`);
+        }
+      }
+    } catch {
+      setStatusMsg(isEn ? "Could not refresh AI art." : "تعذر تحديث خلفية AI الآن.");
+    } finally {
+      setRerollingIdxV111(null);
+    }
+  };
+
+  const handleExportViralCoverV111 = async () => {
+    try {
+      const firstSc = directorScenesV111[0];
+      const title = firstSc?.headline || aiTopic.trim() || clips[0]?.name || (isEn ? "WAMDA CINEMA" : "ومضة سينما PRO");
+      const subtitle = firstSc?.subline || (isEn ? "Watch till the end" : "شاهد التفاصيل للنهاية");
+      const bgUrl = directorArtUrlsV111[0] || clips[0]?.thumbUrl || null;
+      const pngUrl = await renderViralCover1080x1920V111({
+        title,
+        subtitle,
+        bgDataUrl: bgUrl,
+        accent: firstSc?.accent || "#f5c542",
+        brandSignature: brandSigV111,
+        isEn,
+      });
+      if (!pngUrl) return;
+      const a = document.createElement("a");
+      a.href = pngUrl;
+      a.download = `wamda-reel-cover-1080x1920-${Date.now()}.png`;
+      a.click();
+      setStatusMsg(isEn ? "🖼️ 1080×1920 HD Reel Cover downloaded!" : "🖼️ تم تحميل غلاف الريلز HD مقاس 1080×1920 بنجاح!");
+    } catch {
+      setStatusMsg(isEn ? "Cover export failed." : "تعذر تحميل الغلاف.");
+    }
+  };
 
   const handleInstantDirectorV109 = async (
     overridePrompt?: string,
@@ -266,19 +450,129 @@ export default function CinemaMontageStudio({
     const promptVal = (overridePrompt ?? directorPromptV109).trim();
     const vibeVal = overrideVibe ?? directorVibeV109;
     setDirectorBusyV109(true);
+    setDirectorStepV110(1);
     setStatusMsg(
       isEn
-        ? "✨ Directing your 4-scene 9:16 Cinema Reel..."
-        : "✨ المخرج الملكي بيجهز 4 مشاهد سينمائية 9:16 الآن..."
+        ? "🧠 Step 1/4: Gemini AI is writing your custom 4-scene screenplay..."
+        : "🧠 الخطوة 1/4: الذكاء الاصطناعي بيكتب سيناريو سينمائي مخصص لفكرتك..."
     );
+
     try {
+      // Base blueprint for palettes/motions/LUT
       const bp = buildDirectorScenesV109(promptVal, vibeVal, isEn);
+      let finalVoiceover = bp.voiceoverScript;
+      let sceneImagePrompts: string[] = bp.scenes.map(
+        (s) => `Luxury cinematic dark studio scene representing ${promptVal || s.headline}, warm golden rim light, 8k, no people, no women, no faces, no text`
+      );
+
+      // STEP 1: Real Gemini AI Screenwriter + Viral Publish Pack (/api/ai-director-v110)
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 11000);
+        const aiRes = await fetch("/api/ai-director-v110", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic: promptVal, vibe: vibeVal, isEn }),
+          signal: ctrl.signal,
+        });
+        clearTimeout(t);
+        if (aiRes.ok) {
+          const data = (await aiRes.json()) as {
+            ok?: boolean;
+            scenes?: Array<{
+              badge?: string;
+              headline?: string;
+              subline?: string;
+              captionText?: string;
+              imagePrompt?: string;
+            }>;
+            voiceoverScript?: string;
+            publishPack?: DirectorPublishPackV110;
+          };
+          if (Array.isArray(data.scenes) && data.scenes.length >= 4) {
+            bp.scenes = bp.scenes.map((sc, idx) => {
+              const aiSc = data.scenes![idx];
+              return {
+                ...sc,
+                badge: aiSc?.badge || sc.badge,
+                headline: aiSc?.headline || sc.headline,
+                subline: aiSc?.subline || sc.subline,
+                captionText: aiSc?.captionText || sc.captionText,
+              };
+            });
+            sceneImagePrompts = data.scenes.slice(0, 4).map(
+              (s, idx) => s.imagePrompt || sceneImagePrompts[idx]
+            );
+          }
+          if (data.voiceoverScript) finalVoiceover = data.voiceoverScript;
+          if (data.publishPack) setPublishPackV110(data.publishPack);
+        }
+      } catch {
+        // Seamless fallback to local blueprint
+      }
+
+      // STEP 2: Parallel Real AI Cinema Artwork (/api/scene-art)
+      setDirectorStepV110(2);
+      const aiArtUrls: Array<string | null> = [null, null, null, null];
+      if (directorAiArtV110) {
+        setStatusMsg(
+          isEn
+            ? "🎨 Step 2/4: Generating 4 custom AI cinema backgrounds in parallel..."
+            : "🎨 الخطوة 2/4: جاري رسم 4 خلفيات سينمائية حقيقية بالذكاء الاصطناعي..."
+        );
+        const artMode =
+          vibeVal === "dawah"
+            ? "islamic_story"
+            : vibeVal === "edu"
+            ? "daheeh_cinema"
+            : vibeVal === "luxury"
+            ? "ultra4k"
+            : "motion";
+
+        await Promise.all(
+          bp.scenes.map(async (sc, idx) => {
+            try {
+              const ctrl = new AbortController();
+              const t = setTimeout(() => ctrl.abort(), 11000);
+              const res = await fetch("/api/scene-art", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  title: sc.headline.slice(0, 90),
+                  narration: sceneImagePrompts[idx],
+                  mode: artMode,
+                  ratio: "9:16",
+                }),
+                signal: ctrl.signal,
+              });
+              clearTimeout(t);
+              if (res.ok) {
+                const json = (await res.json()) as { dataUrl?: string };
+                if (json.dataUrl && json.dataUrl.startsWith("data:image/")) {
+                  aiArtUrls[idx] = json.dataUrl;
+                }
+              }
+            } catch {
+              // fallback to procedural obsidian-gold scene
+            }
+          })
+        );
+      }
+
+      // STEP 3: Composite Cinema Scenes + Timeline + Synced Captions
+      setDirectorStepV110(3);
+      setStatusMsg(
+        isEn
+          ? "🎬 Step 3/4: Compositing 9:16 cinema scenes & synced karaoke captions..."
+          : "🎬 الخطوة 3/4: تجميع المشاهد 9:16 وتزامن الكابشن والحركات السينمائية..."
+      );
       const newClips: MontageClip[] = [];
       const newCaps: TimedCaption[] = [];
       let cursor = 0;
 
-      for (const sc of bp.scenes) {
-        const dataUrl = renderDirectorSceneDataUrlV109(sc, isEn);
+      for (let idx = 0; idx < bp.scenes.length; idx++) {
+        const sc = bp.scenes[idx];
+        const dataUrl = await renderDirectorSceneWithAiArtV110(sc, isEn, aiArtUrls[idx], brandSigV111);
         const img = new Image();
         await new Promise<void>((res) => {
           img.onload = () => res();
@@ -319,6 +613,9 @@ export default function CinemaMontageStudio({
       }
 
       setClips(newClips);
+      setDirectorScenesV111(bp.scenes);
+      setDirectorArtUrlsV111(aiArtUrls);
+      setDirectorArtPromptsV111(sceneImagePrompts);
       setActiveClipIdx(0);
       setRatio("9:16");
       setV69Lut(bp.lut);
@@ -326,22 +623,23 @@ export default function CinemaMontageStudio({
       setSfxEnabled(false);
       setCaptions(newCaps);
       setAiTopic(promptVal || bp.scenes[0].headline);
-      setVoScript(bp.voiceoverScript);
+      setVoScript(finalVoiceover);
       setShowDirectorModalV109(false);
 
-      // Optional auto human voiceover (Zero Music)
+      // STEP 4: Human Neural Voiceover (100% Zero Music)
+      setDirectorStepV110(4);
       if (directorAutoVoV109) {
         setStatusMsg(
           isEn
-            ? "🎙️ Generating clean human voiceover (Zero Music)..."
-            : "🎙️ جاري توليد تعليق صوتي بشري نقي (بدون موسيقى)..."
+            ? "🎙️ Step 4/4: Synthesizing studio human voiceover (Zero Music)..."
+            : "🎙️ الخطوة 4/4: توليد التعليق الصوتي البشري النقي (بدون موسيقى)..."
         );
         try {
           const res = await fetch("/api/voiceover", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              text: bp.voiceoverScript,
+              text: finalVoiceover,
               voice: voVoice,
               style: isEn ? "natural confident narrator" : "مذيع بشري طبيعي واضح وجذاب",
             }),
@@ -357,18 +655,99 @@ export default function CinemaMontageStudio({
         }
       }
 
+      const aiArtCount = aiArtUrls.filter(Boolean).length;
       setStatusMsg(
         isEn
-          ? "👑 Instant Cinema Reel ready! Hit Play or Export Android 1080p MP4."
-          : "👑 الريلز السينمائي جاهز 100%! اضغط تشغيل أو صدّر MP4 قياسي للأندرويد."
+          ? `👑 TITAN AI Reel Ready (${aiArtCount}/4 AI Art Scenes + Publish Pack)! Hit Play or Export MP4.`
+          : `👑 فيلمك السينمائي جاهز 100% (${aiArtCount > 0 ? `${aiArtCount} مشاهد AI حقيقية + ` : ""}حزمة النشر الفيروسي)! اضغط تشغيل أو صدّر MP4.`
       );
     } catch {
-      setStatusMsg(
-        isEn ? "Could not build instant reel." : "تعذر إنشاء الريلز الفوري."
-      );
+      setStatusMsg(isEn ? "Could not build instant reel." : "تعذر إنشاء الريلز الفوري.");
     } finally {
       setDirectorBusyV109(false);
+      setDirectorStepV110(0);
     }
+  };
+
+  // WAMDA v110 AUTO-SHORTS SPLITTER (OpusClip-style 1-Tap Long Video -> 3 Punchy Viral Chapters)
+  const handleAutoSplitViralShortsV110 = () => {
+    const target = clips[activeClipIdx] || clips[0];
+    if (!target || target.kind !== "video") {
+      setStatusMsg(
+        isEn
+          ? "Upload a video clip first to auto-split into 3 viral chapters."
+          : "ارفع فيديو الأول عشان نقسمه لـ 3 مقاطع ريلز فيروسية تلقائياً."
+      );
+      return;
+    }
+    const span = Math.max(0.5, target.trimEnd - target.trimStart);
+    if (span < 6) {
+      setStatusMsg(
+        isEn ? "Video must be at least 6 seconds to split." : "الفيديو لازم يكون 6 ثواني على الأقل للتقسيم."
+      );
+      return;
+    }
+    const part = span / 3;
+    const motions: CameraMotionKey[] = ["zoomIn", "zoomPunch", "panRight"];
+    const transitions: MontageTransKey[] = ["whip", "lightLeak", "cut"];
+    const splitClips: MontageClip[] = [0, 1, 2].map((idx) => {
+      const id = `${target.id}_short_${idx}_${Date.now()}`;
+      const existingVid = videoMapRef.current.get(target.id);
+      if (existingVid) videoMapRef.current.set(id, existingVid);
+      const existingBuf = rawVideoBufMapRef.current.get(target.id);
+      if (existingBuf) rawVideoBufMapRef.current.set(id, existingBuf);
+      return {
+        ...target,
+        id,
+        name: `${isEn ? "Viral Part" : "ريلز"} ${idx + 1}`,
+        trimStart: Number((target.trimStart + idx * part).toFixed(2)),
+        trimEnd: Number((target.trimStart + (idx + 1) * part).toFixed(2)),
+        cameraMotion: motions[idx],
+        transitionOut: transitions[idx],
+      };
+    });
+    setClips(splitClips);
+    setActiveClipIdx(0);
+    setRatio("9:16");
+    setShowRetentionBar(true);
+    setSfxEnabled(false);
+    setCaptions([
+      {
+        id: `sp_cap_1_${Date.now()}`,
+        startSec: 0.1,
+        endSec: Number((part - 0.15).toFixed(2)),
+        text: isEn ? "🔥 Part 1: The Hook" : "🔥 الجزء 1: البداية القوية",
+        style: "hormozi",
+        anim: "bouncePop",
+        posY: "bottom",
+        scale: 1.05,
+      },
+      {
+        id: `sp_cap_2_${Date.now()}`,
+        startSec: Number((part + 0.1).toFixed(2)),
+        endSec: Number((part * 2 - 0.15).toFixed(2)),
+        text: isEn ? "⚡ Part 2: Key Insight" : "⚡ الجزء 2: أهم نقطة",
+        style: "gold",
+        anim: "karaoke",
+        posY: "bottom",
+        scale: 1.05,
+      },
+      {
+        id: `sp_cap_3_${Date.now()}`,
+        startSec: Number((part * 2 + 0.1).toFixed(2)),
+        endSec: Number((part * 3 - 0.15).toFixed(2)),
+        text: isEn ? "👇 Part 3: Don't Miss This" : "👇 الجزء 3: الخلاصة",
+        style: "lowerThird",
+        anim: "slideUp",
+        posY: "bottom",
+        scale: 1.05,
+      },
+    ]);
+    setStatusMsg(
+      isEn
+        ? "✂️ Auto-split into 3 dynamic viral chapters with synced hook captions!"
+        : "✂️ تم تقسيم الفيديو لـ 3 مقاطع فيروسية بحركات كاميرا وانتقالات وكابشن تلقائي!"
+    );
   };
 
   // Auto-trigger if user submitted a 1-line prompt from Home Royal Hero
@@ -2608,16 +2987,46 @@ export default function CinemaMontageStudio({
                 {isEn ? "4 Scenes + Human Voice" : "4 مشاهد + صوت بشري"}
               </span>
             </div>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={directorPromptV109}
+                onChange={(e) => setDirectorPromptV109(e.target.value)}
+                placeholder={
+                  isEn
+                    ? "Type or speak any idea (e.g. Royal Oud Perfume 40% Off)..."
+                    : "اكتب أو اتكلم بفكرة الفيديو (مثال: عطر عود ملكي بخصم 40%)..."
+                }
+                className="flex-1 min-w-0 rounded-xl bg-black/50 border border-amber-400/30 px-3 py-2.5 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-amber-300"
+              />
+              <button
+                type="button"
+                onClick={handleVoiceDictateV111}
+                title={isEn ? "Speak your idea" : "اتكلم بفكرتك بالميكروفون"}
+                className={`px-3 rounded-xl border text-sm font-black transition shrink-0 ${
+                  micDictatingV111
+                    ? "bg-rose-500/30 border-rose-400 text-rose-200 animate-pulse"
+                    : "bg-white/[0.06] hover:bg-amber-400/20 border-amber-400/35 text-amber-200"
+                }`}
+              >
+                🎤
+              </button>
+            </div>
             <input
               type="text"
-              value={directorPromptV109}
-              onChange={(e) => setDirectorPromptV109(e.target.value)}
+              value={brandSigV111}
+              onChange={(e) => {
+                setBrandSigV111(e.target.value);
+                try {
+                  localStorage.setItem("wamda_v111_brand_sig", e.target.value);
+                } catch {}
+              }}
               placeholder={
                 isEn
-                  ? "Type any idea (e.g. Royal Oud Perfume 40% Off)..."
-                  : "اكتب فكرة الفيديو في سطر واحد (مثال: عطر عود ملكي بخصم 40%)..."
+                  ? "Your Brand Name / WhatsApp (optional — stamped on all scenes & cover)"
+                  : "اسم براندك أو رقمك (اختياري — يتطبع تلقائياً على المشاهد والغلاف)"
               }
-              className="w-full rounded-xl bg-black/50 border border-amber-400/30 px-3 py-2.5 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-amber-300"
+              className="w-full rounded-xl bg-black/35 border border-white/15 px-3 py-1.5 text-[11px] text-amber-100 placeholder:text-white/40 focus:outline-none focus:border-amber-400/50"
             />
             <div className="grid grid-cols-4 gap-1.5">
               {(
@@ -2650,7 +3059,16 @@ export default function CinemaMontageStudio({
                   onChange={(e) => setDirectorAutoVoV109(e.target.checked)}
                   className="accent-amber-400"
                 />
-                <span>{isEn ? "🎙️ Auto Human Voiceover (Zero Music)" : "🎙️ أضف تعليق صوتي بشري تلقائياً (بدون موسيقى)"}</span>
+                <span>{isEn ? "🎙️ Auto Human Voiceover (Zero Music)" : "🎙️ صوت بشري تلقائي (بدون موسيقى)"}</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-amber-200/90 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={directorAiArtV110}
+                  onChange={(e) => setDirectorAiArtV110(e.target.checked)}
+                  className="accent-amber-400"
+                />
+                <span>{isEn ? "🎨 Real AI Cinema Art" : "🎨 صور سينمائية AI حقيقية"}</span>
               </label>
               <button
                 type="button"
@@ -2667,6 +3085,30 @@ export default function CinemaMontageStudio({
                   : "⚡ اصنع الريلز كامل الآن"}
               </button>
             </div>
+            {directorBusyV109 && (
+              <div className="grid grid-cols-4 gap-1 pt-1">
+                {(
+                  [
+                    { s: 1, ar: "1. سيناريو AI", en: "1. Script" },
+                    { s: 2, ar: "2. صور AI", en: "2. AI Art" },
+                    { s: 3, ar: "3. مونتاج", en: "3. Compose" },
+                    { s: 4, ar: "4. صوت بشري", en: "4. Voice" },
+                  ] as const
+                ).map((st) => (
+                  <div
+                    key={st.s}
+                    className={`rounded-lg py-1.5 px-1 text-center text-[9.5px] font-black border transition ${
+                      directorStepV110 >= st.s
+                        ? "bg-amber-400/25 border-amber-300 text-amber-200"
+                        : "bg-white/[0.03] border-white/10 text-white/40"
+                    }`}
+                  >
+                    {directorStepV110 > st.s ? "✓ " : ""}
+                    {isEn ? st.en : st.ar}
+                  </div>
+                ))}
+              </div>
+            )}
             {hasAutosaveV109 && (
               <button
                 type="button"
@@ -2757,6 +3199,40 @@ export default function CinemaMontageStudio({
               >
                 {isEn ? "✨ New AI Reel" : "✨ ريلز جديد من جملة"}
               </button>
+              {clips.some((c) => c.kind === "video") && (
+                <button
+                  type="button"
+                  onClick={handleAutoSplitViralShortsV110}
+                  className="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-200 font-black text-[11px] active:scale-95 transition"
+                >
+                  {isEn ? "✂️ Split 3 Shorts" : "✂️ قسّم 3 ريلز"}
+                </button>
+              )}
+              {publishPackV110 && (
+                <button
+                  type="button"
+                  onClick={() => setShowPublishPackV110((v) => !v)}
+                  className="px-3 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/45 text-amber-200 font-black text-[11px] active:scale-95 transition"
+                >
+                  {isEn ? "📋 Publish Pack" : "📋 حزمة النشر"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void handleExportViralCoverV111()}
+                className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/20 text-white font-black text-[11px] active:scale-95 transition"
+              >
+                {isEn ? "🖼️ HD Cover" : "🖼️ غلاف HD"}
+              </button>
+              {directorScenesV111.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowStoryboardV111((v) => !v)}
+                  className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/45 text-amber-200 font-black text-[11px] active:scale-95 transition"
+                >
+                  {isEn ? "✏️ Edit Scenes" : "✏️ عدّل المشاهد"}
+                </button>
+              )}
             </div>
           </div>
 
@@ -2794,6 +3270,124 @@ export default function CinemaMontageStudio({
                 >
                   {directorBusyV109 ? "..." : isEn ? "⚡ Generate" : "⚡ اصنع الآن"}
                 </button>
+              </div>
+            </div>
+          )}
+
+          {showStoryboardV111 && directorScenesV111.length > 0 && (
+            <div className="wamda-director-box rounded-2xl p-3.5 space-y-2.5 text-right">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black wamda-gold-text">
+                  {isEn ? "✏️ Live 4-Scene Storyboard Editor (Instant 0.05s Update)" : "✏️ محرر المشاهد الفوري (عدّل أي نص أو غيّر صورة AI بضغطة)"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowStoryboardV111(false)}
+                  className="text-xs text-white/60 hover:text-white px-2"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {directorScenesV111.map((sc, idx) => (
+                  <div key={sc.id} className="rounded-xl bg-black/40 border border-white/10 p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-black text-amber-300">{sc.badge}</span>
+                      <button
+                        type="button"
+                        disabled={rerollingIdxV111 === idx}
+                        onClick={() => void handleRerollSceneArtV111(idx)}
+                        className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 disabled:opacity-50"
+                      >
+                        {rerollingIdxV111 === idx ? "..." : isEn ? "🎨 New AI Art" : "🎨 خلفية AI جديدة"}
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      defaultValue={sc.headline}
+                      onBlur={(e) => {
+                        if (e.target.value !== sc.headline) {
+                          void handleUpdateStoryboardSceneV111(idx, e.target.value, sc.subline);
+                        }
+                      }}
+                      className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-[11px] font-bold text-white"
+                    />
+                    <input
+                      type="text"
+                      defaultValue={sc.subline}
+                      onBlur={(e) => {
+                        if (e.target.value !== sc.subline) {
+                          void handleUpdateStoryboardSceneV111(idx, sc.headline, e.target.value);
+                        }
+                      }}
+                      className="w-full rounded-lg bg-black/50 border border-white/10 px-2.5 py-1 text-[10.5px] text-white/80"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {showPublishPackV110 && publishPackV110 && (
+            <div className="wamda-director-box rounded-2xl p-3.5 space-y-2.5 text-right">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black wamda-gold-text">
+                  {isEn ? "📋 AI Viral Publish Pack (Ready to Paste)" : "📋 حزمة النشر الفيروسي الكاملة (انسخ وانشر فوراً)"}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const fullText = [
+                        publishPackV110.titles[0] || "",
+                        "",
+                        publishPackV110.description,
+                        "",
+                        publishPackV110.hashtags.join(" "),
+                        "",
+                        `Pinned Comment: ${publishPackV110.pinnedComment}`,
+                      ].join("\n");
+                      navigator.clipboard?.writeText(fullText);
+                      setCopiedPackV110(true);
+                      setTimeout(() => setCopiedPackV110(false), 2000);
+                    }}
+                    className="px-3 py-1 rounded-lg wamda-gold-btn font-black text-[10.5px]"
+                  >
+                    {copiedPackV110 ? (isEn ? "✓ Copied!" : "✓ تم النسخ!") : isEn ? "Copy All" : "نسخ الكل"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPublishPackV110(false)}
+                    className="text-xs text-white/60 hover:text-white px-1.5"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-[10px] font-bold text-amber-300/90">
+                  {isEn ? "🔥 3 Viral Titles:" : "🔥 3 عناوين فيروسية مقترحة:"}
+                </div>
+                {publishPackV110.titles.map((t, i) => (
+                  <div key={i} className="text-[11px] font-bold text-white/90 bg-black/35 rounded-lg px-2.5 py-1.5 border border-white/10">
+                    {t}
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-1">
+                <div className="text-[10px] font-bold text-emerald-300/90">
+                  {isEn ? "📝 Description & Hashtags:" : "📝 الوصف والهاشتاجات:"}
+                </div>
+                <p className="text-[11px] text-white/80 bg-black/35 rounded-lg p-2.5 border border-white/10 whitespace-pre-line">
+                  {publishPackV110.description}
+                </p>
+                <div className="text-[10.5px] font-bold text-amber-200/85 bg-black/35 rounded-lg px-2.5 py-1.5 border border-white/10">
+                  {publishPackV110.hashtags.join(" ")}
+                </div>
+              </div>
+              <div className="text-[10.5px] text-white/80 bg-emerald-500/10 rounded-lg px-2.5 py-1.5 border border-emerald-400/25">
+                <span className="font-black text-emerald-300">{isEn ? "📌 Pinned Comment: " : "📌 أول تعليق مثبّت: "}</span>
+                {publishPackV110.pinnedComment}
               </div>
             </div>
           )}

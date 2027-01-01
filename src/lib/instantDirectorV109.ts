@@ -378,7 +378,8 @@ function wrapCanvasText(
 
 export function renderDirectorSceneDataUrlV109(
   sc: DirectorSceneSpec,
-  isEn: boolean
+  isEn: boolean,
+  brandSignature?: string
 ): string {
   const cv = document.createElement("canvas");
   cv.width = 720;
@@ -521,7 +522,7 @@ export function renderDirectorSceneDataUrlV109(
   g.fillStyle = "rgba(255,255,255,0.75)";
   g.font = "700 18px Cairo, Tajawal, sans-serif";
   g.fillText(
-    isEn ? "WAMDA DIRECTOR PRO • ZERO MUSIC" : "ومضة المخرج الملكي • 100% بدون موسيقى",
+    brandSignature?.trim() || (isEn ? "WAMDA SINGULARITY • ZERO MUSIC" : "ومضة سينجولاريتي • 100% بدون موسيقى"),
     360,
     1141
   );
@@ -583,4 +584,274 @@ export function computeViralScoreV109(params: {
   ];
   const score = checks.reduce((acc, c) => acc + (c.ok ? c.pts : 0), 0);
   return { score, checks };
+}
+
+export interface DirectorPublishPackV110 {
+  titles: string[];
+  description: string;
+  hashtags: string[];
+  pinnedComment: string;
+}
+
+export async function renderDirectorSceneWithAiArtV110(
+  sc: DirectorSceneSpec,
+  isEn: boolean,
+  aiImageDataUrl?: string | null,
+  brandSignature?: string
+): Promise<string> {
+  if (!aiImageDataUrl) {
+    return renderDirectorSceneDataUrlV109(sc, isEn, brandSignature);
+  }
+  const cv = document.createElement("canvas");
+  cv.width = 720;
+  cv.height = 1280;
+  const g = cv.getContext("2d");
+  if (!g) return renderDirectorSceneDataUrlV109(sc, isEn, brandSignature);
+
+  // Load AI artwork safely
+  const bgImg = await new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = aiImageDataUrl;
+  });
+
+  if (!bgImg || !bgImg.naturalWidth) {
+    return renderDirectorSceneDataUrlV109(sc, isEn, brandSignature);
+  }
+
+  // 1. Draw AI cinema artwork full-bleed cover crop
+  const scale = Math.max(720 / bgImg.naturalWidth, 1280 / bgImg.naturalHeight);
+  const drawW = bgImg.naturalWidth * scale;
+  const drawH = bgImg.naturalHeight * scale;
+  const dx = (720 - drawW) / 2;
+  const dy = (1280 - drawH) / 2;
+  g.drawImage(bgImg, dx, dy, drawW, drawH);
+
+  // 2. Luxury Editorial Dark Scrim Vignette so golden Arabic typography pops like Netflix/Apple
+  const scrim = g.createLinearGradient(0, 0, 0, 1280);
+  scrim.addColorStop(0, "rgba(4, 6, 12, 0.72)");
+  scrim.addColorStop(0.32, "rgba(4, 6, 12, 0.34)");
+  scrim.addColorStop(0.62, "rgba(4, 6, 12, 0.68)");
+  scrim.addColorStop(1, "rgba(4, 6, 12, 0.92)");
+  g.fillStyle = scrim;
+  g.fillRect(0, 0, 720, 1280);
+
+  // 3. Subtle golden studio glow
+  const glow = g.createRadialGradient(360, 560, 40, 360, 560, 420);
+  glow.addColorStop(0, sc.accent + "28");
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 720, 1280);
+
+  // 4. Luxury outer editorial frame + golden corner brackets
+  g.strokeStyle = sc.accent + "55";
+  g.lineWidth = 2;
+  g.strokeRect(36, 70, 648, 1140);
+
+  g.strokeStyle = sc.accent;
+  g.lineWidth = 4;
+  const corner = 36;
+  g.beginPath();
+  g.moveTo(36, 70 + corner); g.lineTo(36, 70); g.lineTo(36 + corner, 70);
+  g.moveTo(684 - corner, 70); g.lineTo(684, 70); g.lineTo(684, 70 + corner);
+  g.moveTo(36, 1210 - corner); g.lineTo(36, 1210); g.lineTo(36 + corner, 1210);
+  g.moveTo(684 - corner, 1210); g.lineTo(684, 1210); g.lineTo(684, 1210 - corner);
+  g.stroke();
+
+  // 5. Scene step progress bars
+  const barGap = 12;
+  const totalBarW = 460;
+  const segW = (totalBarW - barGap * (sc.totalSteps - 1)) / sc.totalSteps;
+  const startX = (720 - totalBarW) / 2;
+  for (let i = 0; i < sc.totalSteps; i++) {
+    g.fillStyle = i <= sc.stepIndex ? sc.accent : "rgba(255,255,255,0.22)";
+    g.fillRect(startX + i * (segW + barGap), 116, segW, 6);
+  }
+
+  // 6. Glassmorphic Badge Pill
+  g.fillStyle = "rgba(6, 9, 18, 0.72)";
+  g.fillRect(150, 168, 420, 52);
+  g.strokeStyle = sc.accent;
+  g.lineWidth = 2;
+  g.strokeRect(150, 168, 420, 52);
+
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = sc.accent;
+  g.font = "900 23px Cairo, Tajawal, sans-serif";
+  g.fillText(`${sc.emblem} ${sc.badge}`, 360, 194);
+
+  // 7. Bottom-Center Cinematic Typography Card (keeps center AI art unobstructed!)
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.85)";
+  g.shadowBlur = 22;
+  g.shadowOffsetY = 6;
+  g.fillStyle = "#ffffff";
+  g.font = "900 48px Cairo, Tajawal, sans-serif";
+  const headLines = wrapCanvasText(g, sc.headline, 580, 3);
+  let y = 760;
+  for (const line of headLines) {
+    g.fillText(line, 360, y);
+    y += 68;
+  }
+  g.restore();
+
+  // Golden divider
+  g.fillStyle = sc.accent;
+  g.fillRect(290, y + 6, 140, 4);
+
+  // Subline
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.85)";
+  g.shadowBlur = 14;
+  g.fillStyle = "rgba(241,245,249,0.95)";
+  g.font = "700 28px Cairo, Tajawal, sans-serif";
+  const subLines = wrapCanvasText(g, sc.subline, 560, 3);
+  let sy = y + 58;
+  for (const line of subLines) {
+    g.fillText(line, 360, sy);
+    sy += 44;
+  }
+  g.restore();
+
+  // Bottom signature pill
+  g.fillStyle = "rgba(5, 8, 16, 0.78)";
+  g.fillRect(175, 1122, 370, 44);
+  g.strokeStyle = sc.accent + "66";
+  g.lineWidth = 1.2;
+  g.strokeRect(175, 1122, 370, 44);
+  g.fillStyle = "rgba(255,255,255,0.86)";
+  g.font = "700 17px Cairo, Tajawal, sans-serif";
+  g.fillText(
+    brandSignature?.trim() || (isEn ? "WAMDA SINGULARITY • ZERO MUSIC" : "ومضة سينجولاريتي • 100% بدون موسيقى"),
+    360,
+    1144
+  );
+
+  return cv.toDataURL("image/jpeg", 0.92);
+}
+
+export async function renderViralCover1080x1920V111(params: {
+  title: string;
+  subtitle: string;
+  bgDataUrl?: string | null;
+  accent?: string;
+  brandSignature?: string;
+  isEn: boolean;
+}): Promise<string> {
+  const {
+    title,
+    subtitle,
+    bgDataUrl,
+    accent = "#f5c542",
+    brandSignature,
+    isEn,
+  } = params;
+  const cv = document.createElement("canvas");
+  cv.width = 1080;
+  cv.height = 1920;
+  const g = cv.getContext("2d");
+  if (!g) return "";
+
+  // Base luxury obsidian gradient
+  const bg = g.createLinearGradient(0, 0, 1080, 1920);
+  bg.addColorStop(0, "#060811");
+  bg.addColorStop(0.5, "#151126");
+  bg.addColorStop(1, "#03050a");
+  g.fillStyle = bg;
+  g.fillRect(0, 0, 1080, 1920);
+
+  if (bgDataUrl) {
+    const img = await new Promise<HTMLImageElement | null>((resolve) => {
+      const el = new Image();
+      el.crossOrigin = "anonymous";
+      el.onload = () => resolve(el);
+      el.onerror = () => resolve(null);
+      el.src = bgDataUrl;
+    });
+    if (img && img.naturalWidth) {
+      const sc = Math.max(1080 / img.naturalWidth, 1920 / img.naturalHeight);
+      const dw = img.naturalWidth * sc;
+      const dh = img.naturalHeight * sc;
+      g.drawImage(img, (1080 - dw) / 2, (1920 - dh) / 2, dw, dh);
+    }
+  }
+
+  // Deep luxury editorial vignette
+  const scrim = g.createLinearGradient(0, 0, 0, 1920);
+  scrim.addColorStop(0, "rgba(4,6,12,0.78)");
+  scrim.addColorStop(0.45, "rgba(4,6,12,0.42)");
+  scrim.addColorStop(1, "rgba(4,6,12,0.92)");
+  g.fillStyle = scrim;
+  g.fillRect(0, 0, 1080, 1920);
+
+  // Double gold frame
+  g.strokeStyle = accent + "66";
+  g.lineWidth = 3;
+  g.strokeRect(52, 86, 976, 1748);
+  g.strokeStyle = accent;
+  g.lineWidth = 6;
+  const c = 56;
+  g.beginPath();
+  g.moveTo(52, 86 + c); g.lineTo(52, 86); g.lineTo(52 + c, 86);
+  g.moveTo(1028 - c, 86); g.lineTo(1028, 86); g.lineTo(1028, 86 + c);
+  g.moveTo(52, 1834 - c); g.lineTo(52, 1834); g.lineTo(52 + c, 1834);
+  g.moveTo(1028 - c, 1834); g.lineTo(1028, 1834); g.lineTo(1028, 1834 - c);
+  g.stroke();
+
+  // Top Hook Pill
+  g.fillStyle = accent;
+  g.fillRect(270, 210, 540, 74);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = "#090b12";
+  g.font = "900 34px Cairo, Tajawal, sans-serif";
+  g.fillText(isEn ? "▶ WATCH THIS NOW" : "▶ شاهد التفاصيل الآن", 540, 247);
+
+  // Center Massive Title (safe for 1:1 Instagram profile grid crop!)
+  g.save();
+  g.shadowColor = "rgba(0,0,0,0.9)";
+  g.shadowBlur = 32;
+  g.shadowOffsetY = 10;
+  g.fillStyle = "#ffffff";
+  g.font = "900 82px Cairo, Tajawal, sans-serif";
+  const lines = wrapCanvasText(g, title.trim() || (isEn ? "WAMDA CINEMA" : "ومضة سينما PRO"), 880, 3);
+  let y = 780;
+  for (const ln of lines) {
+    g.fillText(ln, 540, y);
+    y += 110;
+  }
+  g.restore();
+
+  // Gold divider
+  g.fillStyle = accent;
+  g.fillRect(390, y + 18, 300, 7);
+
+  // Subtitle
+  g.fillStyle = "rgba(241,245,249,0.95)";
+  g.font = "700 42px Cairo, Tajawal, sans-serif";
+  const slines = wrapCanvasText(g, subtitle.trim(), 840, 2);
+  let sy = y + 96;
+  for (const ln of slines) {
+    g.fillText(ln, 540, sy);
+    sy += 64;
+  }
+
+  // Brand Signature Footer
+  g.fillStyle = "rgba(5,8,16,0.82)";
+  g.fillRect(240, 1690, 600, 68);
+  g.strokeStyle = accent + "88";
+  g.lineWidth = 2;
+  g.strokeRect(240, 1690, 600, 68);
+  g.fillStyle = accent;
+  g.font = "900 28px Cairo, Tajawal, sans-serif";
+  g.fillText(
+    brandSignature?.trim() || (isEn ? "WAMDA STUDIO PRO" : "ومضة ستوديو PRO"),
+    540,
+    1724
+  );
+
+  return cv.toDataURL("image/png");
 }

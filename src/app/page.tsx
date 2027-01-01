@@ -282,6 +282,39 @@ export default function Home() {
   const [showBrandToolsV106, setShowBrandToolsV106] = useState(false);
   const [showOnboardingV107, setShowOnboardingV107] = useState(false);
   const [heroDirectorPromptV109, setHeroDirectorPromptV109] = useState("");
+  const [heroMicActiveV111, setHeroMicActiveV111] = useState(false);
+
+  const handleHeroMicV111 = () => {
+    if (typeof window === "undefined") return;
+    const SR =
+      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+    if (!SR) return;
+    try {
+      const rec = new SR() as {
+        lang: string;
+        interimResults: boolean;
+        onstart: () => void;
+        onend: () => void;
+        onerror: () => void;
+        onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        start: () => void;
+      };
+      rec.lang = isEn ? "en-US" : "ar-EG";
+      rec.interimResults = false;
+      rec.onstart = () => setHeroMicActiveV111(true);
+      rec.onend = () => setHeroMicActiveV111(false);
+      rec.onerror = () => setHeroMicActiveV111(false);
+      rec.onresult = (ev) => {
+        const spoken = ev.results?.[0]?.[0]?.transcript?.trim();
+        if (spoken) setHeroDirectorPromptV109(spoken);
+      };
+      rec.start();
+    } catch {
+      setHeroMicActiveV111(false);
+    }
+  };
   const [heroDirectorVibeV109, setHeroDirectorVibeV109] = useState<"luxury" | "dawah" | "edu" | "viral">("luxury");
   const [showSpotlightV109, setShowSpotlightV109] = useState(false);
   const [spotlightQueryV109, setSpotlightQueryV109] = useState("");
@@ -5244,7 +5277,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v109 OMNIPOTENT
+                v111 SINGULARITY
               </span>
             </div>
 
@@ -5268,7 +5301,7 @@ ${tags}`;
                   {isEn ? "⚡ 1-Line Instant AI Reel Director" : "⚡ اصنع ريلز كامل من جملة واحدة"}
                 </span>
                 <span className="text-[9.5px] font-bold text-emerald-300/90">
-                  {isEn ? "5 Seconds • Zero Music" : "5 ثواني • بدون موسيقى"}
+                  {isEn ? "AI Script + AI Art + Human Voice" : "سيناريو AI + صور AI + صوت بشري"}
                 </span>
               </div>
               <div className="flex gap-1.5">
@@ -5286,6 +5319,18 @@ ${tags}`;
                   }
                   className="flex-1 min-w-0 rounded-xl bg-black/50 border border-amber-400/30 px-3 py-2 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-amber-300"
                 />
+                <button
+                  type="button"
+                  onClick={handleHeroMicV111}
+                  title={isEn ? "Speak your idea" : "اتكلم بفكرتك بالميكروفون"}
+                  className={`px-2.5 py-2 rounded-xl border text-xs font-black shrink-0 transition ${
+                    heroMicActiveV111
+                      ? "bg-rose-500/30 border-rose-400 text-rose-200 animate-pulse"
+                      : "bg-white/[0.06] hover:bg-amber-400/20 border-amber-400/35 text-amber-200"
+                  }`}
+                >
+                  🎤
+                </button>
                 <button
                   type="button"
                   onClick={launchHeroDirectorV109}
@@ -8223,7 +8268,7 @@ ${tags}`;
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v109" : "أهلاً بك في ومضة ستوديو v109"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v111 SINGULARITY" : "أهلاً بك في ومضة ستوديو v111 سينجولاريتي"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}

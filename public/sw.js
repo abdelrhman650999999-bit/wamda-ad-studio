@@ -1,4 +1,4 @@
-const CACHE_NAME = "wamda-v113-capcut-killer";
+const CACHE_NAME = "wamda-v114-master-nle-suite";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

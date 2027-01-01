@@ -5278,7 +5278,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v113 PRO NLE
+                v114 MASTER NLE
               </span>
             </div>
 
@@ -8294,7 +8294,7 @@ ${tags}`;
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v113 PRO NLE" : "أهلاً بك في ومضة ستوديو v113 PRO NLE"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v114 MASTER NLE" : "أهلاً بك في ومضة ستوديو v114 MASTER NLE"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}

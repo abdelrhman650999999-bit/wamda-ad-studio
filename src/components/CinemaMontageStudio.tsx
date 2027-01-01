@@ -12,6 +12,14 @@ import {
   type DirectorSceneSpec,
   type DirectorPublishPackV110,
 } from "../lib/instantDirectorV109";
+import {
+  DEFAULT_MASTER_NLE_V114,
+  drawMasterNleOverlaysV114,
+  computeKeyframeScaleV114,
+  type MasterNleStateV114,
+  type NleMaskKeyV114,
+  type NleCornerBadgeV114,
+} from "../lib/masterNleV114";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import React, { useState, useRef, useEffect } from "react";
 import {
@@ -365,6 +373,54 @@ export default function CinemaMontageStudio({
     if (!clips[activeClipIdx]) return;
     setClips((prev) =>
       prev.map((c, i) => (i === activeClipIdx ? { ...c, muted: !c.muted } : c))
+    );
+  };
+
+  // === WAMDA v114 PREMIERE / DAVINCI / KINEMASTER / CAPCUT MASTER NLE RACK ===
+  const [nleV114, setNleV114] = useState<MasterNleStateV114>(DEFAULT_MASTER_NLE_V114);
+  const nleV114Ref = useRef<MasterNleStateV114>(DEFAULT_MASTER_NLE_V114);
+  useEffect(() => {
+    nleV114Ref.current = nleV114;
+  }, [nleV114]);
+
+  const [showMasterRackV114, setShowMasterRackV114] = useState(false);
+  const [masterRackTabV114, setMasterRackTabV114] = useState<
+    "mask" | "lumetri" | "broadcast" | "audio" | "frames"
+  >("mask");
+  const [markerLabelV114, setMarkerLabelV114] = useState("");
+
+  const handleStepFrameV114 = (deltaSec: number) => {
+    const next = Math.max(0, Math.min(totalDuration, Number((playheadRef.current + deltaSec).toFixed(3))));
+    playheadRef.current = next;
+    setPlayheadSec(next);
+  };
+
+  const handleAddMarkerV114 = () => {
+    const tNow = Number(playheadRef.current.toFixed(2));
+    const lbl =
+      markerLabelV114.trim() ||
+      (isEn ? `Mark ${fmtTime(tNow)}` : `علامة ${fmtTime(tNow)}`);
+    setNleV114((prev) => ({
+      ...prev,
+      markers: [...prev.markers, { id: `mk_${Date.now()}`, timeSec: tNow, label: lbl }],
+    }));
+    setMarkerLabelV114("");
+    setStatusMsg(isEn ? `📍 Marker pinned at ${fmtTime(tNow)}` : `📍 تم تثبيت علامة عند ${fmtTime(tNow)}`);
+  };
+
+  const handleApplyVoiceEqV114 = (preset: MasterNleStateV114["voiceEqPreset"]) => {
+    setNleV114((prev) => ({ ...prev, voiceEqPreset: preset }));
+    setSfxEnabled(false);
+    if (clips[activeClipIdx]) {
+      const vol = preset === "broadcast" ? 1.35 : preset === "podcast" ? 1.2 : preset === "calm" ? 0.95 : 1.0;
+      setClips((prev) =>
+        prev.map((c, i) => (i === activeClipIdx ? { ...c, volume: vol, muted: false } : c))
+      );
+    }
+    setStatusMsg(
+      isEn
+        ? `🎚️ Studio Voice EQ applied: ${preset} (100% Zero Music)`
+        : `🎚️ تم تفعيل معالج الصوت الاحترافي (100% بدون موسيقى)`
     );
   };
 
@@ -2108,6 +2164,7 @@ export default function CinemaMontageStudio({
     if (showRetentionBar) {
       drawMontageProgressBarV69(ctx, W, tot > 0 ? t / tot : 0);
     }
+    drawMasterNleOverlaysV114(ctx, W, H, t, nleV114Ref.current, isEn);
     if (showGoldWaveformV112) {
       drawGoldWaveformV112(ctx, W, H, t);
     }
@@ -3921,6 +3978,23 @@ export default function CinemaMontageStudio({
                     </button>
                   );
                 })}
+                {/* Premiere Chapter Markers (Emerald Pins) */}
+                {totalDuration > 0 &&
+                  nleV114.markers.map((mk) => (
+                    <button
+                      key={mk.id}
+                      type="button"
+                      title={`${mk.label} (${fmtTime(mk.timeSec)})`}
+                      onClick={() => {
+                        playheadRef.current = mk.timeSec;
+                        setPlayheadSec(mk.timeSec);
+                      }}
+                      style={{
+                        left: `${Math.min(98, Math.max(2, (mk.timeSec / totalDuration) * 100))}%`,
+                      }}
+                      className="absolute top-0 w-2 h-2 -translate-x-1/2 rounded-full bg-emerald-400 ring-2 ring-emerald-300/60 z-20"
+                    />
+                  ))}
                 {/* Live Glowing Gold Playhead Needle */}
                 {totalDuration > 0 && (
                   <div
@@ -4023,8 +4097,367 @@ export default function CinemaMontageStudio({
                   >
                     ↪️
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowMasterRackV114((v) => !v)}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black border transition ${
+                      showMasterRackV114
+                        ? "wamda-gold-btn border-amber-300"
+                        : "bg-gradient-to-r from-amber-500/20 to-emerald-500/20 border-amber-400/45 text-amber-200"
+                    }`}
+                  >
+                    🎛️ {isEn ? "Master NLE" : "بريمير • كين ماستر"}
+                  </button>
                 </div>
               </div>
+
+              {/* WAMDA v114 5-TAB PREMIERE / DAVINCI / KINEMASTER MASTER NLE RACK */}
+              {showMasterRackV114 && (
+                <div className="pt-2 border-t border-amber-400/25 space-y-2.5">
+                  <div className="grid grid-cols-5 gap-1">
+                    {(
+                      [
+                        { id: "mask", ar: "🎭 ماسك", en: "🎭 Mask" },
+                        { id: "lumetri", ar: "🌈 لوميتري", en: "🌈 Lumetri" },
+                        { id: "broadcast", ar: "📺 بث", en: "📺 GFX" },
+                        { id: "audio", ar: "🎚️ صوت", en: "🎚️ Audio" },
+                        { id: "frames", ar: "📍 فريم", en: "📍 Frame" },
+                      ] as const
+                    ).map((tb) => (
+                      <button
+                        key={tb.id}
+                        type="button"
+                        onClick={() => setMasterRackTabV114(tb.id)}
+                        className={`py-1.5 rounded-xl text-[10px] font-black border transition ${
+                          masterRackTabV114 === tb.id
+                            ? "bg-amber-400/25 border-amber-300 text-amber-200"
+                            : "bg-white/[0.03] border-white/10 text-white/65 hover:text-white"
+                        }`}
+                      >
+                        {isEn ? tb.en : tb.ar}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* TAB 1: PREMIERE MASKS & KEYFRAME MOTION */}
+                  {masterRackTabV114 === "mask" && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {(
+                          [
+                            { id: "none", ar: "بدون", en: "None" },
+                            { id: "filmFrame", ar: "🎥 كاميرا REC 4K", en: "🎥 REC 4K" },
+                            { id: "roundedCard", ar: "🖼️ إطار ذهبي", en: "🖼️ Gold Frame" },
+                            { id: "circle", ar: "⭕ دائرة سبوت", en: "⭕ Spotlight" },
+                            { id: "splitH", ar: "➗ خط سينمائي", en: "➗ Split Line" },
+                          ] as Array<{ id: NleMaskKeyV114; ar: string; en: string }>
+                        ).map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setNleV114((p) => ({ ...p, mask: m.id }))}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-black border ${
+                              nleV114.mask === m.id
+                                ? "bg-amber-400 text-slate-950 border-amber-300"
+                                : "bg-white/[0.04] border-white/15 text-white/80"
+                            }`}
+                          >
+                            {isEn ? m.en : m.ar}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="rounded-xl bg-black/40 border border-white/10 p-2 space-y-1.5">
+                        <label className="inline-flex items-center gap-2 text-[10.5px] font-black text-amber-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={nleV114.keyframeEnabled}
+                            onChange={(e) =>
+                              setNleV114((p) => ({ ...p, keyframeEnabled: e.target.checked }))
+                            }
+                            className="accent-amber-400"
+                          />
+                          <span>
+                            {isEn
+                              ? "◆ Premiere Smooth Bezier Keyframe Zoom (Start → End)"
+                              : "◆ كيفريم زووم سينمائي ناعم (بداية ← نهاية اللقطة)"}
+                          </span>
+                        </label>
+                        {nleV114.keyframeEnabled && (
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="text-[9.5px] text-white/75 font-bold">
+                              {isEn ? "Start Scale" : "زووم البداية"} ({nleV114.kfStartScale.toFixed(2)}x)
+                              <input
+                                type="range"
+                                min={1}
+                                max={1.45}
+                                step={0.02}
+                                value={nleV114.kfStartScale}
+                                onChange={(e) =>
+                                  setNleV114((p) => ({ ...p, kfStartScale: Number(e.target.value) }))
+                                }
+                                className="w-full accent-amber-400"
+                              />
+                            </label>
+                            <label className="text-[9.5px] text-white/75 font-bold">
+                              {isEn ? "End Scale" : "زووم النهاية"} ({nleV114.kfEndScale.toFixed(2)}x)
+                              <input
+                                type="range"
+                                min={1}
+                                max={1.45}
+                                step={0.02}
+                                value={nleV114.kfEndScale}
+                                onChange={(e) =>
+                                  setNleV114((p) => ({ ...p, kfEndScale: Number(e.target.value) }))
+                                }
+                                className="w-full accent-amber-400"
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 2: DAVINCI / LUMETRI COLOR POST-FX */}
+                  {masterRackTabV114 === "lumetri" && (
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="text-[9.5px] font-bold text-white/75">
+                        🌑 {isEn ? "Vignette" : "تظليل حواف"} ({nleV114.vignette}%)
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={nleV114.vignette}
+                          onChange={(e) =>
+                            setNleV114((p) => ({ ...p, vignette: Number(e.target.value) }))
+                          }
+                          className="w-full accent-amber-400"
+                        />
+                      </label>
+                      <label className="text-[9.5px] font-bold text-white/75">
+                        🌡️ {isEn ? "Temp" : "حرارة اللون"} ({nleV114.temperature > 0 ? `+${nleV114.temperature}` : nleV114.temperature})
+                        <input
+                          type="range"
+                          min={-50}
+                          max={50}
+                          value={nleV114.temperature}
+                          onChange={(e) =>
+                            setNleV114((p) => ({ ...p, temperature: Number(e.target.value) }))
+                          }
+                          className="w-full accent-amber-400"
+                        />
+                      </label>
+                      <label className="text-[9.5px] font-bold text-white/75">
+                        🎞️ {isEn ? "35mm Grain" : "تحبب سينمائي"} ({nleV114.filmGrain}%)
+                        <input
+                          type="range"
+                          min={0}
+                          max={40}
+                          value={nleV114.filmGrain}
+                          onChange={(e) =>
+                            setNleV114((p) => ({ ...p, filmGrain: Number(e.target.value) }))
+                          }
+                          className="w-full accent-amber-400"
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {/* TAB 3: KINEMASTER / BROADCAST TV GRAPHICS */}
+                  {masterRackTabV114 === "broadcast" && (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="text"
+                          value={nleV114.lowerThirdName}
+                          onChange={(e) =>
+                            setNleV114((p) => ({ ...p, lowerThirdName: e.target.value }))
+                          }
+                          placeholder={isEn ? "Lower-Third Name..." : "شريط الاسم التلفزيوني..."}
+                          className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-[11px] text-white placeholder:text-white/40"
+                        />
+                        <input
+                          type="text"
+                          value={nleV114.lowerThirdRole}
+                          onChange={(e) =>
+                            setNleV114((p) => ({ ...p, lowerThirdRole: e.target.value }))
+                          }
+                          placeholder={isEn ? "Title / Subtitle..." : "اللقب أو التخصص..."}
+                          className="rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-[11px] text-white placeholder:text-white/40"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={nleV114.tickerBanner}
+                        onChange={(e) =>
+                          setNleV114((p) => ({ ...p, tickerBanner: e.target.value }))
+                        }
+                        placeholder={
+                          isEn
+                            ? "Scrolling News / Offer Ticker Tape at bottom..."
+                            : "شريط الأخبار / العروض المتحرك أسفل الشاشة..."
+                        }
+                        className="w-full rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-[11px] text-amber-100 placeholder:text-white/40"
+                      />
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {(
+                          [
+                            { id: "none", ar: "بدون شارة", en: "No Badge" },
+                            { id: "exclusive", ar: "💎 حصري", en: "💎 Exclusive" },
+                            { id: "offer", ar: "🔥 عرض خاص", en: "🔥 Offer" },
+                            { id: "new", ar: "✨ جديد", en: "✨ New" },
+                            { id: "natural", ar: "🌿 طبيعي 100%", en: "🌿 100% Pure" },
+                          ] as Array<{ id: NleCornerBadgeV114; ar: string; en: string }>
+                        ).map((bd) => (
+                          <button
+                            key={bd.id}
+                            type="button"
+                            onClick={() => setNleV114((p) => ({ ...p, cornerBadge: bd.id }))}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-black border ${
+                              nleV114.cornerBadge === bd.id
+                                ? "bg-amber-400 text-slate-950 border-amber-300"
+                                : "bg-white/[0.04] border-white/15 text-white/75"
+                            }`}
+                          >
+                            {isEn ? bd.en : bd.ar}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 4: PREMIERE AUDIO MIXER & VOICE EQ (100% ZERO MUSIC) */}
+                  {masterRackTabV114 === "audio" && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-[10.5px] font-black text-emerald-300">
+                          {isEn ? "🎚️ Pure Voice Mastering (100% Zero Music)" : "🎚️ ميكسر الصوت الاحترافي (صوت بشري نقي 100% بدون موسيقى)"}
+                        </span>
+                        <label className="inline-flex items-center gap-1.5 text-[10px] font-bold text-white/80 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={nleV114.autoDucking}
+                            onChange={(e) =>
+                              setNleV114((p) => ({ ...p, autoDucking: e.target.checked }))
+                            }
+                            className="accent-emerald-400"
+                          />
+                          <span>{isEn ? "Auto-Ducking" : "خفض الخلفية عند الكلام"}</span>
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {(
+                          [
+                            { id: "natural", ar: "🎙️ طبيعي نقي", en: "🎙️ Natural" },
+                            { id: "podcast", ar: "🎧 بودكاست دافئ", en: "🎧 Podcast" },
+                            { id: "broadcast", ar: "📢 مذيع واضح", en: "📢 Broadcast" },
+                            { id: "calm", ar: "🕌 تلاوة هادئة", en: "🕌 Serene" },
+                          ] as const
+                        ).map((eq) => (
+                          <button
+                            key={eq.id}
+                            type="button"
+                            onClick={() => handleApplyVoiceEqV114(eq.id)}
+                            className={`py-1.5 rounded-xl text-[10px] font-black border ${
+                              nleV114.voiceEqPreset === eq.id
+                                ? "bg-emerald-500/25 border-emerald-400 text-emerald-200"
+                                : "bg-white/[0.04] border-white/10 text-white/75"
+                            }`}
+                          >
+                            {isEn ? eq.en : eq.ar}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 5: PREMIERE FRAME STEPPER & CHAPTER MARKERS */}
+                  {masterRackTabV114 === "frames" && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleStepFrameV114(-0.5)}
+                            className="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px] font-black"
+                          >
+                            -0.5s
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStepFrameV114(-0.033)}
+                            className="px-2 py-1 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-black"
+                          >
+                            ◀ -1f
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStepFrameV114(0.033)}
+                            className="px-2 py-1 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-200 text-[10px] font-black"
+                          >
+                            +1f ▶
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStepFrameV114(0.5)}
+                            className="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px] font-black"
+                          >
+                            +0.5s
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-1 flex-1 min-w-[160px]">
+                          <input
+                            type="text"
+                            value={markerLabelV114}
+                            onChange={(e) => setMarkerLabelV114(e.target.value)}
+                            placeholder={isEn ? "Marker note..." : "اسم العلامة..."}
+                            className="flex-1 min-w-0 rounded-lg bg-black/50 border border-white/15 px-2 py-1 text-[10.5px] text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddMarkerV114}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 text-[10px] font-black shrink-0"
+                          >
+                            📍 {isEn ? "Pin" : "تثبيت"}
+                          </button>
+                        </div>
+                      </div>
+                      {nleV114.markers.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {nleV114.markers.map((mk) => (
+                            <span
+                              key={mk.id}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-200"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playheadRef.current = mk.timeSec;
+                                  setPlayheadSec(mk.timeSec);
+                                }}
+                              >
+                                📍 {mk.label} ({fmtTime(mk.timeSec)})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setNleV114((p) => ({
+                                    ...p,
+                                    markers: p.markers.filter((x) => x.id !== mk.id),
+                                  }))
+                                }
+                                className="text-rose-300 font-black"
+                              >
+                                ✕
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* 1-Tap 3-Second Viral Hook Drawer */}
               {showHookBarV113 && (

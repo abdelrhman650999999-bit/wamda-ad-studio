@@ -278,7 +278,8 @@ export default function Home() {
   // V29 GODMODE APEX: Live Motion Preview Player + Full HD 1080p + Social Proof Popups + Brand DNA + Launch Kit (#23) + Profit Advisor (#24)
   const [videoQuality, setVideoQuality] = useState<"720p" | "1080p">("720p");
   const [focusMode, setFocusMode] = useState(true);
-  const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "screennarrator" | "whiteboard" | "videocover" | "scriptmotion" | "productad" | "docssuite" | "quran" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("screennarrator");
+  const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "screennarrator" | "whiteboard" | "videocover" | "scriptmotion" | "productad" | "docssuite" | "quran" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("montage");
+  const [showBrandToolsV106, setShowBrandToolsV106] = useState(false);
   const [showMoreStudios, setShowMoreStudios] = useState(false);
   const [useClassicMotionV88, setUseClassicMotionV88] = useState(false);
   const [socialProofPopups, setSocialProofPopups] = useState(true);
@@ -4317,7 +4318,7 @@ ${tags}`;
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="font-black text-[15px] tracking-tight text-white truncate">
+                <h1 className="font-black text-[15.5px] tracking-tight wamda-gold-text truncate">
                   {isEn ? "Wamda Studio" : "ومضة ستوديو"}
                 </h1>
                 <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-gradient-to-r from-amber-300 to-amber-500 text-slate-950 font-black tracking-wide">
@@ -4409,7 +4410,7 @@ ${tags}`;
               <button
                 type="button"
                 onClick={() => setTab("pricing")}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 text-slate-950 text-[10.5px] font-black shadow-sm active:scale-95 transition"
+                className="pro-sheen inline-flex items-center gap-1 px-3 py-1.5 rounded-full wamda-gold-btn text-[10.5px] font-black active:scale-95 transition"
               >
                 <IconCrown className="w-3.5 h-3.5" />
                 <span>{isEn ? "PRO" : "ترقية"}</span>
@@ -4455,12 +4456,12 @@ ${tags}`;
             <div className="grid grid-cols-2 gap-2">
               {[
                 {
-                  id: "screennarrator",
-                  ar: "شرح الشاشة 🎙️",
-                  en: "Screen Narrator",
-                  subAr: "ارفع تسجيل شاشة والذكاء يشرحه",
-                  subEn: "AI synced demo voiceover",
-                  Icon: IconTvPlay,
+                  id: "montage",
+                  ar: "المونتاج السينمائي 🎬",
+                  en: "Cinema Montage PRO",
+                  subAr: "قص الصمت • كابشن • فلاتر • MP4 قياسي",
+                  subEn: "Auto-Cut • Karaoke • LUTs • 1080p MP4",
+                  Icon: IconFilm,
                 },
                 {
                   id: "productad",
@@ -4529,7 +4530,7 @@ ${tags}`;
               <div className="grid grid-cols-3 gap-1.5 pt-1">
                 {[
                   { id: "autopilot", ar: "مصنع الحلقات", en: "Episode Factory", Icon: IconClapper },
-                  { id: "montage", ar: "المونتاج", en: "Montage", Icon: IconFilm },
+                  { id: "screennarrator", ar: "شرح الشاشة", en: "Screen Narrator", Icon: IconTvPlay },
                   { id: "motion", ar: "موشن جرافيك", en: "Motion", Icon: IconClapper },
                   { id: "videocover", ar: "غلاف وعنوان", en: "Cover + Title", Icon: IconImageCover },
                   { id: "scriptmotion", ar: "اسكربت ← موشن", en: "Script → Motion", Icon: IconScript },
@@ -5153,7 +5154,146 @@ ${tags}`;
       />
 
       {tab === "studio" && (
-        <section className="max-w-xl mx-auto p-4 space-y-5">
+        <section className="max-w-xl mx-auto p-4 space-y-4">
+          {/* WAMDA v106 OMNIVERSE LUXURY HERO SHOWCASE */}
+          <div className="wamda-hero-luxury rounded-3xl p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-black text-emerald-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot-v71" />
+                <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
+              </span>
+              <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
+                v106 LUXURY
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <h2 className="text-lg sm:text-xl font-black leading-snug tracking-tight">
+                <span className="wamda-gold-text">
+                  {isEn ? "Create Cinema-Grade Reels & Ads in Seconds" : "اصنع فيديوهات ومونتاج سينمائي مبهر في ثواني"}
+                </span>
+              </h2>
+              <p className="text-[11.5px] text-white/70 leading-relaxed">
+                {isEn
+                  ? "All-in-one creative studio: AI Cinema Montage, Quran 8.0, Whiteboard Animation & Viral Ads — pure human voice, zero clutter."
+                  : "كل استوديوهات الإبداع في مكان واحد: مونتاج سينمائي بالذكاء الاصطناعي، استوديو القرآن، أنيميشن السبورة، وإعلانات فيرال بصوت بشري نقي."}
+              </p>
+            </div>
+
+            {/* #1 FEATURED HERO PORTAL: CINEMA MONTAGE v105 */}
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("tap");
+                setPhotoStudioTab("montage");
+                setTab("photoshoot");
+              }}
+              className="w-full wamda-portal-featured pro-sheen rounded-2xl p-3.5 text-right flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl wamda-gold-btn flex items-center justify-center shrink-0">
+                  <IconFilm className="w-5 h-5 text-slate-950" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-sm font-black text-white">
+                      {isEn ? "Cinema Montage Studio PRO" : "استوديو المونتاج السينمائي PRO"}
+                    </span>
+                    <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-rose-500 text-white">
+                      {isEn ? "TOP HIT 🔥" : "الأكثر طلباً 🔥"}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] text-amber-100/80 mt-0.5 truncate">
+                    {isEn
+                      ? "1-Tap AutoCut • Silence Remover • Karaoke Captions • Instant Demo"
+                      : "قص الصمت تلقائياً • كابشن كارايوكي • 6 فلاتر سينما • تجربة فورية"}
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 px-2.5 py-1.5 rounded-xl bg-black/45 border border-amber-300/40 text-amber-200 text-[11px] font-black">
+                {isEn ? "Open →" : "افتح ←"}
+              </span>
+            </button>
+
+            {/* 4 LUXURY 1-TAP STUDIO PORTALS */}
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                {
+                  id: "quran" as const,
+                  ar: "القرآن الكريم 8.0 🕌",
+                  en: "Quran Cinema 8.0",
+                  subAr: "كارايوكي ذهبي وتلاوات فخمة",
+                  subEn: "Word glow & luxury reels",
+                  Icon: IconBookOpen,
+                  tint: "text-emerald-300",
+                },
+                {
+                  id: "whiteboard" as const,
+                  ar: "أنيميشن السبورة ✍️",
+                  en: "Whiteboard Studio",
+                  subAr: "رسم يد حي + تعليق بشري",
+                  subEn: "Live hand-drawn explainer",
+                  Icon: IconPenBoard,
+                  tint: "text-sky-300",
+                },
+                {
+                  id: "productad" as const,
+                  ar: "ريلز منتج فوري 🔥",
+                  en: "Product Ad Reel",
+                  subAr: "حوّل صورة منتج لفيديو إعلان",
+                  subEn: "Photo to viral product ad",
+                  Icon: IconMegaphone,
+                  tint: "text-amber-300",
+                },
+                {
+                  id: "screennarrator" as const,
+                  ar: "شرح الشاشة 🎙️",
+                  en: "Screen Narrator",
+                  subAr: "تعليق صوتي ذكي متزامن",
+                  subEn: "AI synced screen demo",
+                  Icon: IconTvPlay,
+                  tint: "text-fuchsia-300",
+                },
+              ].map((p) => {
+                const PIcon = p.Icon;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic("tap");
+                      setPhotoStudioTab(p.id);
+                      setTab("photoshoot");
+                    }}
+                    className="wamda-portal-card rounded-2xl p-2.5 text-right flex flex-col gap-1"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <PIcon className={`w-4 h-4 shrink-0 ${p.tint}`} />
+                      <span className="text-[11.5px] font-black text-white truncate">
+                        {isEn ? p.en : p.ar}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-white/55 truncate">
+                      {isEn ? p.subEn : p.subAr}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Clean Toggle for Brand Kits & Templates (Zero Home Clutter) */}
+          <button
+            type="button"
+            onClick={() => setShowBrandToolsV106((v) => !v)}
+            className="w-full py-2.5 px-3.5 rounded-2xl bg-white/[0.035] hover:bg-white/[0.06] border border-white/[0.09] text-[11px] font-black text-white/80 flex items-center justify-between transition"
+          >
+            <span>{isEn ? "🧰 Brand Kits, Offers & Ready Templates" : "🧰 هويات البراند والقوالب الإعلانية الجاهزة"}</span>
+            <span className="text-amber-300">{showBrandToolsV106 ? "▲ إخفاء" : "▼ فتح"}</span>
+          </button>
+
+          {showBrandToolsV106 && (
+            <div className="space-y-3">
           <MultiBrandKitBar30
             isEn={isEn}
             currentName={productName}
@@ -5184,6 +5324,8 @@ ${tags}`;
             }}
             onOpenPricing={() => setTab("pricing")}
           />
+            </div>
+          )}
 
           {/* V15 VIRAL GROWTH & TRUST BAR */}
           <div className="rounded-2xl bg-gradient-to-r from-purple-900/40 via-fuchsia-900/30 to-indigo-900/40 border border-purple-400/25 px-3.5 py-2.5 flex items-center justify-between gap-2">

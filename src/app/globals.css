@@ -354,3 +354,22 @@ html.wamda-lite-mode *::after {
   background: linear-gradient(90deg, transparent, rgba(253, 230, 138, 0.75), transparent);
   pointer-events: none;
 }
+
+/* === WAMDA v109 OMNIPOTENT DIRECTOR + VIRAL METER + SPOTLIGHT === */
+.wamda-director-box {
+  background: linear-gradient(145deg, rgba(19, 16, 28, 0.94), rgba(10, 12, 22, 0.96));
+  border: 1px solid rgba(245, 197, 66, 0.34);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(245, 197, 66, 0.22);
+}
+
+.wamda-viral-meter {
+  background: linear-gradient(135deg, rgba(12, 18, 28, 0.95), rgba(8, 20, 18, 0.95));
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+}
+
+.wamda-spotlight-backdrop {
+  background: rgba(3, 5, 12, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}

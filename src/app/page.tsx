@@ -281,6 +281,40 @@ export default function Home() {
   const [photoStudioTab, setPhotoStudioTab] = useState<"autopilot" | "screennarrator" | "whiteboard" | "videocover" | "scriptmotion" | "productad" | "docssuite" | "quran" | "longvideo" | "titan" | "montage" | "motion" | "portrait" | "product">("montage");
   const [showBrandToolsV106, setShowBrandToolsV106] = useState(false);
   const [showOnboardingV107, setShowOnboardingV107] = useState(false);
+  const [heroDirectorPromptV109, setHeroDirectorPromptV109] = useState("");
+  const [heroDirectorVibeV109, setHeroDirectorVibeV109] = useState<"luxury" | "dawah" | "edu" | "viral">("luxury");
+  const [showSpotlightV109, setShowSpotlightV109] = useState(false);
+  const [spotlightQueryV109, setSpotlightQueryV109] = useState("");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setShowSpotlightV109((v) => !v);
+      } else if (e.key === "Escape") {
+        setShowSpotlightV109(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const launchHeroDirectorV109 = () => {
+    triggerHaptic("tap");
+    try {
+      sessionStorage.setItem(
+        "wamda_v109_pending_director",
+        JSON.stringify({
+          prompt: heroDirectorPromptV109.trim(),
+          vibe: heroDirectorVibeV109,
+        })
+      );
+    } catch {
+      // ignore
+    }
+    setPhotoStudioTab("montage");
+    setTab("photoshoot");
+  };
 
   useEffect(() => {
     try {
@@ -4378,6 +4412,17 @@ ${tags}`;
               type="button"
               onClick={() => {
                 triggerHaptic("tap");
+                setShowSpotlightV109(true);
+              }}
+              title={isEn ? "Quick Studio Search (Ctrl+K)" : "البحث السريع في كل الاستوديوهات"}
+              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-amber-200 flex items-center justify-center text-xs wamda-press"
+            >
+              🔍
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("tap");
                 setShowOnboardingV107(true);
               }}
               title={isEn ? "Quick Goal Launcher" : "الدليل السريع: ماذا تريد أن تصنع؟"}
@@ -5199,7 +5244,7 @@ ${tags}`;
                 <span>{isEn ? "100% Zero Music • Android 1080p MP4" : "100% بدون موسيقى • تصدير 1080p MP4 للأندرويد"}</span>
               </span>
               <span className="text-[10px] font-black text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2 py-0.5 rounded-full">
-                v108 ROYAL
+                v109 OMNIPOTENT
               </span>
             </div>
 
@@ -5214,6 +5259,64 @@ ${tags}`;
                   ? "All-in-one creative studio: AI Cinema Montage, Quran 8.0, Whiteboard Animation & Viral Ads — pure human voice, zero clutter."
                   : "كل استوديوهات الإبداع في مكان واحد: مونتاج سينمائي بالذكاء الاصطناعي، استوديو القرآن، أنيميشن السبورة، وإعلانات فيرال بصوت بشري نقي."}
               </p>
+            </div>
+
+            {/* WAMDA v109 HERO 1-LINE INSTANT REEL CREATOR */}
+            <div className="wamda-director-box rounded-2xl p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-black wamda-gold-text">
+                  {isEn ? "⚡ 1-Line Instant AI Reel Director" : "⚡ اصنع ريلز كامل من جملة واحدة"}
+                </span>
+                <span className="text-[9.5px] font-bold text-emerald-300/90">
+                  {isEn ? "5 Seconds • Zero Music" : "5 ثواني • بدون موسيقى"}
+                </span>
+              </div>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  value={heroDirectorPromptV109}
+                  onChange={(e) => setHeroDirectorPromptV109(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") launchHeroDirectorV109();
+                  }}
+                  placeholder={
+                    isEn
+                      ? "e.g. Royal Oud Perfume 40% Off..."
+                      : "اكتب فكرتك (مثال: عطر عود ملكي بخصم 40%)..."
+                  }
+                  className="flex-1 min-w-0 rounded-xl bg-black/50 border border-amber-400/30 px-3 py-2 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-amber-300"
+                />
+                <button
+                  type="button"
+                  onClick={launchHeroDirectorV109}
+                  className="px-3.5 py-2 rounded-xl wamda-gold-btn pro-sheen font-black text-xs shrink-0 active:scale-95 transition"
+                >
+                  {isEn ? "⚡ Go" : "⚡ اصنع"}
+                </button>
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                {(
+                  [
+                    { id: "luxury", ar: "💎 إعلان", en: "💎 Ad" },
+                    { id: "dawah", ar: "🕌 دعوي", en: "🕌 Dawah" },
+                    { id: "edu", ar: "🎓 تعليمي", en: "🎓 Edu" },
+                    { id: "viral", ar: "🔥 ترند", en: "🔥 Viral" },
+                  ] as const
+                ).map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setHeroDirectorVibeV109(v.id)}
+                    className={`py-1 rounded-lg text-[10px] font-black border transition ${
+                      heroDirectorVibeV109 === v.id
+                        ? "bg-amber-400/25 border-amber-300 text-amber-200"
+                        : "bg-white/[0.03] border-white/10 text-white/60"
+                    }`}
+                  >
+                    {isEn ? v.en : v.ar}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* #1 FEATURED HERO PORTAL: CINEMA MONTAGE v105 */}
@@ -7966,12 +8069,161 @@ ${tags}`;
       )}
 
       {/* WAMDA v108 SMART 10-SECOND ONBOARDING LAUNCHER */}
+      {/* WAMDA v109 SMART SPOTLIGHT COMMAND PALETTE */}
+      {showSpotlightV109 && (
+        <div
+          className="fixed inset-0 z-[95] wamda-spotlight-backdrop flex items-start justify-center pt-16 p-4"
+          onClick={() => setShowSpotlightV109(false)}
+        >
+          <div
+            className="w-full max-w-md wamda-hero-luxury rounded-3xl p-4 space-y-3 wamda-sheet-enter"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-amber-300 text-sm">🔍</span>
+              <input
+                type="text"
+                autoFocus
+                value={spotlightQueryV109}
+                onChange={(e) => setSpotlightQueryV109(e.target.value)}
+                placeholder={
+                  isEn
+                    ? "Jump to any studio (montage, quran, whiteboard, docs)..."
+                    : "ابحث عن أي استوديو (مونتاج، قرآن، سبورة، إعلان، بوربوينت)..."
+                }
+                className="flex-1 bg-transparent text-xs font-bold text-white placeholder:text-white/45 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowSpotlightV109(false)}
+                className="w-7 h-7 rounded-full bg-white/10 text-white/75 text-xs flex items-center justify-center"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="space-y-1.5 max-h-72 overflow-y-auto">
+              {[
+                {
+                  id: "montage" as const,
+                  icon: "🎬",
+                  ar: "استوديو المونتاج السينمائي PRO",
+                  en: "Cinema Montage Studio PRO",
+                  kw: "مونتاج فيديو ريلز قص صمت كابشن montage video reel",
+                  action: () => {
+                    setPhotoStudioTab("montage");
+                    setTab("photoshoot");
+                  },
+                },
+                {
+                  id: "quran" as const,
+                  icon: "🕌",
+                  ar: "استوديو القرآن الكريم 8.0",
+                  en: "Quran Cinema Studio 8.0",
+                  kw: "قرآن آية تلاوة دعوي quran verse",
+                  action: () => {
+                    setPhotoStudioTab("quran");
+                    setTab("photoshoot");
+                  },
+                },
+                {
+                  id: "whiteboard" as const,
+                  icon: "✍️",
+                  ar: "أنيميشن السبورة البيضاء",
+                  en: "Whiteboard Animation Studio",
+                  kw: "سبورة رسم شرح تعليمي whiteboard draw",
+                  action: () => {
+                    setPhotoStudioTab("whiteboard");
+                    setTab("photoshoot");
+                  },
+                },
+                {
+                  id: "productad" as const,
+                  icon: "🛍️",
+                  ar: "ريلز إعلان المنتجات",
+                  en: "Product Ad Reel Studio",
+                  kw: "منتج إعلان عطر متجر تسويق product ad",
+                  action: () => {
+                    setPhotoStudioTab("productad");
+                    setTab("photoshoot");
+                  },
+                },
+                {
+                  id: "screennarrator" as const,
+                  icon: "📱",
+                  ar: "الراوي الذكي لتسجيل الشاشة",
+                  en: "Screen Narrator Studio",
+                  kw: "شاشة شرح تطبيق راوي screen narrator",
+                  action: () => {
+                    setPhotoStudioTab("screennarrator");
+                    setTab("photoshoot");
+                  },
+                },
+                {
+                  id: "docssuite" as const,
+                  icon: "📊",
+                  ar: "بوربوينت ومستندات وامتحانات",
+                  en: "Docs, Slides & Exam Studio",
+                  kw: "بوربوينت ملف شرائح امتحان pdf pptx docs slides",
+                  action: () => {
+                    setPhotoStudioTab("docssuite");
+                    setTab("photoshoot");
+                  },
+                },
+                {
+                  id: "videocover" as const,
+                  icon: "🖼️",
+                  ar: "أغلفة يوتيوب والريلز",
+                  en: "Video Cover & Title Studio",
+                  kw: "غلاف صورة مصغرة يوتيوب thumbnail cover",
+                  action: () => {
+                    setPhotoStudioTab("videocover");
+                    setTab("photoshoot");
+                  },
+                },
+              ]
+                .filter((item) => {
+                  const q = spotlightQueryV109.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    item.ar.toLowerCase().includes(q) ||
+                    item.en.toLowerCase().includes(q) ||
+                    item.kw.toLowerCase().includes(q)
+                  );
+                })
+                .map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic("tap");
+                      item.action();
+                      setShowSpotlightV109(false);
+                      setSpotlightQueryV109("");
+                    }}
+                    className="w-full flex items-center justify-between gap-2.5 p-2.5 rounded-2xl bg-white/[0.04] hover:bg-amber-400/15 border border-white/10 hover:border-amber-400/40 text-right transition"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-lg shrink-0">{item.icon}</span>
+                      <span className="text-xs font-black text-white truncate">
+                        {isEn ? item.en : item.ar}
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-bold text-amber-300 shrink-0">
+                      {isEn ? "Open →" : "افتح ←"}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {showOnboardingV107 && (
         <div className="fixed inset-0 z-50 wamda-onboard-backdrop flex items-center justify-center p-4">
           <div className="w-full max-w-md wamda-hero-luxury rounded-3xl p-5 space-y-4 wamda-sheet-enter">
             <div className="text-center space-y-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-black text-emerald-300">
-                <span>✨ {isEn ? "Welcome to Wamda Studio v108" : "أهلاً بك في ومضة ستوديو v108"}</span>
+                <span>✨ {isEn ? "Welcome to Wamda Studio v109" : "أهلاً بك في ومضة ستوديو v109"}</span>
               </span>
               <h2 className="text-xl font-black wamda-gold-text">
                 {isEn ? "What do you want to create right now?" : "عايز تصنع إيه دلوقتي؟"}

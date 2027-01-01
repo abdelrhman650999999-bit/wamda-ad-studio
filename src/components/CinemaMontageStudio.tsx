@@ -1,6 +1,12 @@
 "use client";
 import { replaceTrackedBlobUrl } from "../lib/safeBlobUrl";
 import { remuxFragmentedMp4ToStandard } from "../lib/fmp4ToStandardMp4";
+import {
+  buildDirectorScenesV109,
+  renderDirectorSceneDataUrlV109,
+  computeViralScoreV109,
+  type DirectorVibeKey,
+} from "../lib/instantDirectorV109";
 import { fixMp4DurationForReels } from "../lib/mp4Fix";
 import React, { useState, useRef, useEffect } from "react";
 import {
@@ -245,6 +251,236 @@ export default function CinemaMontageStudio({
   const [proWorkbenchOpen, setProWorkbenchOpen] = useState(false);
 
   // V105 LEGENDARY: Instant 1-Tap Live Demo Project (Zero network, renders 3 luxury 9:16 scenes in 0.2s!)
+  // === WAMDA v109 OMNIPOTENT INSTANT DIRECTOR + VIRAL METER + AUTOSAVE ===
+  const [directorPromptV109, setDirectorPromptV109] = useState("");
+  const [directorVibeV109, setDirectorVibeV109] = useState<DirectorVibeKey>("luxury");
+  const [directorAutoVoV109, setDirectorAutoVoV109] = useState(true);
+  const [directorBusyV109, setDirectorBusyV109] = useState(false);
+  const [showDirectorModalV109, setShowDirectorModalV109] = useState(false);
+  const [hasAutosaveV109, setHasAutosaveV109] = useState(false);
+
+  const handleInstantDirectorV109 = async (
+    overridePrompt?: string,
+    overrideVibe?: DirectorVibeKey
+  ) => {
+    const promptVal = (overridePrompt ?? directorPromptV109).trim();
+    const vibeVal = overrideVibe ?? directorVibeV109;
+    setDirectorBusyV109(true);
+    setStatusMsg(
+      isEn
+        ? "✨ Directing your 4-scene 9:16 Cinema Reel..."
+        : "✨ المخرج الملكي بيجهز 4 مشاهد سينمائية 9:16 الآن..."
+    );
+    try {
+      const bp = buildDirectorScenesV109(promptVal, vibeVal, isEn);
+      const newClips: MontageClip[] = [];
+      const newCaps: TimedCaption[] = [];
+      let cursor = 0;
+
+      for (const sc of bp.scenes) {
+        const dataUrl = renderDirectorSceneDataUrlV109(sc, isEn);
+        const img = new Image();
+        await new Promise<void>((res) => {
+          img.onload = () => res();
+          img.onerror = () => res();
+          img.src = dataUrl;
+        });
+        imageMapRef.current.set(sc.id, img);
+        newClips.push({
+          id: sc.id,
+          name: sc.headline.slice(0, 28),
+          kind: "image",
+          url: dataUrl,
+          thumbUrl: dataUrl,
+          sourceDuration: sc.durationSec,
+          trimStart: 0,
+          trimEnd: sc.durationSec,
+          speed: 1,
+          volume: 1,
+          muted: false,
+          fitMode: "cover",
+          zoom: 1.05,
+          flipX: false,
+          rotation: 0,
+          cameraMotion: sc.cam,
+          transitionOut: sc.trans,
+        });
+        newCaps.push({
+          id: `${sc.id}_cap`,
+          startSec: Number((cursor + 0.1).toFixed(2)),
+          endSec: Number((cursor + sc.durationSec - 0.12).toFixed(2)),
+          text: sc.captionText,
+          style: sc.captionStyle,
+          anim: sc.captionAnim,
+          posY: "bottom",
+          scale: 1.06,
+        });
+        cursor += sc.durationSec;
+      }
+
+      setClips(newClips);
+      setActiveClipIdx(0);
+      setRatio("9:16");
+      setV69Lut(bp.lut);
+      setShowRetentionBar(true);
+      setSfxEnabled(false);
+      setCaptions(newCaps);
+      setAiTopic(promptVal || bp.scenes[0].headline);
+      setVoScript(bp.voiceoverScript);
+      setShowDirectorModalV109(false);
+
+      // Optional auto human voiceover (Zero Music)
+      if (directorAutoVoV109) {
+        setStatusMsg(
+          isEn
+            ? "🎙️ Generating clean human voiceover (Zero Music)..."
+            : "🎙️ جاري توليد تعليق صوتي بشري نقي (بدون موسيقى)..."
+        );
+        try {
+          const res = await fetch("/api/voiceover", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: bp.voiceoverScript,
+              voice: voVoice,
+              style: isEn ? "natural confident narrator" : "مذيع بشري طبيعي واضح وجذاب",
+            }),
+          });
+          if (res.ok) {
+            const arr = await res.arrayBuffer();
+            voBufRef.current = arr;
+            setVoUrl(replaceTrackedBlobUrl("montage:vo", new Blob([arr], { type: "audio/wav" })));
+            setVoEnabled(true);
+          }
+        } catch {
+          // Graceful visual-only fallback if offline
+        }
+      }
+
+      setStatusMsg(
+        isEn
+          ? "👑 Instant Cinema Reel ready! Hit Play or Export Android 1080p MP4."
+          : "👑 الريلز السينمائي جاهز 100%! اضغط تشغيل أو صدّر MP4 قياسي للأندرويد."
+      );
+    } catch {
+      setStatusMsg(
+        isEn ? "Could not build instant reel." : "تعذر إنشاء الريلز الفوري."
+      );
+    } finally {
+      setDirectorBusyV109(false);
+    }
+  };
+
+  // Auto-trigger if user submitted a 1-line prompt from Home Royal Hero
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("wamda_v109_pending_director");
+      if (raw) {
+        sessionStorage.removeItem("wamda_v109_pending_director");
+        const parsed = JSON.parse(raw) as { prompt?: string; vibe?: DirectorVibeKey };
+        if (parsed.prompt) setDirectorPromptV109(parsed.prompt);
+        if (parsed.vibe) setDirectorVibeV109(parsed.vibe);
+        void handleInstantDirectorV109(parsed.prompt || "", parsed.vibe || "luxury");
+      }
+      if (localStorage.getItem("wamda_montage_autosave_v109")) {
+        setHasAutosaveV109(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Lightweight Autosave (captions, topic, LUT, ratio, voiceover script)
+  useEffect(() => {
+    if (clips.length === 0 && !aiTopic.trim() && captions.length === 0) return;
+    try {
+      const snapshot = {
+        ts: Date.now(),
+        aiTopic,
+        voScript,
+        v69Lut,
+        ratio,
+        vibe: directorVibeV109,
+        captions: captions.slice(0, 12),
+      };
+      localStorage.setItem("wamda_montage_autosave_v109", JSON.stringify(snapshot));
+      setHasAutosaveV109(true);
+    } catch {
+      // ignore quota errors
+    }
+  }, [clips.length, aiTopic, voScript, v69Lut, ratio, directorVibeV109, captions]);
+
+  const handleRestoreAutosaveV109 = () => {
+    try {
+      const raw = localStorage.getItem("wamda_montage_autosave_v109");
+      if (!raw) return;
+      const snap = JSON.parse(raw) as {
+        aiTopic?: string;
+        voScript?: string;
+        v69Lut?: MontageLutKeyV69;
+        ratio?: "9:16" | "1:1" | "16:9";
+        vibe?: DirectorVibeKey;
+        captions?: TimedCaption[];
+      };
+      if (snap.aiTopic) {
+        setAiTopic(snap.aiTopic);
+        setDirectorPromptV109(snap.aiTopic);
+      }
+      if (snap.voScript) setVoScript(snap.voScript);
+      if (snap.v69Lut) setV69Lut(snap.v69Lut);
+      if (snap.ratio) setRatio(snap.ratio);
+      if (snap.vibe) setDirectorVibeV109(snap.vibe);
+      if (Array.isArray(snap.captions) && snap.captions.length > 0) {
+        setCaptions(snap.captions);
+      }
+      if (clips.length === 0 && snap.aiTopic) {
+        void handleInstantDirectorV109(snap.aiTopic, snap.vibe || "luxury");
+      } else {
+        setStatusMsg(isEn ? "♻️ Last session restored!" : "♻️ تم استرجاع إعدادات آخر جلسة بنجاح!");
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const viralMetricsV109 = computeViralScoreV109({
+    clipsCount: clips.length,
+    captionsCount: captions.length,
+    lut: v69Lut,
+    ratio,
+    showRetentionBar,
+    hasVoiceoverOrAudio: Boolean(voUrl && voEnabled) || clips.some((c) => c.kind === "video" && !c.muted),
+    zeroMusicSafe: !sfxEnabled,
+    isEn,
+  });
+
+  const handleAutoFixViralScoreV109 = () => {
+    setRatio("9:16");
+    if (v69Lut === "natural") setV69Lut("warmGolden");
+    setShowRetentionBar(true);
+    setSfxEnabled(false);
+    if (captions.length === 0 && clips.length > 0) {
+      setCaptions([
+        {
+          id: `v109_fix_cap_${Date.now()}`,
+          startSec: 0.1,
+          endSec: Math.max(2.5, (clips[0]?.trimEnd || 3) - 0.1),
+          text: aiTopic.trim() || (isEn ? "✨ Watch till the end!" : "✨ ركّز في التفاصيل دي للآخر!"),
+          style: "gold",
+          anim: "karaoke",
+          posY: "bottom",
+          scale: 1.05,
+        },
+      ]);
+    }
+    setStatusMsg(
+      isEn
+        ? "🚀 Viral settings upgraded! 9:16 + Luxury LUT + Retention Bar + Zero Music active."
+        : "🚀 تم رفع الجودة الفيروسية تلقائياً: مقاس 9:16 + ألوان سينما + شريط احتفاظ + بدون موسيقى."
+    );
+  };
+
   const handleLaunchInstantDemoV105 = async () => {
     try {
       const scenes = [
@@ -2362,6 +2598,86 @@ export default function CinemaMontageStudio({
               {isEn ? "Android Standard MP4" : "تصدير MP4 قياسي للأندرويد"}
             </div>
           </div>
+          {/* WAMDA v109 INSTANT 1-PROMPT CINEMA DIRECTOR */}
+          <div className="wamda-director-box rounded-2xl p-3.5 text-right space-y-2.5 max-w-lg mx-auto">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-black wamda-gold-text">
+                {isEn ? "✨ Instant AI Director (1 Line → Full Reel)" : "✨ المخرج الفوري (من جملة واحدة لريلز كامل)"}
+              </span>
+              <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">
+                {isEn ? "4 Scenes + Human Voice" : "4 مشاهد + صوت بشري"}
+              </span>
+            </div>
+            <input
+              type="text"
+              value={directorPromptV109}
+              onChange={(e) => setDirectorPromptV109(e.target.value)}
+              placeholder={
+                isEn
+                  ? "Type any idea (e.g. Royal Oud Perfume 40% Off)..."
+                  : "اكتب فكرة الفيديو في سطر واحد (مثال: عطر عود ملكي بخصم 40%)..."
+              }
+              className="w-full rounded-xl bg-black/50 border border-amber-400/30 px-3 py-2.5 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-amber-300"
+            />
+            <div className="grid grid-cols-4 gap-1.5">
+              {(
+                [
+                  { id: "luxury", ar: "💎 إعلان", en: "💎 Luxury" },
+                  { id: "dawah", ar: "🕌 دعوي", en: "🕌 Dawah" },
+                  { id: "edu", ar: "🎓 تعليمي", en: "🎓 Edu" },
+                  { id: "viral", ar: "🔥 ترند", en: "🔥 Viral" },
+                ] as Array<{ id: DirectorVibeKey; ar: string; en: string }>
+              ).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setDirectorVibeV109(v.id)}
+                  className={`py-1.5 rounded-xl text-[10.5px] font-black border transition ${
+                    directorVibeV109 === v.id
+                      ? "bg-amber-400/25 border-amber-300 text-amber-200"
+                      : "bg-white/[0.03] border-white/10 text-white/65 hover:text-white"
+                  }`}
+                >
+                  {isEn ? v.en : v.ar}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+              <label className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-white/80 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={directorAutoVoV109}
+                  onChange={(e) => setDirectorAutoVoV109(e.target.checked)}
+                  className="accent-amber-400"
+                />
+                <span>{isEn ? "🎙️ Auto Human Voiceover (Zero Music)" : "🎙️ أضف تعليق صوتي بشري تلقائياً (بدون موسيقى)"}</span>
+              </label>
+              <button
+                type="button"
+                disabled={directorBusyV109}
+                onClick={() => void handleInstantDirectorV109()}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl wamda-gold-btn pro-sheen font-black text-xs active:scale-95 transition disabled:opacity-50"
+              >
+                {directorBusyV109
+                  ? isEn
+                    ? "✨ Directing..."
+                    : "✨ جاري الإخراج..."
+                  : isEn
+                  ? "⚡ Create Full Reel Now"
+                  : "⚡ اصنع الريلز كامل الآن"}
+              </button>
+            </div>
+            {hasAutosaveV109 && (
+              <button
+                type="button"
+                onClick={handleRestoreAutosaveV109}
+                className="w-full py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[10.5px] font-bold text-amber-200/90 transition"
+              >
+                {isEn ? "♻️ Restore Last Saved Session" : "♻️ استرجاع آخر جلسة محفوظة تلقائياً"}
+              </button>
+            )}
+          </div>
+
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
             <label className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-slate-950 font-black text-xs shadow-xl cursor-pointer active:scale-95 transition">
               <IconSparkles className="w-4 h-4" />
@@ -2386,6 +2702,102 @@ export default function CinemaMontageStudio({
         </div>
       ) : (
         <>
+          {/* WAMDA v109 LIVE VIRAL SCORE METER + 1-TAP OPTIMIZER + QUICK DIRECTOR */}
+          <div className="wamda-viral-meter rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-11 h-11 rounded-2xl flex flex-col items-center justify-center shrink-0 font-black border ${
+                  viralMetricsV109.score >= 85
+                    ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200"
+                    : "bg-amber-500/20 border-amber-400/50 text-amber-200"
+                }`}
+              >
+                <span className="text-xs leading-none">{viralMetricsV109.score}%</span>
+                <span className="text-[8px] opacity-80">{isEn ? "VIRAL" : "الجودة"}</span>
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-black text-white">
+                    {isEn ? "Live Viral Readiness Meter" : "مقياس الجاهزية الفيروسية الحي"}
+                  </span>
+                  <span className="text-[9.5px] font-bold text-emerald-300/90">
+                    {isEn ? "💾 Auto-saved" : "💾 محفوظ تلقائياً"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                  {viralMetricsV109.checks.slice(0, 4).map((chk, idx) => (
+                    <span
+                      key={idx}
+                      className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-md ${
+                        chk.ok
+                          ? "bg-emerald-500/15 text-emerald-200 border border-emerald-400/25"
+                          : "bg-white/[0.04] text-white/55 border border-white/10"
+                      }`}
+                    >
+                      {chk.ok ? "✓" : "•"} {chk.label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {viralMetricsV109.score < 100 && (
+                <button
+                  type="button"
+                  onClick={handleAutoFixViralScoreV109}
+                  className="px-3 py-2 rounded-xl wamda-gold-btn font-black text-[11px] active:scale-95 transition"
+                >
+                  {isEn ? "✨ Boost to 100%" : "✨ ارفع الجودة لـ 100%"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowDirectorModalV109((v) => !v)}
+                className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-amber-400/35 text-amber-200 font-black text-[11px] active:scale-95 transition"
+              >
+                {isEn ? "✨ New AI Reel" : "✨ ريلز جديد من جملة"}
+              </button>
+            </div>
+          </div>
+
+          {showDirectorModalV109 && (
+            <div className="wamda-director-box rounded-2xl p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black wamda-gold-text">
+                  {isEn ? "✨ Instant AI Director" : "✨ اصنع ريلز جديد من جملة واحدة"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowDirectorModalV109(false)}
+                  className="text-xs text-white/60 hover:text-white px-2"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={directorPromptV109}
+                  onChange={(e) => setDirectorPromptV109(e.target.value)}
+                  placeholder={
+                    isEn
+                      ? "New reel topic..."
+                      : "اكتب موضوع الريلز الجديد..."
+                  }
+                  className="flex-1 rounded-xl bg-black/50 border border-amber-400/30 px-3 py-2 text-xs text-white placeholder:text-white/45"
+                />
+                <button
+                  type="button"
+                  disabled={directorBusyV109}
+                  onClick={() => void handleInstantDirectorV109()}
+                  className="px-4 py-2 rounded-xl wamda-gold-btn font-black text-xs shrink-0"
+                >
+                  {directorBusyV109 ? "..." : isEn ? "⚡ Generate" : "⚡ اصنع الآن"}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* 1-TAP AI AUTO-MONTAGE BAR (CAPCUT AUTOCUT) */}
           <div className="rounded-2xl wamda-royal-bar p-3 space-y-2 shadow-xl">
             <div className="flex flex-col sm:flex-row gap-2">
